@@ -127,6 +127,9 @@ jobs:
       - name: Decorative images hidden from screen readers
         run: yarn test:decorative
 
+      - name: Logging out asks first (dialog, Cancel and Back keep the session)
+        run: yarn test:logoutconfirm
+
       - name: Home header (greeting by time, All curricula heading, hidden parts, avatar)
         run: yarn test:homeheader
 

@@ -17,6 +17,7 @@ import { GestureResponderEvent, Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import styled, { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from './a11yHidden';
+import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_RAIL_WIDTH = 88;
 const ITEM_WIDTH = 56;
@@ -111,8 +112,9 @@ export default function NavRail(props: DrawerContentComponentProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { profile, logout } = useAuth();
+  const { profile } = useAuth();
   const { downloadContentFromRpi } = useSyncContent();
+  const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
     props.state.routes[props.state.index]?.name,
@@ -140,10 +142,6 @@ export default function NavRail(props: DrawerContentComponentProps) {
     } else {
       router.navigate(item.route);
     }
-  };
-
-  const handleLogout = () => {
-    logout();
   };
 
   const handleAvatarPress = () => {
@@ -179,7 +177,7 @@ export default function NavRail(props: DrawerContentComponentProps) {
       <RailItem
         iconName="logout"
         accessibilityLabel={t('drawer.logout')}
-        onPress={handleLogout}
+        onPress={requestLogout}
       />
 
       <Pressable
@@ -198,6 +196,7 @@ export default function NavRail(props: DrawerContentComponentProps) {
           }}
         />
       </Pressable>
+      {logoutDialog}
     </Rail>
   );
 }
