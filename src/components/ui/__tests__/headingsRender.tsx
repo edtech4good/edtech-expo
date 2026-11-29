@@ -1,9 +1,9 @@
 /**
  * Headings and duplicate titles, rendered (F-15, F-09).
  *
- *  2. The corporate screen titles carry the header role: Profile (the name),
+ *  1. The corporate screen titles carry the header role: Profile (the name),
  *     Level Detail, Login, Result (headline).
- *  3. The in-page eyebrows that repeat the stack header's title (Profile,
+ *  2. The in-page eyebrows that repeat the stack header's title (Profile,
  *     Result) are hidden from screen readers and stay in the tree (visible).
  *
  * Renders the REAL screens and components with only their data hooks and layout
