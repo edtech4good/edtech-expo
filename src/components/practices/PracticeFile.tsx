@@ -14,12 +14,19 @@ interface Props {
   id: string;
   file: File;
   onPress?: () => void;
+  /**
+   * The audio button's spoken name. Defaults to "Listen to the question"; the
+   * corporate bodies pass a distinct one, because the question's own Listen
+   * pill can be on the same screen with that name.
+   */
+  accessibilityLabel?: string;
 }
 
 export default function PracticeFile({
   id,
   file,
   onPress = () => undefined,
+  accessibilityLabel,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -62,7 +69,7 @@ export default function PracticeFile({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('kit.audio.listenA11y')}>
+      accessibilityLabel={accessibilityLabel ?? t('kit.audio.listenA11y')}>
       <Image
         source={Images.SoundButton}
         style={{

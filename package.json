@@ -49,6 +49,8 @@
     "test:headings": "tsx src/components/ui/__tests__/headingsRender.tsx",
     "test:dialogs": "tsx src/components/ui/__tests__/dialogsRender.tsx && tsx src/components/ui/__tests__/offlineBannerRender.tsx",
     "test:decorative": "tsx src/components/ui/__tests__/decorativeImagesRender.tsx",
+    "test:textfields": "tsx src/components/ui/__tests__/textFieldNamesRender.tsx",
+    "test:a11ystrings": "tsx src/locales/__tests__/a11yStrings.ts",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {

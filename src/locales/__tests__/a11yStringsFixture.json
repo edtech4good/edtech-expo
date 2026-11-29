@@ -1,0 +1,38 @@
+{
+  "kit.textField.showPassword": {
+    "en": "Show password",
+    "km": "បង្ហាញពាក្យសម្ងាត់"
+  },
+  "kit.textField.hidePassword": {
+    "en": "Hide password",
+    "km": "លាក់ពាក្យសម្ងាត់"
+  },
+  "kit.audio.listenAttachmentA11y": {
+    "en": "Listen to the audio attached to the question",
+    "km": "ស្តាប់សំឡេងដែលភ្ជាប់ជាមួយសំណួរ"
+  },
+  "screen.subject.allCurricula": {
+    "en": "All curricula",
+    "km": "កម្មវិធីសិក្សាទាំងអស់"
+  },
+  "screen.subject.greetingAfternoon": {
+    "en": "Good afternoon",
+    "km": "ទិវាសួស្តី"
+  },
+  "screen.subject.greetingEvening": {
+    "en": "Good evening",
+    "km": "សាយ័ណ្ហសួស្តី"
+  },
+  "screen.profile.logoutConfirmTitle": {
+    "en": "Log out?",
+    "km": "ចាកចេញពីគណនីមែនទេ?"
+  },
+  "screen.profile.logoutConfirmMessage": {
+    "en": "To log in again, you will need your username and password.",
+    "km": "ដើម្បីចូលគណនីម្តងទៀត អ្នកនឹងត្រូវការឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់របស់អ្នក។"
+  },
+  "button.cancel": {
+    "en": "Cancel",
+    "km": "បោះបង់"
+  }
+}

@@ -45,6 +45,7 @@ export default function McqTextBody({
   layout,
 }: QuestionBodyProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const isGrid =
     useBreakpoint({ mobile: false, phablet: false, tablet: true, desktop: true }) === true;
 
@@ -117,6 +118,7 @@ export default function McqTextBody({
               id={_.get(question, 'questionid', '')}
               file={questionFile}
               onPress={() => void fileClip.play()}
+              accessibilityLabel={t('kit.audio.listenAttachmentA11y')}
             />
           </ExpandedWithLayout>
         </View>

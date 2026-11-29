@@ -127,6 +127,12 @@ jobs:
       - name: Decorative images hidden from screen readers
         run: yarn test:decorative
 
+      - name: Text fields have a spoken name (input label, password toggle, search)
+        run: yarn test:textfields
+
+      - name: Accessibility strings match the reviewed wording (en and km)
+        run: yarn test:a11ystrings
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

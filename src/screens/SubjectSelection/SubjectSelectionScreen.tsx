@@ -158,6 +158,7 @@ export default function CourseSelectionScreen() {
               value={query}
               onChangeText={setQuery}
               placeholder={t('screen.subject.searchPlaceholder')}
+              accessibilityLabel={t('screen.subject.searchPlaceholder')}
             />
           </View>
           <CorporateSubjectGrid
