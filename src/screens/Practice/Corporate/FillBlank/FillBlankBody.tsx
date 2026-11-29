@@ -191,6 +191,7 @@ export default function FillBlankBody({
               id={_.get(question, 'questionid', '')}
               file={questionFile}
               onPress={() => void fileClip.play()}
+              accessibilityLabel={t('kit.audio.listenAttachmentA11y')}
             />
           </ExpandedWithLayout>
         </View>

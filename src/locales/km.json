@@ -4,7 +4,8 @@
     "yes": "បាទ/ចាស",
     "no": "ទេ",
     "back": "ត្រឡប់ក្រោយ",
-    "close": "បិទ"
+    "close": "បិទ",
+    "cancel": "បោះបង់"
   },
   "player": {
     "play": "ចាក់",
@@ -61,7 +62,8 @@
       "resumeA11y": "បន្តសំឡេងសំណួរ",
       "loadingA11y": "កំពុងផ្ទុកសំឡេង។ ចុចដើម្បីបោះបង់។",
       "resumeOption": "បន្តសំឡេង {{label}}",
-      "resumeOptionNoLabel": "បន្តសំឡេង"
+      "resumeOptionNoLabel": "បន្តសំឡេង",
+      "listenAttachmentA11y": "ស្តាប់សំឡេងដែលភ្ជាប់ជាមួយសំណួរ"
     },
     "result": {
       "correctTitle": "ត្រឹមត្រូវ",
@@ -85,6 +87,10 @@
       "a11yEmpty": "ទទេ",
       "a11yActive": "ទទេ ត្រូវបំពេញបន្ទាប់",
       "a11yFilled": "{{label}} បានដាក់ហើយ។ ចុចដើម្បីយកចេញ។"
+    },
+    "textField": {
+      "showPassword": "បង្ហាញពាក្យសម្ងាត់",
+      "hidePassword": "លាក់ពាក្យសម្ងាត់"
     }
   },
   "resumeVideo": {
@@ -142,7 +148,9 @@
       "classNameLabel": "ថ្នាក់",
       "numOfStudentLabel": "ចំនួនសិស្ស",
       "avgTimeSpentLabel": "ពេលវេលាប្រើប្រាស់ជាមធ្យម",
-      "lastLoginLabel": "ការចូលចុងក្រោយ"
+      "lastLoginLabel": "ការចូលចុងក្រោយ",
+      "logoutConfirmTitle": "ចាកចេញពីគណនីមែនទេ?",
+      "logoutConfirmMessage": "ដើម្បីចូលគណនីម្តងទៀត អ្នកនឹងត្រូវការឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់របស់អ្នក។"
     },
     "myProgress": {
       "title": "វឌ្ឍនភាពរបស់ខ្ញុំ",
@@ -167,7 +175,10 @@
     "subject": {
       "header": "មុខវិជ្ជា",
       "greeting": "អរុណសួស្តី",
-      "searchPlaceholder": "ស្វែងរកកម្មវិធីសិក្សា"
+      "searchPlaceholder": "ស្វែងរកកម្មវិធីសិក្សា",
+      "allCurricula": "កម្មវិធីសិក្សាទាំងអស់",
+      "greetingAfternoon": "ទិវាសួស្តី",
+      "greetingEvening": "សាយ័ណ្ហសួស្តី"
     },
     "course": {
       "header": "ថ្នាក់"

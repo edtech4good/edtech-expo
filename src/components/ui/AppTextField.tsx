@@ -10,11 +10,14 @@ import {
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import styled, { useTheme } from 'styled-components/native';
 
+import { useTranslation } from 'react-i18next';
+
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useFont } from '@/services';
 
 import AppIconButton from './AppIconButton';
+import { HIDE_FROM_SCREEN_READERS } from './a11yHidden';
 
 export type AppTextFieldVariant = 'default' | 'search';
 
@@ -23,6 +26,12 @@ export interface AppTextFieldProps {
   value: string;
   onChangeText: (text: string) => void;
   placeholder?: string;
+  /**
+   * The field's spoken name. Defaults to `label`; a field with no visible
+   * label (the Home search pill) passes its own, so the name survives once
+   * the learner types and the placeholder is gone.
+   */
+  accessibilityLabel?: string;
   error?: string;
   disabled?: boolean;
   secureTextEntry?: boolean;
@@ -203,6 +212,7 @@ export default function AppTextField({
   value,
   onChangeText,
   placeholder,
+  accessibilityLabel,
   error,
   disabled = false,
   secureTextEntry = false,
@@ -219,6 +229,7 @@ export default function AppTextField({
   errorTestID,
 }: AppTextFieldProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const bodyFontFamily = useFont('normal', 'body');
   const labelFontFamily = useFont('semi', 'body');
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
@@ -250,6 +261,7 @@ export default function AppTextField({
     ? theme.colors.secondaryLight
     : theme.colors.onSurface;
 
+  const spokenName = accessibilityLabel ?? label;
   const showSecureToggle = secureTextEntry;
   const isObscured = secureTextEntry && !isSecureVisible;
 
@@ -277,7 +289,12 @@ export default function AppTextField({
   return (
     <Container>
       {label && (
-        <Label $fontFamily={labelFontFamily} $isKhmer={isKhmer}>
+        // The input carries this text as its own name (accessibilityLabel
+        // below), so the screen reader must not also stop on this Text.
+        <Label
+          $fontFamily={labelFontFamily}
+          $isKhmer={isKhmer}
+          {...(spokenName === label ? HIDE_FROM_SCREEN_READERS : null)}>
           {label}
         </Label>
       )}
@@ -299,6 +316,7 @@ export default function AppTextField({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
+          accessibilityLabel={spokenName}
           placeholderTextColor={theme.colors.placeholder}
           editable={!disabled}
           secureTextEntry={isObscured}
@@ -326,7 +344,11 @@ export default function AppTextField({
                 open={isSecureVisible}
               />
             }
-            accessibilityLabel={isSecureVisible ? 'Hide text' : 'Show text'}
+            accessibilityLabel={
+              isSecureVisible
+                ? t('kit.textField.hidePassword')
+                : t('kit.textField.showPassword')
+            }
             onPress={() => setIsSecureVisible(v => !v)}
           />
         )}

@@ -18,6 +18,7 @@ import { Image, Pressable, Text, TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from './a11yHidden';
+import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_SIDEBAR_WIDTH = 248;
 // brand_logo.png is a 320x72 wordmark; 140x32 keeps its aspect ratio
@@ -262,8 +263,9 @@ export function NavSidebarView({
 export default function NavSidebar(props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { profile, logout } = useAuth();
+  const { profile } = useAuth();
   const { downloadContentFromRpi } = useSyncContent();
+  const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
     props.state.routes[props.state.index]?.name,
@@ -305,13 +307,16 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
   const displayName = fullName || profile?.schoolusername || '';
 
   return (
-    <NavSidebarView
-      items={items}
-      studentName={displayName}
-      onProfilePress={() => router.navigate('/profile')}
-      onLogout={() => logout()}
-      insetTop={insets.top}
-      insetBottom={insets.bottom}
-    />
+    <>
+      <NavSidebarView
+        items={items}
+        studentName={displayName}
+        onProfilePress={() => router.navigate('/profile')}
+        onLogout={requestLogout}
+        insetTop={insets.top}
+        insetBottom={insets.bottom}
+      />
+      {logoutDialog}
+    </>
   );
 }

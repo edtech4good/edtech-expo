@@ -79,7 +79,15 @@ export default function HomeStack() {
       }}>
       <Stack.Screen
         name="subjects"
-        options={{ title: t('screen.subject.header') }}
+        options={{
+          title: t('screen.subject.header'),
+          // Corporate Home (v2 design): the greeting header replaces the stack
+          // title, so the bar draws no "Subjects" title. It is not a heading:
+          // the only heading on Home is "All curricula". `title` stays
+          // set: the web tab title, the task switcher and the back stack still
+          // use it. Kids keep the stock centred title.
+          ...(isCorporate ? { headerTitle: () => null } : {}),
+        }}
       />
       <Stack.Screen
         name="courses"

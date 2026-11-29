@@ -22,6 +22,7 @@ import React from 'react';
 
 const h = React.createElement;
 let language: 'en' | 'km' = 'km';
+const fileProps: any[] = [];
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key);
 const extra: Record<string, unknown> = {
   'react-i18next': { __esModule: true, useTranslation: () => ({ t }) },
@@ -36,7 +37,7 @@ const extra: Record<string, unknown> = {
     withTiming: (v: unknown) => v,
   },
   '@/components/kit/audio/useReplayClip': { __esModule: true, useReplayClip: () => ({ play: async () => undefined }) },
-  '@/components/practices/PracticeFile': { __esModule: true, default: () => h('div') },
+  '@/components/practices/PracticeFile': { __esModule: true, default: (p: any) => { fileProps.push(p); return h('div'); } },
   '@/components/layouts/ExpandedWithLayout': { __esModule: true, default: (p: any) => h('div', null, p.children) },
   'expo-av': { __esModule: true, Audio: { Sound: class { unloadAsync = async () => undefined; loadAsync = async () => undefined; } } },
 };
@@ -197,6 +198,16 @@ function main() {
     act(() => r.update(h(McqTextBody, props(shown(raw, 'en')))));
     assert.deepEqual([...labels(r)].sort(), ['12', '7', '9']);
     assert.equal(idOf(r, '12'), OPT_B);
+    act(() => r.unmount());
+  });
+
+  check('an attached question audio file is named for what it is (kit.audio.listenAttachmentA11y)', () => {
+    fileProps.length = 0;
+    const base: any = shown(choiceQuestion(1, null), 'en');
+    const withFile = { ...base, questionobject: { ...base.questionobject, questionfile: { filename: 'clip.mp3' } } };
+    const r = render(withFile);
+    assert.ok(fileProps.length > 0, 'PracticeFile is drawn for a question with an audio file');
+    assert.equal(fileProps[fileProps.length - 1].accessibilityLabel, 'kit.audio.listenAttachmentA11y');
     act(() => r.unmount());
   });
 

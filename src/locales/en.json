@@ -4,7 +4,8 @@
     "yes": "Yes",
     "no": "No",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "cancel": "Cancel"
   },
   "player": {
     "play": "Play",
@@ -61,7 +62,8 @@
       "resumeA11y": "Resume the question audio",
       "loadingA11y": "Loading audio. Tap to cancel.",
       "resumeOption": "Resume audio for {{label}}",
-      "resumeOptionNoLabel": "Resume audio"
+      "resumeOptionNoLabel": "Resume audio",
+      "listenAttachmentA11y": "Listen to the audio attached to the question"
     },
     "result": {
       "correctTitle": "Correct",
@@ -85,6 +87,10 @@
       "a11yEmpty": "Empty",
       "a11yActive": "Empty, next to fill",
       "a11yFilled": "{{label}}, placed. Tap to take it back."
+    },
+    "textField": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
     }
   },
   "resumeVideo": {
@@ -143,7 +149,9 @@
       "classNameLabel": "Class Name",
       "numOfStudentLabel": "No. of Student",
       "avgTimeSpentLabel": "Average Time Spent",
-      "lastLoginLabel": "Last Login"
+      "lastLoginLabel": "Last Login",
+      "logoutConfirmTitle": "Log out?",
+      "logoutConfirmMessage": "To log in again, you will need your username and password."
     },
     "myProgress": {
       "title": "My progress",
@@ -168,7 +176,10 @@
     "subject": {
       "header": "Subjects",
       "greeting": "Good morning",
-      "searchPlaceholder": "Search curricula"
+      "searchPlaceholder": "Search curricula",
+      "allCurricula": "All curricula",
+      "greetingAfternoon": "Good afternoon",
+      "greetingEvening": "Good evening"
     },
     "course": {
       "header": "Courses"
