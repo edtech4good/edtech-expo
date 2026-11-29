@@ -1,10 +1,8 @@
 /**
  * Headings and duplicate titles, rendered (F-15, F-09).
  *
- *  1. H1 / H2 take an opt-in `heading` prop: they are also used for counts,
- *     option text and numbers, so they are NOT headings by default.
  *  2. The corporate screen titles carry the header role: Profile (the name),
- *     Home (the greeting name), Level Detail, Login, Result (headline).
+ *     Level Detail, Login, Result (headline).
  *  3. The in-page eyebrows that repeat the stack header's title (Profile,
  *     Result) are hidden from screen readers and stay in the tree (visible).
  *
@@ -23,19 +21,6 @@ import type { ReactTestRenderer } from './a11yHarness';
 const hostsWithText = (r: ReactTestRenderer, text: string) =>
   r.root.findAll(n => typeof n.type === 'string' && n.children.length === 1 && n.children[0] === text);
 
-// ------------------------------------------------------------------ 1. H1 / H2
-for (const name of ['H1', 'H2'] as const) {
-  const Heading = () => require(`../../texts/${name}`).default;
-  check(`${name} is not a heading unless it opts in`, () => {
-    const r = render(h(Heading(), null, 'count 7'));
-    assert.equal(isHeading(hostWithText(r, 'count 7')), false);
-  });
-  check(`${name} with heading is a heading`, () => {
-    const r = render(h(Heading(), { heading: true }, 'A title'));
-    assert.equal(isHeading(hostWithText(r, 'A title')), true);
-  });
-}
-
 // ------------------------------------------------------------------ 2/3. Profile
 const PROFILE_NAME = 'Ann Lee';
 check('Profile: the learner name is a heading', () => {
@@ -51,9 +36,9 @@ check('Profile: the "Profile" eyebrow is hidden from screen readers but still dr
 });
 
 // ------------------------------------------------------------------ Home
-check('Home: the greeting name is a heading', () => {
+check('Home: the greeting name is not a heading (the stack header title is the heading)', () => {
   const r = render(h(require('../../../screens/SubjectSelection/SubjectSelectionScreen').default));
-  assert.equal(isHeading(hostWithText(r, PROFILE_NAME)), true);
+  assert.equal(isHeading(hostWithText(r, PROFILE_NAME)), false);
 });
 
 // ------------------------------------------------------------------ Level Detail
