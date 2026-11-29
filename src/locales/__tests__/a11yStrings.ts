@@ -1,7 +1,7 @@
 /**
  * The learner-app accessibility strings (A-3, A-14, A-15): every key exists in
  * en.json and km.json, and each value equals the wording the PM drafted for
- * MIV's reviewer, byte for byte. The expected values are in
+ * the client's reviewer, byte for byte. The expected values are in
  * a11yStringsFixture.json (written from the build brief's table); nobody edits
  * Khmer wording here, so a changed value must fail this test.
  *
