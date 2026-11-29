@@ -45,6 +45,7 @@
     "test:awards": "tsx src/screens/MyProgress/awards/__tests__/awards.ts",
     "test:certificates": "tsx src/screens/MyProgress/certificates/__tests__/certificates.ts",
     "test:profile": "tsx src/screens/StudentProfile/__tests__/profileDateOfBirth.tsx",
+    "test:cardpill": "tsx src/components/ui/__tests__/curriculumCardPill.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {
