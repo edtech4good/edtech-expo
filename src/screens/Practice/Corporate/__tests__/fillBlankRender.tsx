@@ -17,6 +17,7 @@ import React from 'react';
 
 const h = React.createElement;
 const drag: { opts: any; draggables: Record<string, boolean> } = { opts: null, draggables: {} };
+const fileProps: any[] = [];
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key);
 const extra: Record<string, unknown> = {
   'react-i18next': { __esModule: true, useTranslation: () => ({ t }) },
@@ -37,7 +38,7 @@ const extra: Record<string, unknown> = {
     },
   },
   '@/components/kit/audio/useReplayClip': { __esModule: true, useReplayClip: () => ({ play: async () => undefined }) },
-  '@/components/practices/PracticeFile': { __esModule: true, default: () => h('div') },
+  '@/components/practices/PracticeFile': { __esModule: true, default: (p: any) => { fileProps.push(p); return h('div'); } },
   '@/components/layouts/ExpandedWithLayout': { __esModule: true, default: (p: any) => h('div', null, p.children) },
   'expo-av': { __esModule: true, Audio: { Sound: class { unloadAsync = async () => undefined; loadAsync = async () => undefined; } } },
 };
@@ -166,6 +167,18 @@ function main() {
     act(() => r.update(h(FillBlankBody, props({ resultState: 'incorrect', marks: { in: 'correct' } }))));
     assert.equal(drag.opts.enabled, false);
     assert.ok(Object.values(drag.draggables).every(v => v === false), JSON.stringify(drag.draggables));
+    act(() => r.unmount());
+  });
+
+  check('an attached question audio file is named for what it is (kit.audio.listenAttachmentA11y)', () => {
+    fileProps.length = 0;
+    const withFile = { ...question, questionobject: { ...question.questionobject, questionfile: { filename: 'clip.mp3' } } };
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(h(FillBlankBody, props({ question: withFile })));
+    });
+    assert.ok(fileProps.length > 0, 'PracticeFile is drawn for a question with an audio file');
+    assert.equal(fileProps[fileProps.length - 1].accessibilityLabel, 'kit.audio.listenAttachmentA11y');
     act(() => r.unmount());
   });
 
