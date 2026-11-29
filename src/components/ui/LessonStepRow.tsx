@@ -15,6 +15,7 @@ import { useTheme } from 'styled-components/native';
 import CtaPill from './CtaPill';
 import EyebrowText from './EyebrowText';
 import StatusIcon, { StatusIconStatus } from './StatusIcon';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export type LessonStepRowType = 'learning' | 'practice' | 'quiz';
 export type LessonStepRowStatus = 'done' | 'inProgress' | 'todo';
@@ -328,6 +329,7 @@ export default function LessonStepRow({
           }}>
           {imageSource && (
             <Image
+              {...DECORATIVE_IMAGE}
               source={imageSource}
               style={{ width: '100%', height: '100%' }}
               contentFit="cover"

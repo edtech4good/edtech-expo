@@ -124,6 +124,9 @@ jobs:
       - name: Dialogs close on Back, error glyph hidden, offline banner spoken
         run: yarn test:dialogs
 
+      - name: Decorative images hidden from screen readers
+        run: yarn test:decorative
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

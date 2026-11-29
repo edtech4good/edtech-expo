@@ -12,6 +12,7 @@ import { useTheme } from 'styled-components/native';
 import Chip from './Chip';
 import EyebrowText from './EyebrowText';
 import ProgressBar from './ProgressBar';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export interface CurriculumCardProps {
   /** Anything expo-image's `source` prop accepts; omit to show the surfaceVariant fallback. */
@@ -119,6 +120,7 @@ export default function CurriculumCard({
         }}>
         {imageSource && (
           <Image
+            {...DECORATIVE_IMAGE}
             source={imageSource}
             style={{ width: '100%', height: '100%' }}
             contentFit="cover"

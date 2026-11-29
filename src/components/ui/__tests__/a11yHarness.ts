@@ -160,7 +160,17 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       ...services,
     };
   // nativeStubs' styled.<Tag>.attrs stand-in, with this harness's theme (font sizes and layouts).
-  if (request === 'styled-components/native') return { ...load.call(this, request, ...rest), useTheme: () => THEME };
+  if (request === 'styled-components/native') {
+    const base = load.call(this, request, ...rest);
+    // styled(Component)`...` as well as styled.<Tag>`...`: keeps the props the wrapper receives.
+    const wrap: any = (Comp: any) => {
+      const make: any = () => (p: any) => h(Comp, p);
+      make.attrs = () => make;
+      return make;
+    };
+    const styled = new Proxy(wrap, { get: (target, k) => (k in target ? target[k] : base.default[k]) });
+    return { ...base, default: styled, useTheme: () => THEME };
+  }
   if (request in extra) return extra[request];
   if (request === 'react-native') {
     const rn = load.call(this, request, ...rest);

@@ -12,6 +12,7 @@ import { useDesign } from '@/services';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 
 export default function StartScreen() {
   const theme = useTheme();
@@ -28,6 +29,7 @@ export default function StartScreen() {
           alignItems: 'center',
         }}>
         <Image
+          {...DECORATIVE_IMAGE}
           source={Images.BrandLogo}
           resizeMethod="resize"
           resizeMode="contain"
@@ -59,7 +61,7 @@ export default function StartScreen() {
           <SizedBox.Large height />
           <SizedBox.Large height />
           <SizedBox.Large height />
-          <H2 heading fontWeight="semi" color={theme.colors.primary}>
+          <H2 fontWeight="semi" color={theme.colors.primary}>
             {t('screen.login.welcomeMessage')}
           </H2>
         </Column>

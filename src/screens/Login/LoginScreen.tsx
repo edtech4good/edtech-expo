@@ -33,6 +33,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 
 // Corporate branch's language-switch face for "ភាសាខ្មែរ" — the corporate
 // Latin faces (Space Grotesk/Plus Jakarta) have no Khmer glyphs, same
@@ -354,6 +355,7 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
               <View
                 style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 <Image
+                  {...DECORATIVE_IMAGE}
                   source={Images.BrandLogo}
                   resizeMethod="resize"
                   resizeMode="contain"
