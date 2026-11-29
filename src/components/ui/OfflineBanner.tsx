@@ -2,12 +2,13 @@ import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import hexAlpha from '@/utils/hexAlpha';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
   LayoutChangeEvent,
   Platform,
+  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -19,7 +20,11 @@ import Animated, {
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from 'styled-components/native';
 
-import { announceOfflineOnce, offlineSpellEnded } from './offlineAnnouncement';
+import { bannerHidden, bannerShown } from './offlineAnnouncement';
+import {
+  createAnnouncer,
+  INITIAL_REGION_TEXT,
+} from '../kit/announcerLogic';
 
 export interface OfflineBannerProps {
   visible: boolean;
@@ -99,25 +104,55 @@ export default function OfflineBanner({
     opacity.value = withTiming(visible ? 1 : 0, { duration: 200 });
   }, [visible, height, opacity, totalHeight]);
 
-  // A role of "alert" alone is not spoken on Android when a node that was
-  // hidden shows up, so say the banner's text when it appears: once per
-  // offline spell (not on every render, not when the language changes, not on
-  // each screen opened while still offline), and never at launch while online.
-  // On web the node's live region below does it.
+  // A role of "alert" alone is not spoken when a node that was hidden shows
+  // up, so say the banner's text when it appears: once per offline spell (not
+  // on every render, not when the language changes, not on each screen opened
+  // while still offline), and never at launch while online.
+  //  - Native: announceForAccessibility, deduped across the banners that exist
+  //    (see offlineAnnouncement.ts).
+  //  - Web: an always-mounted, empty polite live region (below) that is filled
+  //    a moment after the banner shows, the way Announcer does it; a region that
+  //    already holds its text when it turns live is not read.
+  const isWeb = Platform.OS === 'web';
   const wasVisible = useRef(false);
+  const [regionText, setRegionText] = useState(INITIAL_REGION_TEXT);
+  const webAnnouncer = useMemo(
+    () =>
+      createAnnouncer({
+        platform: 'web',
+        announceNative: () => undefined,
+        setRegionText,
+        schedule: (fn, ms) => setTimeout(fn, ms),
+        cancel: h => clearTimeout(h as ReturnType<typeof setTimeout>),
+      }),
+    [],
+  );
   useEffect(() => {
-    if (Platform.OS === 'web') return;
     if (visible) {
-      announceOfflineOnce(text, spoken =>
-        AccessibilityInfo.announceForAccessibility(spoken),
-      );
+      if (isWeb) webAnnouncer.announce(text);
+      else
+        bannerShown(text, spoken =>
+          AccessibilityInfo.announceForAccessibility(spoken),
+        );
     } else if (wasVisible.current) {
-      offlineSpellEnded();
+      if (isWeb) {
+        webAnnouncer.dispose();
+        setRegionText(INITIAL_REGION_TEXT);
+      } else bannerHidden();
     }
     wasVisible.current = visible;
     // `text` is left out on purpose: a language switch must not re-announce.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+  // Unmounting while visible (logout, router.replace) ends this banner's part of the spell.
+  useEffect(
+    () => () => {
+      if (wasVisible.current && !isWeb) bannerHidden();
+      webAnnouncer.dispose();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   useEffect(() => {
     onHeightChange?.(totalHeight);
@@ -134,15 +169,16 @@ export default function OfflineBanner({
   }));
 
   return (
+    <>
     <Animated.View
       testID="offline-banner"
+      aria-hidden={!visible}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={[{ width: '100%', overflow: 'hidden' }, animatedStyle]}>
       <View
         onLayout={handleContentLayout}
         accessibilityRole="alert"
-        aria-live={Platform.OS === 'web' && visible ? 'polite' : undefined}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -166,5 +202,27 @@ export default function OfflineBanner({
         </Text>
       </View>
     </Animated.View>
+    {isWeb ? (
+      <View pointerEvents="none" style={styles.region}>
+        <Text
+          testID="offline-announcer-region"
+          // rn-web maps `role` to the DOM attribute; aria-live makes it polite.
+          {...({ role: 'status', 'aria-live': 'polite', 'aria-atomic': true } as object)}>
+          {regionText}
+        </Text>
+      </View>
+    ) : null}
+    </>
   );
 }
+
+// Visually hidden but still in the accessibility tree, as in Announcer.
+const styles = StyleSheet.create({
+  region: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    opacity: 0.01,
+  },
+});

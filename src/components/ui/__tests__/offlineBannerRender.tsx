@@ -22,8 +22,9 @@
 import { act, assert, check, done, h, render, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
 
+const unmount = (r: ReactTestRenderer) => act(() => r.unmount());
 const Banner = () => require('../OfflineBanner').default;
-const { offlineSpellEnded } = require('../offlineAnnouncement');
+const { resetOfflineAnnouncement } = require('../offlineAnnouncement');
 
 const mount = (visible: boolean, extraProps: Record<string, unknown> = {}) =>
   render(h(Banner(), { visible, ...extraProps }));
@@ -32,7 +33,7 @@ const update = (r: ReactTestRenderer, visible: boolean, extraProps: Record<strin
 const fresh = (os: string) => {
   state.os = os;
   state.announcements.length = 0;
-  offlineSpellEnded();
+  resetOfflineAnnouncement();
 };
 const alertNode = (r: ReactTestRenderer) =>
   r.root.findAll(n => typeof n.type === 'string' && n.props.role === 'alert')[0];
@@ -100,13 +101,60 @@ check('native: the announcement is the banner text a caller passes in', () => {
   update(r, true, { message: 'No connection' });
   assert.deepEqual(state.announcements, ['No connection']);
 });
-check('web: nothing is announced through AccessibilityInfo; the alert node is a polite live region while visible', () => {
-  fresh('web');
-  const r = mount(false);
-  assert.equal(alertNode(r).props['aria-live'], undefined, 'hidden: no live region');
-  update(r, true);
-  assert.deepEqual(state.announcements, []);
-  assert.equal(alertNode(r).props['aria-live'], 'polite');
+check('native: every visible banner unmounts while offline (logout), then a new offline spell announces again', () => {
+  fresh('android');
+  const first = mount(false);
+  update(first, true);
+  unmount(first); // e.g. logout to Login, which has no banner
+  const next = mount(false);
+  update(next, true);
+  assert.equal(state.announcements.length, 2);
+});
+check('native: one of two visible banners unmounting does not end the spell', () => {
+  fresh('android');
+  const a = mount(false);
+  const b = mount(false);
+  update(a, true);
+  update(b, true);
+  unmount(a);
+  const c = mount(false);
+  update(c, true);
+  assert.equal(state.announcements.length, 1);
 });
 
-done();
+// ------------------------------------------------------------------ web
+const regionOf = (r: ReactTestRenderer) => r.root.findAll(n => n.props.role === 'status' && typeof n.type === 'string')[0];
+const regionText = (r: ReactTestRenderer) => (regionOf(r).children as string[]).join('');
+const wrapperOf = (r: ReactTestRenderer) => r.root.findAll(n => n.props.testID === 'offline-banner' && typeof n.type === 'string')[0];
+const wait = (ms: number) => act(async () => { await new Promise(res => setTimeout(res, ms)); });
+
+(async () => {
+  fresh('web');
+  const r = mount(false);
+  check('web: a polite status region exists, empty, while online; the wrapper is aria-hidden', () => {
+    assert.equal(regionOf(r).props.role, 'status');
+    assert.equal(regionOf(r).props['aria-live'], 'polite');
+    assert.equal(regionText(r), '');
+    assert.equal(wrapperOf(r).props['aria-hidden'], true);
+  });
+  update(r, true);
+  check('web: going offline un-hides the wrapper; the region is still empty on that render', () => {
+    assert.equal(wrapperOf(r).props['aria-hidden'], false);
+    assert.equal(regionText(r), '', 'filled only after a tick, so the live region sees the content change');
+  });
+  await wait(150);
+  check('web: a moment later the region holds the banner text; nothing went through AccessibilityInfo', () => {
+    assert.equal(regionText(r), 'offline.banner');
+    assert.deepEqual(state.announcements, []);
+  });
+  update(r, false);
+  check('web: back online clears the region and hides the wrapper again', () => {
+    assert.equal(regionText(r), '');
+    assert.equal(wrapperOf(r).props['aria-hidden'], true);
+  });
+  check('native: no status region is drawn', () => {
+    fresh('android');
+    assert.equal(regionOf(mount(false)), undefined);
+  });
+  done();
+})();

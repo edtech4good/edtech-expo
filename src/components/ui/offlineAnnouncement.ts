@@ -2,28 +2,35 @@
 //
 // Every learner route holds its own OfflineBanner (and stacked routes stay
 // mounted), so on a connection loss several banners turn visible in the same
-// moment, and a screen opened while still offline mounts a fresh one. This
-// module-level flag lets the first banner speak and the rest stay quiet until
-// the connection returns. Announcing from each banner's own effect without it
-// would read the same sentence once per mounted screen.
+// moment, and a screen opened while still offline mounts a fresh one. The
+// first banner to show speaks; the rest stay quiet. The spell ends when NO
+// banner is visible any more: banners are counted, one on show, one off on hide
+// and on unmount while visible. (A bare "was announced" flag would stay set if
+// every visible banner unmounted while offline, e.g. logout to Login, and every
+// later spell would be silent.)
 
+let visibleBanners = 0;
 let announced = false;
 
 /** A banner became visible: speak, unless another banner already did this spell. */
-export function announceOfflineOnce(
-  text: string,
-  announce: (text: string) => void,
-): void {
+export function bannerShown(text: string, announce: (text: string) => void): void {
+  visibleBanners += 1;
   if (announced) return;
   announced = true;
   announce(text);
 }
 
 /**
- * A banner that WAS visible is hidden again: the connection is back, so the
- * next loss is a new spell. Not called for a banner that mounts hidden (a
- * screen opened while offline starts online on native, until NetInfo answers).
+ * A visible banner was hidden or unmounted. Not called for a banner that mounts
+ * hidden (native starts online until NetInfo answers).
  */
-export function offlineSpellEnded(): void {
+export function bannerHidden(): void {
+  visibleBanners = Math.max(0, visibleBanners - 1);
+  if (visibleBanners === 0) announced = false;
+}
+
+/** Test hook: forget everything. */
+export function resetOfflineAnnouncement(): void {
+  visibleBanners = 0;
   announced = false;
 }
