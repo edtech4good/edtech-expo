@@ -127,6 +127,9 @@ jobs:
       - name: Decorative images hidden from screen readers
         run: yarn test:decorative
 
+      - name: Home header (greeting by time, All curricula heading, hidden parts, avatar)
+        run: yarn test:homeheader
+
       - name: Text fields have a spoken name (input label, password toggle, search)
         run: yarn test:textfields
 

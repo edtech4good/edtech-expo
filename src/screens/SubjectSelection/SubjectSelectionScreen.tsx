@@ -16,6 +16,7 @@ import {
   useAuth,
   useBreakpoint,
   useDesign,
+  useFont,
   useProgressSummary,
   useTypeRole,
 } from '@/services';
@@ -24,6 +25,19 @@ import { useSubject } from '@/services';
 import { CurriculumProgressRow, Subject } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { matchesContentText } from '@/i18n/contentText';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
+import {
+  HOME_SHOW_BELL,
+  HOME_SHOW_CATEGORY_CHIPS,
+  HOME_SHOW_CONTINUE_LEARNING,
+  greetingKeyAt,
+  initialsOf,
+} from './homeHeader';
+import {
+  HomeBellSlot,
+  HomeCategoryChipsSlot,
+  HomeContinueLearningSlot,
+} from './HomeHeaderSlots';
 
 // Corporate curricula grid. Each card's % pill and bar come from the same
 // progress summary as My progress (lessons completed / all lessons in the
@@ -75,6 +89,8 @@ export default function CourseSelectionScreen() {
   // Home greeting name — README §2 "Space Grotesk 700 20px name" matches
   // the 'cardTitle' role (design v2.1 Khmer type scale) exactly.
   const greetingType = useTypeRole('cardTitle');
+  const sectionType = useTypeRole('cardTitle');
+  const initialsFont = useFont('bold', 'display');
   const [query, setQuery] = useState('');
   const { fetch, subjects, selectSubject } = useSubject();
 
@@ -124,6 +140,10 @@ export default function CourseSelectionScreen() {
     const studentName = [profile?.studentfirstname, profile?.studentlastname]
       .filter(Boolean)
       .join(' ');
+    const initials = initialsOf(
+      profile?.studentfirstname,
+      profile?.studentlastname,
+    );
 
     // The greeting/search header is a SIBLING of the grid's FlatList, not
     // its ListHeaderComponent: header cells re-mount inside VirtualizedList
@@ -135,23 +155,51 @@ export default function CourseSelectionScreen() {
           <View
             style={{
               paddingHorizontal: theme.layouts.pageHorizontalPadding,
-              paddingVertical: theme.layouts.pageVerticalPadding,
+              paddingTop: theme.layouts.pageVerticalPadding,
             }}>
-            <EyebrowText size={10} color={theme.colors.primary}>
-              {t('screen.subject.greeting')}
-            </EyebrowText>
-            {studentName !== '' && (
-              <Text
-                style={{
-                  marginTop: 4,
-                  fontFamily: greetingType.fontFamily,
-                  fontSize: greetingType.fontSize,
-                  lineHeight: greetingType.lineHeight,
-                  color: theme.colors.onBackground,
-                }}>
-                {studentName}
-              </Text>
-            )}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              {initials !== '' && (
+                // Decorative: the name is read right beside it.
+                <View
+                  {...HIDE_FROM_SCREEN_READERS}
+                  testID="home-avatar"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: theme.radii.pill,
+                    backgroundColor: theme.colors.primaryLight,
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                  }}>
+                  <Text
+                    style={{
+                      fontFamily: initialsFont,
+                      fontSize: 16,
+                      color: theme.colors.primary,
+                    }}>
+                    {initials}
+                  </Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <EyebrowText size={10} color={theme.colors.primary}>
+                  {t(greetingKeyAt(new Date()))}
+                </EyebrowText>
+                {studentName !== '' && (
+                  <Text
+                    style={{
+                      marginTop: 2,
+                      fontFamily: greetingType.fontFamily,
+                      fontSize: greetingType.fontSize,
+                      lineHeight: greetingType.lineHeight,
+                      color: theme.colors.onBackground,
+                    }}>
+                    {studentName}
+                  </Text>
+                )}
+              </View>
+              {HOME_SHOW_BELL && <HomeBellSlot />}
+            </View>
             <SizedBox.Medium height />
             <AppTextField
               variant="search"
@@ -160,6 +208,19 @@ export default function CourseSelectionScreen() {
               placeholder={t('screen.subject.searchPlaceholder')}
               accessibilityLabel={t('screen.subject.searchPlaceholder')}
             />
+            {HOME_SHOW_CATEGORY_CHIPS && <HomeCategoryChipsSlot />}
+            {HOME_SHOW_CONTINUE_LEARNING && <HomeContinueLearningSlot />}
+            <SizedBox.Medium height />
+            <Text
+              accessibilityRole="header"
+              style={{
+                fontFamily: sectionType.fontFamily,
+                fontSize: sectionType.fontSize,
+                lineHeight: sectionType.lineHeight,
+                color: theme.colors.onBackground,
+              }}>
+              {t('screen.subject.allCurricula')}
+            </Text>
           </View>
           <CorporateSubjectGrid
             subjects={visibleSubjects}

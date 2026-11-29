@@ -36,7 +36,7 @@ check('Profile: the "Profile" eyebrow is hidden from screen readers but still dr
 });
 
 // ------------------------------------------------------------------ Home
-check('Home: the greeting name is not a heading (the stack header title is the heading)', () => {
+check('Home: the greeting name is not a heading ("All curricula" is the screen\'s heading, see homeHeaderRender)', () => {
   const r = render(h(require('../../../screens/SubjectSelection/SubjectSelectionScreen').default));
   assert.equal(isHeading(hostWithText(r, PROFILE_NAME)), false);
 });
