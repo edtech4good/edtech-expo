@@ -9,8 +9,37 @@
 // every visible banner unmounted while offline, e.g. logout to Login, and every
 // later spell would be silent.)
 
+import { createAnnouncer, INITIAL_REGION_TEXT } from '../kit/announcerLogic';
+
 let visibleBanners = 0;
 let announced = false;
+
+// Web: ONE app-wide polite live region (OfflineAnnouncerRegion, mounted once in
+// the learner layout) filled by this module-level announcer: emptied first,
+// filled a moment later (createAnnouncer), cleared when the spell ends. Banners
+// do not draw regions of their own, so a screen opened while offline, which
+// mounts its banner already visible, cannot fill a second one.
+let setRegion: ((text: string) => void) | null = null;
+const webAnnouncer = createAnnouncer({
+  platform: 'web',
+  announceNative: () => undefined,
+  setRegionText: text => setRegion?.(text),
+  schedule: (fn, ms) => setTimeout(fn, ms),
+  cancel: h => clearTimeout(h as ReturnType<typeof setTimeout>),
+});
+
+/** The region component registers its setter here; returns the unregister. */
+export function registerOfflineRegion(set: (text: string) => void): () => void {
+  setRegion = set;
+  return () => {
+    if (setRegion === set) setRegion = null;
+  };
+}
+
+/** The `announce` to pass to bannerShown on web. */
+export function announceOnWeb(text: string): void {
+  webAnnouncer.announce(text);
+}
 
 /** A banner became visible: speak, unless another banner already did this spell. */
 export function bannerShown(text: string, announce: (text: string) => void): void {
@@ -26,11 +55,17 @@ export function bannerShown(text: string, announce: (text: string) => void): voi
  */
 export function bannerHidden(): void {
   visibleBanners = Math.max(0, visibleBanners - 1);
-  if (visibleBanners === 0) announced = false;
+  if (visibleBanners === 0) {
+    announced = false;
+    webAnnouncer.dispose();
+    setRegion?.(INITIAL_REGION_TEXT);
+  }
 }
 
 /** Test hook: forget everything. */
 export function resetOfflineAnnouncement(): void {
   visibleBanners = 0;
   announced = false;
+  webAnnouncer.dispose();
+  setRegion?.(INITIAL_REGION_TEXT);
 }

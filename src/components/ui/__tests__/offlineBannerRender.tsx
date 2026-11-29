@@ -10,8 +10,9 @@
  *     learner route holds one and stacked routes stay mounted) or a screen opened
  *     while still offline,
  *   - again for the next drop after the connection came back.
- * On web there is nothing to announce through, so the alert node is a polite live
- * region while the banner is visible.
+ * On web ONE app-wide polite status region (OfflineAnnouncerRegion, mounted once in
+ * the learner layout) is filled a tick after the spell starts and cleared when it
+ * ends; banners draw no region of their own and carry no alert role.
  *
  * Renders the REAL OfflineBanner (see a11yHarness.ts), with Platform.OS and
  * announceForAccessibility replaced by recording stand-ins.
@@ -35,8 +36,6 @@ const fresh = (os: string) => {
   state.announcements.length = 0;
   resetOfflineAnnouncement();
 };
-const alertNode = (r: ReactTestRenderer) =>
-  r.root.findAll(n => typeof n.type === 'string' && n.props.role === 'alert')[0];
 
 check('native: mounting online announces nothing', () => {
   fresh('android');
@@ -122,39 +121,89 @@ check('native: one of two visible banners unmounting does not end the spell', ()
   assert.equal(state.announcements.length, 1);
 });
 
+check('native: a visible, b visible then hidden then unmounted, c shows: still one announcement', () => {
+  fresh('android');
+  const a = mount(false);
+  update(a, true);
+  const b = mount(false);
+  update(b, true);
+  update(b, false);
+  unmount(b); // b was already hidden: it must not count as leaving the spell again
+  const c = mount(false);
+  update(c, true);
+  assert.equal(state.announcements.length, 1);
+});
+check('native keeps role=alert; web has none on the banner node', () => {
+  fresh('android');
+  assert.ok(mount(false).root.findAll(n => typeof n.type === 'string' && n.props.role === 'alert')[0]);
+  fresh('web');
+  assert.equal(mount(false).root.findAll(n => typeof n.type === 'string' && n.props.role === 'alert').length, 0);
+});
+
 // ------------------------------------------------------------------ web
-const regionOf = (r: ReactTestRenderer) => r.root.findAll(n => n.props.role === 'status' && typeof n.type === 'string')[0];
-const regionText = (r: ReactTestRenderer) => (regionOf(r).children as string[]).join('');
+const Region = () => require('../OfflineAnnouncerRegion').default;
+const regionsIn = (rs: ReactTestRenderer[]) =>
+  rs.flatMap(r => r.root.findAll(n => n.props.role === 'status' && typeof n.type === 'string'));
+const regionText = (rs: ReactTestRenderer[]) => regionsIn(rs).map(n => (n.children as string[]).join(''));
 const wrapperOf = (r: ReactTestRenderer) => r.root.findAll(n => n.props.testID === 'offline-banner' && typeof n.type === 'string')[0];
 const wait = (ms: number) => act(async () => { await new Promise(res => setTimeout(res, ms)); });
 
 (async () => {
   fresh('web');
-  const r = mount(false);
-  check('web: a polite status region exists, empty, while online; the wrapper is aria-hidden', () => {
-    assert.equal(regionOf(r).props.role, 'status');
-    assert.equal(regionOf(r).props['aria-live'], 'polite');
-    assert.equal(regionText(r), '');
-    assert.equal(wrapperOf(r).props['aria-hidden'], true);
+  const region = render(h(Region()));
+  const all = [region];
+  const a = mount(false);
+  all.push(a);
+  check('web: exactly one status region, polite and empty, while online; the banner wrapper is aria-hidden', () => {
+    assert.deepEqual(regionText(all), ['']);
+    assert.equal(regionsIn(all)[0].props['aria-live'], 'polite');
+    assert.equal(wrapperOf(a).props['aria-hidden'], true);
   });
-  update(r, true);
+  update(a, true);
   check('web: going offline un-hides the wrapper; the region is still empty on that render', () => {
-    assert.equal(wrapperOf(r).props['aria-hidden'], false);
-    assert.equal(regionText(r), '', 'filled only after a tick, so the live region sees the content change');
+    assert.equal(wrapperOf(a).props['aria-hidden'], false);
+    assert.deepEqual(regionText(all), ['']);
   });
   await wait(150);
-  check('web: a moment later the region holds the banner text; nothing went through AccessibilityInfo', () => {
-    assert.equal(regionText(r), 'offline.banner');
+  check('web: a moment later the one region holds the text; nothing went through AccessibilityInfo', () => {
+    assert.deepEqual(regionText(all), ['offline.banner']);
     assert.deepEqual(state.announcements, []);
   });
-  update(r, false);
-  check('web: back online clears the region and hides the wrapper again', () => {
-    assert.equal(regionText(r), '');
-    assert.equal(wrapperOf(r).props['aria-hidden'], true);
+  // A screen opened while offline: its banner mounts already visible (navigator.onLine).
+  const b = mount(true);
+  all.push(b);
+  await wait(150);
+  check('web: a screen opened while offline stays quiet (still one region, filled once, not cleared and refilled)', () => {
+    assert.deepEqual(regionText(all), ['offline.banner']);
+    assert.equal(regionsIn(all).length, 1);
   });
-  check('native: no status region is drawn', () => {
+  update(a, false);
+  update(b, false);
+  check('web: back online clears the region and hides the wrappers', () => {
+    assert.deepEqual(regionText(all), ['']);
+    assert.equal(wrapperOf(a).props['aria-hidden'], true);
+  });
+  // Count how often the region is (re)filled from here on.
+  const fills: string[] = [];
+  const reg = require('../offlineAnnouncement');
+  const stop = reg.registerOfflineRegion((t: string) => { if (t) fills.push(t); });
+  update(a, true);
+  update(b, true); // loss with a stacked screen: both banners turn visible together
+  await wait(150);
+  check('web: a loss with a stacked screen speaks once', () => {
+    assert.deepEqual(fills, ['offline.banner']);
+  });
+  update(a, false);
+  update(b, false);
+  update(a, true);
+  await wait(150);
+  check('web: back online, then offline again, speaks again', () => {
+    assert.deepEqual(fills, ['offline.banner', 'offline.banner']);
+  });
+  stop();
+  check('native: no region is drawn by the region component', () => {
     fresh('android');
-    assert.equal(regionOf(mount(false)), undefined);
+    assert.deepEqual(regionText([render(h(Region()))]), []);
   });
   done();
 })();

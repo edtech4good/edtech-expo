@@ -9,6 +9,7 @@ import {
   NAV_SIDEBAR_WIDTH,
 } from '@/components';
 import AwardEarnedSheet from '@/screens/MyProgress/awards/AwardEarnedSheet';
+import OfflineAnnouncerRegion from '@/components/ui/OfflineAnnouncerRegion';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useFont, useNavShell } from '@/services';
@@ -39,6 +40,8 @@ export default function Home() {
     <>
       <HomeShell />
       <AwardEarnedSheet />
+      {/* The web's one offline live region, above every route that shows a banner. */}
+      <OfflineAnnouncerRegion />
     </>
   );
 }
