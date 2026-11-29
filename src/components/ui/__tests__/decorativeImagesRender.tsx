@@ -10,7 +10,7 @@
  * read on iOS. Kids-only pictures are not touched (the result popup's mascot is
  * drawn in the kids edition only).
  *
- * Meaningful, NOT hidden: question and option pictures (OptionImage carries the
+ * Meaningful, NOT hidden (the question audio button also gets its name here): question and option pictures (OptionImage carries the
  * option's label), and the glyph on a button that has no other face (the
  * video bar's play, rewind and forward buttons are labelled by the button
  * around them).
@@ -106,6 +106,17 @@ check('an option picture (OptionImage) is NOT hidden', () => {
   assert.equal(isDecorative(found[0]), false);
   assert.notEqual(found[0].props.accessible, false);
   assert.notEqual(found[0].props['aria-hidden'], true);
+});
+
+check('the question audio button (PracticeFile) is a named button, and its glyph is not hidden', () => {
+  const PracticeFile = require('../../practices/PracticeFile').default;
+  const r = render(h(PracticeFile, { id: 'q1', file: { filename: 'q.mp3', filetype: 2 } }));
+  const button = r.root.findAll(n => typeof n.type === 'string' && n.props.role === 'button')[0];
+  assert.ok(button, 'a button node');
+  assert.equal(button.props['aria-label'], 'kit.audio.listenA11y');
+  const found = imgs(r);
+  assert.equal(found.length, 1);
+  assert.equal(isDecorative(found[0]), false);
 });
 
 done();

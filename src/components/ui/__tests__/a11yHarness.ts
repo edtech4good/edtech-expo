@@ -149,6 +149,8 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       useFont: () => 'NotoSansKhmer',
       useTypeRole: () => TYPE,
       useBreakpoint: (o: { mobile: unknown }) => o.mobile,
+      useParentLayout: () => ({ width: 300, height: 300 }),
+      useResource: ({ name }: { name: string }) => (name ? `https://media.test/${name}` : ''),
       useScreenDimension: () => ({ windowWidth: 390, windowHeight: 800 }),
       useSetting: () => ({ requestStoragePermission: async () => undefined, updateResourcePath: async () => undefined }),
       useSubject: () => ({ fetch: () => undefined, subjects: [], selectSubject: async () => undefined }),
