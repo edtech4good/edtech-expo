@@ -2,9 +2,15 @@ import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import hexAlpha from '@/utils/hexAlpha';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutChangeEvent, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  LayoutChangeEvent,
+  Platform,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,6 +18,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from 'styled-components/native';
+
+import { announceOfflineOnce, offlineSpellEnded } from './offlineAnnouncement';
 
 export interface OfflineBannerProps {
   visible: boolean;
@@ -91,6 +99,26 @@ export default function OfflineBanner({
     opacity.value = withTiming(visible ? 1 : 0, { duration: 200 });
   }, [visible, height, opacity, totalHeight]);
 
+  // A role of "alert" alone is not spoken on Android when a node that was
+  // hidden shows up, so say the banner's text when it appears: once per
+  // offline spell (not on every render, not when the language changes, not on
+  // each screen opened while still offline), and never at launch while online.
+  // On web the node's live region below does it.
+  const wasVisible = useRef(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    if (visible) {
+      announceOfflineOnce(text, spoken =>
+        AccessibilityInfo.announceForAccessibility(spoken),
+      );
+    } else if (wasVisible.current) {
+      offlineSpellEnded();
+    }
+    wasVisible.current = visible;
+    // `text` is left out on purpose: a language switch must not re-announce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
   useEffect(() => {
     onHeightChange?.(totalHeight);
   }, [totalHeight, onHeightChange]);
@@ -114,6 +142,7 @@ export default function OfflineBanner({
       <View
         onLayout={handleContentLayout}
         accessibilityRole="alert"
+        aria-live={Platform.OS === 'web' && visible ? 'polite' : undefined}
         style={{
           flexDirection: 'row',
           alignItems: 'center',

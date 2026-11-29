@@ -47,6 +47,7 @@
     "test:profile": "tsx src/screens/StudentProfile/__tests__/profileDateOfBirth.tsx",
     "test:cardpill": "tsx src/components/ui/__tests__/curriculumCardPill.tsx",
     "test:headings": "tsx src/components/ui/__tests__/headingsRender.tsx",
+    "test:dialogs": "tsx src/components/ui/__tests__/dialogsRender.tsx && tsx src/components/ui/__tests__/offlineBannerRender.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {

@@ -1,8 +1,6 @@
 import {
   BackButton,
-  BlackVeil,
   DefaultBackgroundImage,
-  Expanded,
   LayoutScrollView,
   PracticeContent,
 } from '@/components';
@@ -44,8 +42,7 @@ import {
 } from '@/models';
 import { useForm } from 'react-hook-form';
 import { createTimeStamp } from '@/utils';
-import { Modal } from 'react-native';
-import ResultPopUp from './Components/ResultPopUp';
+import ResultPopUpModal from './Components/ResultPopUpModal';
 import { toPracticeQuestionResult } from '@/transforms';
 import { useTranslation } from 'react-i18next';
 import type { AnswerV1 } from '@/utils/answerV1';
@@ -410,21 +407,13 @@ export default function PracticeScreen() {
           mode="practice"
           onContinue={handleContinue}
         />
-        <Modal
-          animationType="fade"
-          transparent={true}
-          presentationStyle="overFullScreen"
-          visible={isVisible}>
-          <BlackVeil opacity={0.8} />
-          <Expanded justifyContent="center" alignItems="center">
-            <ResultPopUp
-              isCorrect={isCorrect ?? true}
-              showAnswer={tries > 2}
-              customMessages={customMessages}
-              onPress={handleModalPress}
-            />
-          </Expanded>
-        </Modal>
+        <ResultPopUpModal
+          isVisible={isVisible}
+          isCorrect={isCorrect ?? true}
+          showAnswer={tries > 2}
+          customMessages={customMessages}
+          onPress={handleModalPress}
+        />
       </LayoutScrollView>
     </AnnouncerProvider>
   );

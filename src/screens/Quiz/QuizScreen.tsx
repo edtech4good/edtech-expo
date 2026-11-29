@@ -1,8 +1,6 @@
 import {
   BackButton,
-  BlackVeil,
   DefaultBackgroundImage,
-  Expanded,
   GenericModal,
   LayoutScrollView,
   PracticeContent,
@@ -44,9 +42,8 @@ import { createTimeStamp } from '@/utils';
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Modal } from 'react-native';
 import { useTheme } from 'styled-components/native';
-import ResultPopUp from '../Practice/Components/ResultPopUp';
+import ResultPopUpModal from '../Practice/Components/ResultPopUpModal';
 import _ from 'lodash';
 import PracticeMCQText from '../Practice/Components/MCQText/PracticeMCQText';
 import PracticeMCQImage from '../Practice/Components/MCQImage/PracticeMCQImage';
@@ -347,20 +344,12 @@ export default function QuizScreen() {
           mode="quiz"
           onContinue={handleContinue}
         />
-        <Modal
-          animationType="fade"
-          transparent={true}
-          presentationStyle="overFullScreen"
-          visible={isVisible}>
-          <BlackVeil opacity={0.8} />
-          <Expanded justifyContent="center" alignItems="center">
-            <ResultPopUp
-              isCorrect={isCorrect}
-              customMessages={customMessages}
-              onPress={handleModalPress}
-            />
-          </Expanded>
-        </Modal>
+        <ResultPopUpModal
+          isVisible={isVisible}
+          isCorrect={isCorrect}
+          customMessages={customMessages}
+          onPress={handleModalPress}
+        />
         <GenericModal
           ref={promptModalRef}
           type="prompt"

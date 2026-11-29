@@ -28,7 +28,10 @@ export const state: Record<string, any> = {
   profile: { studentfirstname: 'Ann', studentlastname: 'Lee', schoolusername: 'ann.lee' },
   isCorporate: true,
   language: 'en',
-  online: true,
+  /** What Platform.OS says; react-native-web's own answer is 'web'. */
+  os: 'web',
+  /** Every AccessibilityInfo.announceForAccessibility call, in order. */
+  announcements: [] as string[],
   levelHeader: {
     unit: { levelname: 'Level One', leveldescription: 'About level one', textLanguage: {} },
     gradeName: 'Grade A',
@@ -112,6 +115,9 @@ export const extra: Record<string, unknown> = {
         if (name in target) return target[name];
         if (name === 'Chip') return (p: any) => h(RN.Text, null, p.label);
         if (name === 'SizedBox') return Box;
+        if (/^(H\d|SH\d)$/.test(name)) return (p: any) => h(RN.Text, null, p.children);
+        if (/^(FilledButton|OutlineButton|AppButton)$/.test(name))
+          return (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.label);
         return Pass;
       },
     },
@@ -143,6 +149,7 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       useFont: () => 'NotoSansKhmer',
       useTypeRole: () => TYPE,
       useBreakpoint: (o: { mobile: unknown }) => o.mobile,
+      useScreenDimension: () => ({ windowWidth: 390, windowHeight: 800 }),
       useSetting: () => ({ requestStoragePermission: async () => undefined, updateResourcePath: async () => undefined }),
       useSubject: () => ({ fetch: () => undefined, subjects: [], selectSubject: async () => undefined }),
       useProgressSummary: () => ({ summary: null }),
@@ -162,6 +169,13 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
         if (k === 'useWindowDimensions') return () => ({ width: 390, height: 800 });
         // Keep every prop on the image so a test can read what the screen reader would be told.
         if (k === 'Image') return (p: any) => h('img', p);
+        // A host <modal> that keeps every prop (onRequestClose, visible) and shows its children while visible.
+        if (k === 'Modal') return (p: any) => h('modal', p, p.visible ? p.children : null);
+        if (k === 'Platform') return new Proxy(target.Platform, { get: (pl, key) => (key === 'OS' ? state.os : pl[key]) });
+        if (k === 'AccessibilityInfo')
+          return new Proxy(target.AccessibilityInfo, {
+            get: (ai, key) => (key === 'announceForAccessibility' ? (m: string) => state.announcements.push(m) : ai[key]),
+          });
         return target[k];
       },
     });

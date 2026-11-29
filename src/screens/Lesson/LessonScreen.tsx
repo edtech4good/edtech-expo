@@ -14,7 +14,7 @@ import {
   AVPlaybackStatusSuccess,
 } from 'expo-av';
 import { audioManager } from '@/components/kit/audio/audioManager';
-import { BlackVeil, Expanded, LayoutScrollView } from '@/components';
+import { LayoutScrollView } from '@/components';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useTheme } from 'styled-components/native';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -34,7 +34,7 @@ import {
 import { NAV_RAIL_WIDTH } from '@/components/ui/NavRail';
 import { NAV_SIDEBAR_WIDTH } from '@/components/ui/NavSidebar';
 import { LessonLearning } from '@/models';
-import ResumeVideoPopUp from './components/ResumeVideoPopUp';
+import ResumeVideoModal from './components/ResumeVideoModal';
 import UnsupportedItemNotice from './components/UnsupportedItemNotice';
 import { isLearningItemSupported } from '@/constants/LearningItems';
 import { StatusBar } from 'expo-status-bar';
@@ -480,20 +480,12 @@ export default function LessonScreen() {
 
   const renderResumeModal = () => {
     return (
-      <Modal
-        animationType="fade"
-        transparent={true}
-        presentationStyle="overFullScreen"
-        visible={isVisible}>
-        <BlackVeil opacity={0.8} />
-        <Expanded justifyContent="center">
-          <ResumeVideoPopUp
-            header={`${learningResource?.lessonlearningname}`}
-            onClose={handleCloseModal}
-            onResume={handleResumeVideo}
-          />
-        </Expanded>
-      </Modal>
+      <ResumeVideoModal
+        visible={isVisible}
+        header={`${learningResource?.lessonlearningname}`}
+        onClose={handleCloseModal}
+        onResume={handleResumeVideo}
+      />
     );
   };
 
