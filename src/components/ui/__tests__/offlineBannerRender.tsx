@@ -170,10 +170,14 @@ const wait = (ms: number) => act(async () => { await new Promise(res => setTimeo
     assert.deepEqual(state.announcements, []);
   });
   // A screen opened while offline: its banner mounts already visible (navigator.onLine).
+  const sets: string[] = [];
+  const spy = require('../offlineAnnouncement').registerOfflineRegion((t: string) => sets.push(t));
   const b = mount(true);
   all.push(b);
   await wait(150);
-  check('web: a screen opened while offline stays quiet (still one region, filled once, not cleared and refilled)', () => {
+  spy();
+  check('web: a screen opened while offline stays quiet (the region is not touched: no clear, no refill)', () => {
+    assert.deepEqual(sets, []);
     assert.deepEqual(regionText(all), ['offline.banner']);
     assert.equal(regionsIn(all).length, 1);
   });

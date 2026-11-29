@@ -19,20 +19,21 @@ let announced = false;
 // filled a moment later (createAnnouncer), cleared when the spell ends. Banners
 // do not draw regions of their own, so a screen opened while offline, which
 // mounts its banner already visible, cannot fill a second one.
-let setRegion: ((text: string) => void) | null = null;
+const regions = new Set<(text: string) => void>();
+const setRegion = (text: string) => regions.forEach(set => set(text));
 const webAnnouncer = createAnnouncer({
   platform: 'web',
   announceNative: () => undefined,
-  setRegionText: text => setRegion?.(text),
+  setRegionText: setRegion,
   schedule: (fn, ms) => setTimeout(fn, ms),
   cancel: h => clearTimeout(h as ReturnType<typeof setTimeout>),
 });
 
-/** The region component registers its setter here; returns the unregister. */
+/** The region component registers its setter here (a test may add a spy); returns the unregister. */
 export function registerOfflineRegion(set: (text: string) => void): () => void {
-  setRegion = set;
+  regions.add(set);
   return () => {
-    if (setRegion === set) setRegion = null;
+    regions.delete(set);
   };
 }
 
@@ -58,7 +59,7 @@ export function bannerHidden(): void {
   if (visibleBanners === 0) {
     announced = false;
     webAnnouncer.dispose();
-    setRegion?.(INITIAL_REGION_TEXT);
+    setRegion(INITIAL_REGION_TEXT);
   }
 }
 
@@ -67,5 +68,5 @@ export function resetOfflineAnnouncement(): void {
   visibleBanners = 0;
   announced = false;
   webAnnouncer.dispose();
-  setRegion?.(INITIAL_REGION_TEXT);
+  setRegion(INITIAL_REGION_TEXT);
 }
