@@ -142,6 +142,7 @@ export default function CourseSelectionScreen() {
             </EyebrowText>
             {studentName !== '' && (
               <Text
+                accessibilityRole="header"
                 style={{
                   marginTop: 4,
                   fontFamily: greetingType.fontFamily,

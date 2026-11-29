@@ -339,6 +339,7 @@ export default function LevelSelectionScreen() {
             other SizedBox.Medium consumers are untouched. */}
         <View style={{ height: 14 }} />
         <Text
+          accessibilityRole="header"
           style={{
             fontFamily: screenTitleType.fontFamily,
             fontSize: screenTitleType.fontSize,

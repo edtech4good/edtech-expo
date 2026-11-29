@@ -361,6 +361,7 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
                 />
                 <SizedBox.Large height />
                 <Text
+                  accessibilityRole="header"
                   style={{
                     fontFamily: displayFont,
                     fontSize: isKhmer ? 26 : 30,

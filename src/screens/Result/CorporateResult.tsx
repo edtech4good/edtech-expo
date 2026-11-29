@@ -1,5 +1,6 @@
 import { AppButton, EyebrowText } from '@/components';
 import { QuestionColumn } from '@/components/kit';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import { useFont, useTypeRole } from '@/services';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -273,7 +274,10 @@ export default function CorporateResult({
             </View>
           ) : (
             <>
-              <EyebrowText>{t('screen.result.header')}</EyebrowText>
+              {/* The stack header already says "Result"; don't read it twice (F-09). */}
+              <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
+                {t('screen.result.header')}
+              </EyebrowText>
               <View style={{ height: 20 }} />
               {ring}
               <View style={{ height: 24 }} />
