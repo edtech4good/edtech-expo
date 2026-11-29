@@ -1,6 +1,7 @@
 import { Images } from '@/assets';
 import { useEffect } from 'react';
 import { Image, useWindowDimensions } from 'react-native';
+import { DECORATIVE_IMAGE } from './ui/a11yHidden';
 
 export default function DefaultBackgroundImage() {
   const { width } = useWindowDimensions();
@@ -9,6 +10,7 @@ export default function DefaultBackgroundImage() {
 
   return (
     <Image
+      {...DECORATIVE_IMAGE}
       source={Images.DefaultBackground}
       resizeMethod="resize"
       resizeMode="stretch"

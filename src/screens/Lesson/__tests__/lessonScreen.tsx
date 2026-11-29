@@ -55,7 +55,7 @@ const extra: Record<string, unknown> = {
     useTheme: () => ({ colors: { background: '#fff' } }),
   },
   './components/VideoControl': { __esModule: true, default: (p: any) => { barProps = p; return null; } },
-  './components/ResumeVideoPopUp': { __esModule: true, default: () => null },
+  './components/ResumeVideoModal': { __esModule: true, default: () => null },
   './components/UnsupportedItemNotice': { __esModule: true, default: () => null },
   'expo-router': { __esModule: true, router: { back: () => undefined }, useNavigation: () => ({ setOptions: () => undefined }) },
   '@/redux': { __esModule: true, useAppSelector: (sel: any) => sel({}) },

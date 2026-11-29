@@ -12,6 +12,7 @@ import { useTheme } from 'styled-components/native';
 import Chip from './Chip';
 import EyebrowText from './EyebrowText';
 import ProgressBar from './ProgressBar';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export interface CurriculumCardProps {
   /** Anything expo-image's `source` prop accepts; omit to show the surfaceVariant fallback. */
@@ -101,17 +102,12 @@ export default function CurriculumCard({
         {
           borderRadius: theme.radii.card,
           backgroundColor: theme.colors.surface,
-          // v2: the page background is now white, same as this card's
-          // surface, so the shadow alone no longer separates the two — add
-          // the handoff's 1px hairline border to keep the card visible.
+          // v2: the page background is white, same as this card's surface, so
+          // the handoff's 1px hairline border is what keeps the card visible.
+          // The handoff has no drop shadow (D-01).
           borderWidth: 1,
           borderColor: theme.colors.divider,
           padding: 8,
-          shadowColor: theme.colors.shadow,
-          shadowOffset: { width: 0, height: 6 },
-          shadowOpacity: 1,
-          shadowRadius: 16,
-          elevation: 3,
         },
         animatedStyle,
       ]}>
@@ -124,6 +120,7 @@ export default function CurriculumCard({
         }}>
         {imageSource && (
           <Image
+            {...DECORATIVE_IMAGE}
             source={imageSource}
             style={{ width: '100%', height: '100%' }}
             contentFit="cover"
@@ -140,7 +137,8 @@ export default function CurriculumCard({
               paddingHorizontal: 6,
               paddingVertical: 3,
             }}>
-            <EyebrowText size={9} color={theme.colors.onPrimary}>
+            {/* D-01: ink on the mint pill (white on #22DB8D was about 1.8:1). */}
+            <EyebrowText size={9} color={theme.colors.onBackground}>
               {progressLabel}
             </EyebrowText>
           </View>

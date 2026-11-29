@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Pressable, Text, TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export const NAV_SIDEBAR_WIDTH = 248;
 // brand_logo.png is a 320x72 wordmark; 140x32 keeps its aspect ratio
@@ -171,6 +172,7 @@ export function NavSidebarView({
       }}>
       <View style={{ paddingHorizontal: 12 }}>
         <Image
+          {...DECORATIVE_IMAGE}
           source={Images.BrandLogo}
           style={{
             width: LOGO_WIDTH,

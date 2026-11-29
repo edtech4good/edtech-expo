@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { GestureResponderEvent, Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import styled, { useTheme } from 'styled-components/native';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export const NAV_RAIL_WIDTH = 88;
 const ITEM_WIDTH = 56;
@@ -156,6 +157,7 @@ export default function NavRail(props: DrawerContentComponentProps) {
         paddingBottom: insets.bottom + theme.layouts.large,
       }}>
       <Image
+        {...DECORATIVE_IMAGE}
         source={Images.BrandLogo}
         style={{ width: LOGO_SIZE, height: LOGO_SIZE, resizeMode: 'contain' }}
       />
@@ -185,7 +187,9 @@ export default function NavRail(props: DrawerContentComponentProps) {
         accessibilityRole="button"
         accessibilityLabel={t('drawer.profile')}
         style={{ marginTop: theme.layouts.small }}>
+        {/* The button around it is labelled; the picture adds nothing to say. */}
         <Image
+          {...DECORATIVE_IMAGE}
           source={EdtechImages.SampleProfile}
           style={{
             width: AVATAR_SIZE,

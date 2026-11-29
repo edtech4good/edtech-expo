@@ -39,6 +39,7 @@ import { Lesson } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { TierChip, toStepInfo } from '@/components/ui';
 import type { LessonRowStatus, LessonStepDotsProps } from '@/components/ui';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 
 // The server flags a lesson `completed` once it clears the lesson's pass
 // mark (e.g. 80/100 points) — that can happen before `progress` reaches 100.
@@ -339,6 +340,7 @@ export default function LevelSelectionScreen() {
             other SizedBox.Medium consumers are untouched. */}
         <View style={{ height: 14 }} />
         <Text
+          accessibilityRole="header"
           style={{
             fontFamily: screenTitleType.fontFamily,
             fontSize: screenTitleType.fontSize,
@@ -362,6 +364,7 @@ export default function LevelSelectionScreen() {
         ) : null}
         <View style={{ height: 14 }} />
         <Image
+          {...DECORATIVE_IMAGE}
           source={illustrationSource}
           onError={() => setHeroLoadFailed(true)}
           contentFit="cover"

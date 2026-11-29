@@ -20,6 +20,10 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
+
+import { dateOfBirthText } from './dateOfBirth';
+
 // Corporate detail-card row: label (muted eyebrow) + value (body text).
 // A standalone component (not inline JSX) so its own useTheme/useFont calls
 // stay outside the parent's hook-order constraints — same extracted-component
@@ -80,9 +84,13 @@ export default function StudentProfileScreen() {
           paddingRight={theme.layouts.pageHorizontalPadding}
           paddingTop={theme.layouts.pageVerticalPadding}
           paddingBottom={theme.layouts.pageVerticalPadding}>
-          <EyebrowText>{t('screen.profile.header')}</EyebrowText>
+          {/* The stack header already says "Profile"; don't read it twice (F-09). */}
+          <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
+            {t('screen.profile.header')}
+          </EyebrowText>
           <SizedBox.Medium height />
           <Text
+            accessibilityRole="header"
             style={{
               fontFamily: displayFont,
               fontSize: 28,
@@ -143,7 +151,10 @@ export default function StudentProfileScreen() {
             <SizedBox.Small height />
             <ProfileDetailRow
               label={t('screen.profile.dateOfBirthLabel')}
-              value={profile?.dateofjoin ?? ''}
+              value={dateOfBirthText(
+                profile?.dateofbirth,
+                t('screen.profile.n/a'),
+              )}
             />
             <SizedBox.Large height />
             <EyebrowText size={10}>
@@ -221,7 +232,10 @@ export default function StudentProfileScreen() {
                   fontWeight="bold"
                   alignSelf="flex-start"
                   color={theme.colors.onSurfaceVariant}>
-                  {profile?.dateofjoin}
+                  {dateOfBirthText(
+                    profile?.dateofbirth,
+                    t('screen.profile.n/a'),
+                  )}
                 </H5>
               </Expanded>
             </Row>

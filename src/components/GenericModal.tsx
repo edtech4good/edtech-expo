@@ -1,12 +1,13 @@
-import { Modal, View } from 'react-native';
+import { View } from 'react-native';
 import styled, { useTheme } from 'styled-components/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import BlackVeil from './BlackVeil';
 import Expanded from './layouts/Expanded';
 import Row from './layouts/Row';
 import FilledButton from './buttons/FilledButton';
 import OutlineButton from './buttons/OutlineButton';
 import AppButton from './ui/AppButton';
+import { HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
+import ScrimModal from './ui/ScrimModal';
 import SizedBox from './layouts/SizedBox';
 import H5 from './texts/H5';
 import { forwardRef, useImperativeHandle, useState } from 'react';
@@ -106,10 +107,12 @@ export default forwardRef<ModalHandler, Props>(function GenericModal(
 
   const ModalContentChildren = (
     <>
+      {/* A picture of the message below it; the glyph reads as nothing useful. */}
       <MaterialCommunityIcons
         name="alert-circle-outline"
         size={96}
         color={theme.colors.error}
+        {...HIDE_FROM_SCREEN_READERS}
       />
       <SizedBox.Large height />
       <H5 fontWeight="semi">{message}</H5>
@@ -120,44 +123,34 @@ export default forwardRef<ModalHandler, Props>(function GenericModal(
     </>
   );
 
+  // Android Back is the dialog's non-destructive dismiss: "No" on a prompt, the
+  // one "OK" on an inform dialog. Never "Yes" (which confirms the question).
+  const handleBack = type === 'prompt' ? onCancel : onConfirm;
+
   if (isCorporate) {
     return (
-      <Modal
-        animationType="fade"
-        transparent={true}
-        presentationStyle="overFullScreen"
-        visible={visible}>
-        <BlackVeil opacity={0.8} />
-        <Expanded justifyContent="center">
-          <View
-            style={{
-              backgroundColor: theme.colors.surface,
-              borderRadius: theme.radii.dialog,
-              padding: theme.layouts.large,
-              justifyContent: 'center',
-              alignItems: 'center',
-              flexDirection: 'column',
-              minHeight: 320,
-              maxWidth: 560,
-              width: '90%',
-            }}>
-            {ModalContentChildren}
-          </View>
-        </Expanded>
-      </Modal>
+      <ScrimModal visible={visible} onRequestClose={handleBack}>
+        <View
+          style={{
+            backgroundColor: theme.colors.surface,
+            borderRadius: theme.radii.dialog,
+            padding: theme.layouts.large,
+            justifyContent: 'center',
+            alignItems: 'center',
+            flexDirection: 'column',
+            minHeight: 320,
+            maxWidth: 560,
+            width: '90%',
+          }}>
+          {ModalContentChildren}
+        </View>
+      </ScrimModal>
     );
   }
 
   return (
-    <Modal
-      animationType="fade"
-      transparent={true}
-      presentationStyle="overFullScreen"
-      visible={visible}>
-      <BlackVeil opacity={0.8} />
-      <Expanded justifyContent="center">
-        <ModalWrapper>{ModalContentChildren}</ModalWrapper>
-      </Expanded>
-    </Modal>
+    <ScrimModal visible={visible} onRequestClose={handleBack}>
+      <ModalWrapper>{ModalContentChildren}</ModalWrapper>
+    </ScrimModal>
   );
 });

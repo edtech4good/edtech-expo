@@ -14,6 +14,7 @@ import CtaPill from './CtaPill';
 import EyebrowText from './EyebrowText';
 import ProgressBar from './ProgressBar';
 import StatusIcon, { ChevronIcon, StatusIconStatus } from './StatusIcon';
+import { DECORATIVE_IMAGE } from './a11yHidden';
 
 export interface ContinueLearningRowTrailing {
   /** Status icon to show before the chevron. Omit when there's no per-item status data. */
@@ -142,6 +143,7 @@ export default function ContinueLearningRow({
         }}>
         {imageSource && (
           <Image
+            {...DECORATIVE_IMAGE}
             source={imageSource}
             style={{ width: '100%', height: '100%' }}
             contentFit="cover"

@@ -8,6 +8,7 @@ import OptionImage from './OptionImage';
 import { useTheme } from 'styled-components/native';
 import { useParentLayout, useResource } from '@/services';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 interface Props {
   id: string;
@@ -21,6 +22,7 @@ export default function PracticeFile({
   onPress = () => undefined,
 }: Props) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const parentLayout = useParentLayout();
 
   if (_.isEmpty(file)) return <Row />;
@@ -57,7 +59,10 @@ export default function PracticeFile({
   const audioSize = Math.min(160, imageSize);
 
   return (
-    <Pressable onPress={onPress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={t('kit.audio.listenA11y')}>
       <Image
         source={Images.SoundButton}
         style={{

@@ -2,9 +2,15 @@ import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import hexAlpha from '@/utils/hexAlpha';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutChangeEvent, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  LayoutChangeEvent,
+  Platform,
+  Text,
+  View,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,6 +18,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from 'styled-components/native';
+
+import { announceOnWeb, bannerHidden, bannerShown } from './offlineAnnouncement';
 
 export interface OfflineBannerProps {
   visible: boolean;
@@ -91,6 +99,35 @@ export default function OfflineBanner({
     opacity.value = withTiming(visible ? 1 : 0, { duration: 200 });
   }, [visible, height, opacity, totalHeight]);
 
+  // A role of "alert" alone is not spoken when a node that was hidden shows
+  // up, so say the banner's text when it appears: once per offline spell (not
+  // on every render, not when the language changes, not on each screen opened
+  // while still offline), and never at launch while online. Banners are
+  // counted (offlineAnnouncement.ts) so the spell speaks once however many
+  // banners exist. Native: announceForAccessibility. Web: the app's one live
+  // region (OfflineAnnouncerRegion), filled a moment after the spell starts.
+  const isWeb = Platform.OS === 'web';
+  const wasVisible = useRef(false);
+  useEffect(() => {
+    if (visible) {
+      bannerShown(text, isWeb ? announceOnWeb : spoken =>
+        AccessibilityInfo.announceForAccessibility(spoken),
+      );
+    } else if (wasVisible.current) {
+      bannerHidden();
+    }
+    wasVisible.current = visible;
+    // `text` is left out on purpose: a language switch must not re-announce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+  // Unmounting while visible (logout, router.replace) ends this banner's part of the spell.
+  useEffect(
+    () => () => {
+      if (wasVisible.current) bannerHidden();
+    },
+    [],
+  );
+
   useEffect(() => {
     onHeightChange?.(totalHeight);
   }, [totalHeight, onHeightChange]);
@@ -108,12 +145,15 @@ export default function OfflineBanner({
   return (
     <Animated.View
       testID="offline-banner"
+      aria-hidden={!visible}
       accessibilityElementsHidden={!visible}
       importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
       style={[{ width: '100%', overflow: 'hidden' }, animatedStyle]}>
       <View
         onLayout={handleContentLayout}
-        accessibilityRole="alert"
+        // Un-hiding a role="alert" node is itself announced by some web
+        // screen readers, on top of the live region: native only.
+        accessibilityRole={isWeb ? undefined : 'alert'}
         style={{
           flexDirection: 'row',
           alignItems: 'center',

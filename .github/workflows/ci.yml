@@ -112,6 +112,21 @@ jobs:
       - name: Certificates in My progress (overview, wording, seen/new rule, buttons, hidden section)
         run: yarn test:certificates
 
+      - name: Profile date of birth (shows dateofbirth, not the join date)
+        run: yarn test:profile
+
+      - name: Curriculum card progress pill (contrast, no drop shadow)
+        run: yarn test:cardpill
+
+      - name: Headings and duplicate titles (header roles, hidden eyebrows)
+        run: yarn test:headings
+
+      - name: Dialogs close on Back, error glyph hidden, offline banner spoken
+        run: yarn test:dialogs
+
+      - name: Decorative images hidden from screen readers
+        run: yarn test:decorative
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 
