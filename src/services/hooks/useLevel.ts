@@ -8,7 +8,7 @@ import _ from 'lodash';
 export default function useLevel(unitId: string) {
   const api = useApi();
   const dispatch = useAppDispatch();
-  const { level, lessons } = useAppSelector(getLevel);
+  const { level, lessons, loadedLevelId } = useAppSelector(getLevel);
   const [isFetching, setIsFetching] = useState(false);
 
   const fetch = async (isActive: () => boolean = () => true) => {
@@ -30,6 +30,8 @@ export default function useLevel(unitId: string) {
       return;
     }
     await dispatch(LevelActions.updateLevel(response.data.data as Level));
+    // The lessons of this level are now known, whatever `level` says.
+    await dispatch(LevelActions.lessonsLoaded(unitId));
     await setIsFetching(false);
   };
 
@@ -47,6 +49,8 @@ export default function useLevel(unitId: string) {
     selectLesson,
     isFetching,
     level,
+    /** The levelid the held lessons belong to (undefined until a fetch lands). */
+    lessonsLoadedFor: loadedLevelId,
     lessons: _.sortBy(lessons, 'lessonorder'),
   };
 }

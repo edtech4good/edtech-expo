@@ -133,7 +133,8 @@ export default function LevelSelectionScreen() {
     (typeof params.levelid === 'string' && params.levelid) ||
     selectedUnit?.levelid ||
     '';
-  const { fetch, clear, selectLesson, lessons, level } = useLevel(levelId);
+  const { fetch, clear, selectLesson, lessons, lessonsLoadedFor } =
+    useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
   // setting. Read from the cached awards overview (fetched in the background
   // only when nothing is cached; corporate only, a no-op in the kids app);
@@ -285,7 +286,7 @@ export default function LevelSelectionScreen() {
     // The lesson list is empty until this level's answer has landed (and
     // stays so offline), which must not read as "every lesson is done": the
     // quiz is only ever next once this level's lessons are known.
-    const lessonsKnown = level?.levelid === levelId;
+    const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
     const nextStep = pickLevelNextStep(
       statusedLessons.map(({ lesson, status }) => ({
         id: lesson.lessonid,
@@ -473,6 +474,7 @@ export default function LevelSelectionScreen() {
                       quizRow.statusLine.key,
                       quizRow.statusLine.params,
                     )}
+                    speakCta={quizRow.speakCta}
                     unsynced={quizRow.unsynced}
                     onPress={handleModuleQuizPress}
                     testID="module-quiz-row"

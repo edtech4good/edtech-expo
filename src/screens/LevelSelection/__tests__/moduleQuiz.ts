@@ -123,7 +123,16 @@ check('inProgress after every lesson is done is still the next step and keeps it
   const row = moduleQuizRowModel(quiz({ status: 'inProgress', bestPercentage: 40 }), true)!;
   assert.equal(row.isNext, true);
   assert.equal(row.ctaKey, 'cta.continue', 'a partly done quiz says Continue, as a partly done lesson does');
+  assert.equal(row.speakCta, true, 'and speaks it, since the line (Not passed) does not');
   assert.equal(english(row.statusLine), 'Not passed · 40% · try again');
+});
+
+check('speakCta: only a started, up-next quiz speaks its pill', () => {
+  assert.equal(moduleQuizRowModel(quiz(), true)!.speakCta, false, 'todo next: the line already says Start');
+  assert.equal(moduleQuizRowModel(quiz(), false)!.speakCta, false);
+  assert.equal(moduleQuizRowModel(quiz({ status: 'inProgress' }), false)!.speakCta, false, 'not next');
+  assert.equal(moduleQuizRowModel(quiz({ status: 'inProgress' }), true, false)!.speakCta, false, 'lessons unknown');
+  assert.equal(moduleQuizRowModel(quiz({ status: 'done' }), true)!.speakCta, false);
 });
 
 check('inProgress with no known score drops the percent', () => {

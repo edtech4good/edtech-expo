@@ -32,6 +32,8 @@ export interface LessonRowProps {
    * and `title` the question count.
    */
   statusLine?: string;
+  /** Module quiz variant: speak the up-next pill's text before the status line (when it adds to it). */
+  speakCta?: boolean;
   /** Done on this device but still in the offline queue: amber upload badge on the icon and amber status line (as a lesson step). */
   unsynced?: boolean;
   /** Whether this is the up-next lesson: drives the primary border, the filled
@@ -71,6 +73,7 @@ export default function LessonRow({
   status,
   steps,
   statusLine,
+  speakCta,
   unsynced,
   isNext,
   ctaLabel,
@@ -103,7 +106,7 @@ export default function LessonRow({
   // the step states, after the pill's text when it is the up-next row.
   const accessibilityLabel =
     statusLine !== undefined
-      ? showCta && ctaLabel
+      ? showCta && ctaLabel && speakCta
         ? `${chipLabel}, ${title}, ${ctaLabel}, ${statusLine}`
         : `${chipLabel}, ${title}, ${statusLine}`
       : `${chipLabel}, ${title}, ${statusOrCtaText}, ${steps ? describeSteps(steps, t) : ''}`;

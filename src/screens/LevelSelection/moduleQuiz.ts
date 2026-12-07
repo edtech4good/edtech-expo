@@ -38,6 +38,12 @@ export interface ModuleQuizRowModel {
   statusLine: TextRef;
   /** The up-next pill's label key, only while the row is next. */
   ctaKey?: string;
+  /**
+   * Whether the pill's text is spoken in the row's label. Only when it adds
+   * something: a started quiz says Continue; a todo quiz's status line already
+   * starts with Start.
+   */
+  speakCta: boolean;
 }
 
 export const MODULE_QUIZ_KEYS = {
@@ -103,6 +109,7 @@ export function moduleQuizRowModel(
       params: { count: quiz.questionCount },
     },
     statusLine,
+    speakCta: isNext && status === 'inProgress',
     ctaKey: isNext
       ? status === 'inProgress'
         ? MODULE_QUIZ_KEYS.continue
