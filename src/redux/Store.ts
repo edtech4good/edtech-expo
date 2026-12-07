@@ -13,7 +13,9 @@ import {
   REGISTER,
 } from 'redux-persist';
 
-import { combinedReducers } from './CombinedReducers';
+import { buildReducers } from './CombinedReducers';
+import { quizCacheSlice } from './slices/QuizCacheSlice';
+import { quizCachePersistConfig } from './quizCachePersist';
 import { authenticationSlice } from './slices';
 import { persistWhitelist } from './persistWhitelist';
 import { setAccessToken } from '@/services/secureToken';
@@ -60,6 +62,13 @@ const persistConfig = {
   // Losing a learner's offline results is the worse failure.
   timeout: 0,
 };
+
+// The quiz cache persists under its own key, apart from the root blob (see
+// quizCachePersist.ts). It is not in the root whitelist, so the root blob is
+// exactly what it was before the cache existed.
+const combinedReducers = buildReducers(
+  persistReducer(quizCachePersistConfig(AsyncStorage), quizCacheSlice.reducer),
+);
 
 const reducers = (state: any, action: never) => {
   return combinedReducers(state, action);

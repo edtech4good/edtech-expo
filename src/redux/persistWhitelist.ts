@@ -4,7 +4,6 @@ import { settingSlice } from './slices/SettingSlice';
 import { pendingResultSlice } from './slices/PendingResultSlice';
 import { activityProgressSlice } from './slices/ActivityProgressSlice';
 import { lessonCacheSlice } from './slices/LessonCacheSlice';
-import { quizCacheSlice } from './slices/QuizCacheSlice';
 import { levelStepsSlice } from './slices/LevelStepsSlice';
 import { librarySlice } from './slices/LibrarySlice';
 import { progressSlice } from './slices/ProgressSlice';
@@ -15,6 +14,9 @@ import { certificatesSlice } from './slices/CertificatesSlice';
  * The slices redux-persist writes to disk (Store.ts persistConfig). Kept in
  * its own module, free of native imports, so a test can read it.
  */
+// The quiz cache is deliberately NOT here: it is bulky, so it is persisted
+// under its own key (quizCachePersist.ts) and can never grow or break the
+// root blob that holds the session and the unsent results.
 export const persistWhitelist: string[] = [
   authenticationSlice.name,
   selectionSlice.name,
@@ -22,7 +24,6 @@ export const persistWhitelist: string[] = [
   pendingResultSlice.name,
   activityProgressSlice.name,
   lessonCacheSlice.name,
-  quizCacheSlice.name,
   levelStepsSlice.name,
   librarySlice.name,
   progressSlice.name,

@@ -4,6 +4,15 @@ import { levelQuizRowsFromResponse } from '@/transforms/LevelQuiz';
 import type { QuizCacheKind } from '@/redux/slices/QuizCacheSlice';
 import { isNetworkProblem } from './api/networkProblem';
 
+/**
+ * How long the quiz screen waits on the server when it already holds a copy
+ * of the quiz before it shows the copy (the request keeps going and only
+ * refreshes the cache; it never swaps questions on screen). The request
+ * itself gives up after 10 s (Api.QUIZ_REQUEST_TIMEOUT_LENGTH). A plain
+ * object so a test can shorten it.
+ */
+export const quizTiming = { copyRaceMs: 5000 };
+
 type QuizApi = {
   fetchQuiz: (id: string) => Promise<any>;
   fetchLevelQuiz: (id: string) => Promise<any>;
@@ -42,6 +51,12 @@ export const isGone = (error: unknown): boolean =>
  * cache through `store`. Every failure is swallowed (this runs in the
  * background, with nothing to show); a quiz the server no longer has is
  * dropped from the cache.
+ *
+ * Known limit: the copy is as old as its last fetch. The server scores a
+ * result against the quiz's CURRENT questions and drops items it no longer
+ * holds, so a copy older than an author's edit scores lower than it should
+ * until the learner is next online (each online focus and each online open
+ * refreshes it).
  */
 export async function prefetchQuiz(
   api: QuizApi,

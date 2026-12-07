@@ -191,7 +191,10 @@ export default function QuizScreen() {
                 </Text>
               </View>
             ),
-            headerRight: () => (
+            // No "N OF 0" while there are no questions (loading, offline
+            // with nothing kept, or none to ask).
+            headerRight: () =>
+              questions.length === 0 ? null : (
               <EyebrowText
                 testID="practice-progress-label"
                 size={theme.fontSizes.eyebrow}

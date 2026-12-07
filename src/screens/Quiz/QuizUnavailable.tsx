@@ -36,6 +36,7 @@ export default function QuizUnavailable({
       <Text
         testID="quiz-unavailable-message"
         accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
         style={{
           ...body,
           color: theme.colors.onBackground,
