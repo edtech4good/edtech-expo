@@ -159,6 +159,7 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       useAwardsOverview: () => ({ overview: null, refresh: () => undefined }),
       useLevelHeader: () => state.levelHeader,
       useLevelSteps: () => ({ stepsFor: () => undefined, moduleQuiz: null }),
+      useQuizPrefetch: () => undefined,
       ...services,
     };
   // nativeStubs' styled.<Tag>.attrs stand-in, with this harness's theme (font sizes and layouts).

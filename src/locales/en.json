@@ -284,6 +284,10 @@
       "lessonsProgress": "{{done}} of {{total}} lessons",
       "empty": "No courses yet",
       "unavailable": "Your library will appear once you're online."
+    },
+    "quiz": {
+      "needsConnection": "This quiz needs a connection the first time you open it. Connect to the internet, then try again.",
+      "unavailable": "This quiz could not be loaded. Go back and try again later."
     }
   },
   "cta": {

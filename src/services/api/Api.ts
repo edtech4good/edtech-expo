@@ -227,6 +227,10 @@ export default class Api {
   readonly sampleInstance: ApisauceInstance;
   readonly LIST_PER_PAGE = 20;
   readonly REQUEST_TIMEOUT_LENGTH = 120000;
+  // A quiz's questions are small; a learner waits at the quiz screen, so a
+  // hanging connection (no uplink, a captive portal) gives up much sooner
+  // than the default and reads as unreachable (TIMEOUT_ERROR).
+  readonly QUIZ_REQUEST_TIMEOUT_LENGTH = 10000;
 
   constructor() {
     this.apiSauceInstance = apisauce.create({
@@ -519,6 +523,8 @@ export default class Api {
   ): Promise<ApiResponse<LessonQuizResponse, LessonQuizResponse>> {
     return this.apiSauceInstance.get<LessonQuizResponse>(
       `question/quiz/${lessonQuizId}`,
+      {},
+      { timeout: this.QUIZ_REQUEST_TIMEOUT_LENGTH },
     );
   }
 
@@ -530,6 +536,8 @@ export default class Api {
   ): Promise<ApiResponse<LevelQuizResponse, LevelQuizResponse>> {
     return this.apiSauceInstance.get<LevelQuizResponse>(
       `question/level/${levelId}`,
+      {},
+      { timeout: this.QUIZ_REQUEST_TIMEOUT_LENGTH },
     );
   }
 

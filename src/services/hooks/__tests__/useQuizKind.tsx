@@ -53,7 +53,13 @@ const extra: Record<string, unknown> = {
     },
   },
   './useDesign': { __esModule: true, default: () => ({ isCorporate: world.isCorporate }) },
-  '@/redux': { __esModule: true, useAppSelector: () => world.language },
+  './useConnectivity': { __esModule: true, default: () => ({ isOffline: false }) },
+  // No quiz is kept on the device here (the offline cases are in useQuizOffline.tsx).
+  '@/redux': {
+    __esModule: true,
+    useAppSelector: (select: (s: unknown) => unknown) => select({ quizCache: { byKey: {}, order: [] } }),
+    useAppDispatch: () => () => undefined,
+  },
   '@/redux/slices': { __esModule: true, getSelectedLanguage: () => world.language },
 };
 const anyModule = Module as any;

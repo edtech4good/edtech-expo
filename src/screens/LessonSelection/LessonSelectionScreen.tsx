@@ -22,6 +22,7 @@ import {
   useDesign,
   useFont,
   useLesson,
+  useQuizPrefetch,
   useTypeRole,
 } from '@/services';
 import { useAppSelector } from '@/redux';
@@ -65,6 +66,12 @@ export default function LessonSelectionScreen() {
     selectedLesson?.lessonid ||
     '';
   const { fetch, clear, selectModule, lesson } = useLesson(lessonId);
+  // Keep this lesson's quizzes on the device while online, so they still
+  // open if the connection drops (quietly, once per focus).
+  useQuizPrefetch(
+    'lesson',
+    (lesson?.lessonquizzes ?? []).map(q => q.lessonquizid),
+  );
   const { statusFor, questionCountFor, unsyncedFor } =
     useActivityProgress(lessonId);
   const chipFontFamily = useFont('normal', 'body');

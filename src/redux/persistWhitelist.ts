@@ -14,6 +14,9 @@ import { certificatesSlice } from './slices/CertificatesSlice';
  * The slices redux-persist writes to disk (Store.ts persistConfig). Kept in
  * its own module, free of native imports, so a test can read it.
  */
+// The quiz cache is deliberately NOT here: it is bulky, so it is persisted
+// under its own key (quizCachePersist.ts) and can never grow or break the
+// root blob that holds the session and the unsent results.
 export const persistWhitelist: string[] = [
   authenticationSlice.name,
   selectionSlice.name,

@@ -32,7 +32,12 @@ import {
   useLocalSearchParams,
   useNavigation,
 } from 'expo-router';
-import { useLevel, useLevelHeader, useLevelSteps } from '@/services';
+import {
+  useLevel,
+  useLevelHeader,
+  useLevelSteps,
+  useQuizPrefetch,
+} from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage, getSelectedUnit } from '@/redux/slices';
 import { Lesson } from '@/models';
@@ -171,6 +176,9 @@ export default function LevelSelectionScreen() {
   // that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
   const { stepsFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
+  // Keep the module quiz on the device while online (quietly, once per
+  // focus), so it still opens if the connection drops.
+  useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
 
   const { width } = useWindowDimensions();
   const numOfColumn = useBreakpoint({

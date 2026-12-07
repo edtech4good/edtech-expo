@@ -27,7 +27,7 @@ async function check(name: string, fn: () => Promise<void>) {
   }
 }
 
-type Wire = { method: string; url: string; body: any };
+type Wire = { method: string; url: string; body: any; timeout?: number };
 /** Runs `call` on a fresh Api and returns the one request it put on the wire. */
 async function wireOf(call: (api: Api) => Promise<unknown>): Promise<Wire> {
   const api = new Api();
@@ -36,6 +36,7 @@ async function wireOf(call: (api: Api) => Promise<unknown>): Promise<Wire> {
     seen = {
       method: String(config.method).toLowerCase(),
       url: String(config.url),
+      timeout: config.timeout,
       body: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
     };
     return { data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config } as any;
@@ -78,6 +79,35 @@ async function main() {
     assert.deepEqual([get.method, get.url], ['get', 'question/quiz/LQ1']);
     const post = await wireOf(api => api.saveQuizResult('LQ1', { starttime: 1, result: [] }));
     assert.deepEqual([post.method, post.url], ['post', 'result/lesson/quiz/LQ1']);
+  });
+
+  await check('both quiz question fetches give up after 10 s, not the default 120 s', async () => {
+    assert.equal((await wireOf(api => api.fetchQuiz('LQ1'))).timeout, 10000);
+    assert.equal((await wireOf(api => api.fetchLevelQuiz('L1'))).timeout, 10000);
+    assert.equal((await wireOf(api => api.fetchChapters('ls1'))).timeout, 120000, 'other calls keep the default');
+  });
+
+  await check('a timed-out quiz fetch reaches the caller as an unreachable (network) problem', async () => {
+    const { isUnreachable } = require('../../quizFetch');
+    const api = new Api();
+    api.apiSauceInstance.axiosInstance.defaults.adapter = async config => {
+      const e: any = new Error(`timeout of ${config.timeout}ms exceeded`);
+      e.code = 'ECONNABORTED';
+      e.config = config;
+      e.isAxiosError = true;
+      throw e;
+    };
+    for (const call of [() => api.fetchQuiz('LQ1'), () => api.fetchLevelQuiz('L1')]) {
+      let caught: any;
+      try {
+        await call();
+      } catch (e) {
+        caught = e;
+      }
+      assert.ok(caught, 'it throws');
+      assert.equal(caught.problem, 'TIMEOUT_ERROR');
+      assert.equal(isUnreachable(caught), true);
+    }
   });
 
   console.log(`\nlevelQuizRoutes: ${passed} checks passed`);
