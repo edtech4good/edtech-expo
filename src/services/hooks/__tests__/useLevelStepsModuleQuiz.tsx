@@ -239,6 +239,7 @@ async function main() {
     assert.ok(types.some((t: string) => t.endsWith('mergeServerLevel')));
     const merged = world.dispatched.find(a => a.type.endsWith('mergeServerLevel'));
     assert.equal(merged.payload.response.levelquiz.best_percentage, 88);
+    assert.ok(Math.abs(merged.payload.fetchedAt - Date.now()) < 60000, 'the answer carries when its request began');
   });
 
   const shown = (state: any) => {
