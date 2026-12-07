@@ -22,8 +22,8 @@ export interface ActivityProgressEntry {
   bestPercentage?: number;
   /**
    * Module quiz only: what the server last said (status, best score), not
-   * merged with anything local. Cleared by a local attempt, set again by the
-   * next server answer.
+   * merged with anything local. Dropped by a local attempt (mergeEntry makes
+   * a fresh entry), set again by the next server answer.
    */
   serverStatus?: ActivityStatus;
   serverBestPercentage?: number;
@@ -209,12 +209,9 @@ export const activityProgressSlice = createSlice({
         progress,
         bestPercentage !== undefined ? { bestPercentage } : undefined,
       );
-      // A local attempt is newer than the server's last answer: the server's
-      // values stand aside until the next answer (module quiz only).
-      if (bestPercentage !== undefined) {
-        delete userEntries[activityId].serverStatus;
-        delete userEntries[activityId].serverBestPercentage;
-      }
+      // (mergeEntry builds a fresh entry, so a local attempt, being newer
+      // than the server's last answer, drops serverStatus and
+      // serverBestPercentage until the next server answer sets them again.)
       state.byUser[userId] = userEntries;
     },
   },

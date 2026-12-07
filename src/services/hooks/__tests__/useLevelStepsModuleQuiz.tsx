@@ -203,6 +203,16 @@ async function main() {
     assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['inProgress', 70, false], 'synced: the server\'s value');
   });
 
+  await check('a result queued and then a server answer lands (still lower): the on-device value stands until it syncs', async () => {
+    world.state = stateAfter(
+      { steps: serverAnswer({ status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }) },
+      { local: { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }, queued: queuedResult() },
+      { steps: serverAnswer({ status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }) },
+    );
+    const v = read('L1').value.moduleQuiz;
+    assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['done', 100, true]);
+  });
+
   await check('a fresh local attempt before the server has answered shows the on-device value', async () => {
     world.state = stateAfter(
       { steps: serverAnswer({ status: 'todo', attempts: 0, best_percentage: null, question_count: 4 }) },
