@@ -125,7 +125,6 @@ export default function useQuiz(quizId: string, kind: QuizKind = 'lesson') {
           const kept = copy();
           if (kept) show(kept);
           else setStatus('needsConnection');
-          setIsFetching(false);
         }
         // Detached: fetch() is done, the answer (if it ever comes) only
         // refreshes the cache.
