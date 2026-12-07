@@ -72,8 +72,9 @@ extra['react-i18next'] = {
 };
 // The real LessonRow instead of the harness's pass-through.
 const baseComponents = extra['@/components'] as any;
+const RealLessonRow = real('../LessonRow'); // one component: a new one per read would remount the rows
 extra['@/components'] = new Proxy(baseComponents, {
-  get: (target, name: string) => (name === 'LessonRow' ? real('../LessonRow') : target[name]),
+  get: (target, name: string) => (name === 'LessonRow' ? RealLessonRow : target[name]),
 });
 
 const Screen = () => h(require('../LevelSelectionScreen').default);
