@@ -336,7 +336,7 @@ async function main() {
     s = apply(s, ActivityProgressActions.markLocal({ ...attempt, status: 'inProgress', bestPercentage: 40 } as any));
     assert.deepEqual([entryOf(s).syncSeq, entryOf(s).awaitingSync], [3, true]);
     s = answerAt(s, fresh, 2); // begun before the second attempt: cannot reflect it
-    assert.equal(entryOf(s).serverStatus, 'done', 'the earlier answer is kept, this one is not recorded over it');
+    assert.equal(entryOf(s).serverStatus, undefined, 'the attempt set the old server value aside and this answer is not recorded');
     assert.equal(entryOf(s).awaitingSync, true);
   });
 
