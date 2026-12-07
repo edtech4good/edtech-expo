@@ -40,6 +40,11 @@ const world: {
   useQuizCalls: Array<[string, string | undefined]>;
   calculated: any[][];
   replaced: unknown[];
+  back: number;
+  canGoBack: boolean;
+  navOptions: any;
+  prompts: string[];
+  confirm: (() => void) | null;
   popupVisible: boolean[];
   queued: boolean;
   notified: number;
@@ -50,6 +55,11 @@ const world: {
   useQuizCalls: [],
   calculated: [],
   replaced: [],
+  back: 0,
+  canGoBack: true,
+  navOptions: null,
+  prompts: [],
+  confirm: null,
   popupVisible: [],
   queued: false,
   notified: 0,
@@ -94,11 +104,19 @@ extra['expo-router'] = {
   ...base,
   router: {
     navigate: () => undefined,
-    back: () => undefined,
+    back: () => {
+      world.back += 1;
+    },
     replace: (to: unknown) => world.replaced.push(to),
   },
   useLocalSearchParams: () => world.params,
-  useNavigation: () => ({ setOptions: () => undefined, canGoBack: () => true, addListener: () => () => undefined }),
+  useNavigation: () => ({
+    setOptions: (o: unknown) => {
+      world.navOptions = o;
+    },
+    canGoBack: () => world.canGoBack,
+    addListener: () => () => undefined,
+  }),
 };
 extra['react-hook-form'] = {
   __esModule: true,
@@ -171,8 +189,27 @@ extra['@/screens/Practice/Corporate/registry'] = {
 const baseComponents = extra['@/components'] as any;
 // One component for the whole run: a new function per property read would remount the question on every render.
 const RealPracticeContent = real('../../practices/PracticeContent');
+// The exit prompt: records what it is asked to show and keeps the handler of its Confirm.
+const PromptModal = React.forwardRef((p: any, ref: any) => {
+  React.useImperativeHandle(ref, () => ({
+    show: (message: string) => {
+      world.prompts.push(message);
+    },
+    hide: () => undefined,
+  }));
+  world.confirm = p.onConfirm;
+  return null;
+});
+const BackStub = (p: any) => h(require('react-native-web').View, { testID: 'back', onPress: p.onPress });
 extra['@/components'] = new Proxy(baseComponents, {
-  get: (target, name: string) => (name === 'PracticeContent' ? RealPracticeContent : target[name]),
+  get: (target, name: string) =>
+    name === 'PracticeContent'
+      ? RealPracticeContent
+      : name === 'GenericModal'
+      ? PromptModal
+      : name === 'BackButton'
+      ? BackStub
+      : target[name],
 });
 
 services.useNavShell = () => ({ isRail: false, isSidebar: false });
@@ -215,6 +252,11 @@ const reset = (params: Record<string, string>) => {
   world.useQuizCalls = [];
   world.calculated = [];
   world.replaced = [];
+  world.back = 0;
+  world.canGoBack = true;
+  world.navOptions = null;
+  world.prompts = [];
+  world.confirm = null;
   world.popupVisible = [];
   world.queued = false;
   world.notified = 0;
@@ -376,6 +418,38 @@ async function main() {
     assert.equal(legacy.props.currentQuestionIndex, 1, 'still on question 1');
     legacy.on = false;
     r.unmount();
+  });
+
+  await check2('exit prompt: backing out asks first, then leaves (back when it can; to the level, or the lesson, when it cannot)', async () => {
+    for (const [params, expected] of [
+      [{ kind: 'level', levelid: 'L1' }, { pathname: '/home/levels', params: { levelid: 'L1' } }],
+      [{}, { pathname: '/home/lessons', params: { lessonid: 'old-lesson' } }],
+    ] as const) {
+      reset(params as Record<string, string>);
+      const r = render(h(Screen));
+      act(() => world.navOptions.headerLeft().props.onPress());
+      assert.deepEqual(world.prompts, ['screen.practice.exitQuizMessage'], 'asks before leaving');
+      assert.equal(world.back + world.replaced.length, 0, 'nothing has happened yet');
+      act(() => world.confirm!());
+      assert.equal(world.back, 1, 'confirmed: back');
+      world.canGoBack = false;
+      act(() => world.confirm!());
+      assert.deepEqual(world.replaced, [expected], 'nothing to go back to: the level / lesson screen');
+      r.unmount();
+    }
+  });
+
+  await check2('module quiz title is "Module quiz", not the stale lesson quiz\'s name', async () => {
+    reset({ kind: 'level', levelid: 'L1' });
+    const r = render(h(Screen));
+    assert.equal(world.navOptions.title, 'screen.level.moduleQuiz.chip');
+    assert.ok(JSON.stringify(world.navOptions.headerTitle()).includes('screen.level.moduleQuiz.chip'));
+    assert.ok(!JSON.stringify(world.navOptions.headerTitle()).includes('Old lesson quiz'));
+    r.unmount();
+    reset({});
+    const r2 = render(h(Screen));
+    assert.equal(world.navOptions.title, 'Old lesson quiz');
+    r2.unmount();
   });
 
   Date.now = realNow;

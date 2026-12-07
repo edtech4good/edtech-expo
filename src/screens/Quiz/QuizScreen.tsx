@@ -345,15 +345,15 @@ export default function QuizScreen() {
     setModal(val => ({
       isCorrect,
       // An inline result (corporate question shell) replaces the popup; the
-      // renderer calls onContinue for the popup's button instead. A module
-      // quiz shows no result per question, so no popup either.
-      isVisible: !options?.inlineResult && !isLevelQuiz,
+      // renderer calls onContinue for the popup's button instead.
+      isVisible: !options?.inlineResult,
       customMessages,
     }));
     console.log('Cur Result: ', methods.getValues('result'));
     // A renderer that is not the corporate shell (it would have waited for
-    // the popup's button) is moved on here instead, so a module quiz never
-    // pauses on a right or wrong. The shell moves on by itself (scoreAtEnd).
+    // the popup's button) is moved on here instead, which closes the popup
+    // before it is drawn, so a module quiz never pauses on a right or wrong.
+    // The shell moves on by itself (scoreAtEnd).
     if (isLevelQuiz && !options?.inlineResult) handleContinue();
   };
 
