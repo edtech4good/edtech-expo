@@ -157,7 +157,17 @@ const McqShell = React.forwardRef((p: any, ref) =>
     Body: require('../../Practice/Corporate/McqTextBody').default,
   }),
 );
-extra['@/screens/Practice/Corporate/registry'] = { __esModule: true, resolveQuestionModule: () => McqShell };
+// A renderer that is not the corporate shell (it shows its own result, or waits for the popup's
+// button): the test reads the props the screen gave it and calls them as such a renderer would.
+const legacy: { on: boolean; props: any } = { on: false, props: null };
+const LegacyRenderer = React.forwardRef((p: any) => {
+  legacy.props = p;
+  return null;
+});
+extra['@/screens/Practice/Corporate/registry'] = {
+  __esModule: true,
+  resolveQuestionModule: () => (legacy.on ? LegacyRenderer : McqShell),
+};
 const baseComponents = extra['@/components'] as any;
 // One component for the whole run: a new function per property read would remount the question on every render.
 const RealPracticeContent = real('../../practices/PracticeContent');
@@ -332,6 +342,39 @@ async function main() {
     const local = world.dispatched.filter(a => a?.type?.endsWith('markLocal'));
     assert.deepEqual(local[0].payload, { userId: 'u1', activityId: 'lq-old', status: 'done' });
     assert.deepEqual(world.replaced, ['/home/result']);
+    r.unmount();
+  });
+
+  await check2('module quiz, a renderer that is not the shell: no popup, it moves on by itself', async () => {
+    reset({ kind: 'level', levelid: 'L1' });
+    legacy.on = true;
+    const r = render(h(Screen));
+    assert.equal(legacy.props.currentQuestionIndex, 1);
+    await act(async () => {
+      await legacy.props.onSubmit(1, true, false, null);
+    });
+    assert.equal(legacy.props.currentQuestionIndex, 2, 'on to question 2 without a button press');
+    assert.ok(world.popupVisible.every(v => v === false), 'the result popup never opens');
+    await act(async () => {
+      await legacy.props.onSubmit(1, false, false, null);
+    });
+    assert.equal(world.saved.length, 1);
+    assert.deepEqual(world.saved[0].payload.result.map((x: any) => x.iscorrect), [true, false]);
+    assert.ok(world.popupVisible.every(v => v === false));
+    legacy.on = false;
+    r.unmount();
+  });
+
+  await check2('lesson quiz, the same renderer: the popup opens and waits for its button (the control)', async () => {
+    reset({});
+    legacy.on = true;
+    const r = render(h(Screen));
+    await act(async () => {
+      await legacy.props.onSubmit(1, true, false, null);
+    });
+    assert.equal(world.popupVisible[world.popupVisible.length - 1], true, 'the popup is open');
+    assert.equal(legacy.props.currentQuestionIndex, 1, 'still on question 1');
+    legacy.on = false;
     r.unmount();
   });
 
