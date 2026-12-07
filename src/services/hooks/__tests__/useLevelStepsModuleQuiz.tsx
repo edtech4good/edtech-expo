@@ -294,7 +294,7 @@ async function main() {
     try {
       let t = 5_000_000;
       Date.now = () => t;
-      let s = apply(queuedState(), synced);
+      let s = dequeue(apply(queuedState(), synced));
       t = 1_000; // the device clock is corrected backwards on reconnect
       s = answerAt(s, { status: 'done', attempts: 1, best_percentage: 90, question_count: 4 }, 2);
       assert.deepEqual(shown(s), ['done', 90, false], 'the answer begun after the sync still counts');
@@ -307,12 +307,12 @@ async function main() {
 
   await check('an app restart between the flush and the fetch: the saved counter still orders them', async () => {
     const saved = JSON.parse(JSON.stringify(apply(queuedState(), synced).activityProgress)); // written to disk, read back
-    let s: any = { ...queuedState(), activityProgress: saved };
+    let s: any = { ...dequeue(queuedState()), activityProgress: saved };
     // A request begun before the restart is gone with the process; the next one reads the saved counter (2).
     s = answerAt(s, { status: 'done', attempts: 1, best_percentage: 90, question_count: 4 }, 2);
     assert.deepEqual(shown(s), ['done', 90, false], 'not blocked forever');
     // Even a stale capture (the counter as it was before the flush) cannot win.
-    s = answerAt({ ...queuedState(), activityProgress: JSON.parse(JSON.stringify(apply(queuedState(), synced).activityProgress)) }, stale, 1);
+    s = answerAt({ ...dequeue(queuedState()), activityProgress: JSON.parse(JSON.stringify(apply(queuedState(), synced).activityProgress)) }, stale, 1);
     assert.equal(entryOf(s).serverStatus, undefined);
     // A restart while the result is still queued: the entry stays guarded.
     s = answerAt({ ...queuedState(), activityProgress: JSON.parse(JSON.stringify(queuedState().activityProgress)) }, stale, 1);
