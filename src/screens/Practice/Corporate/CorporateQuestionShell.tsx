@@ -86,6 +86,9 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
       question,
       mode = 'practice',
       hideRetry = false,
+      scoreAtEnd = false,
+      currentQuestionIndex,
+      maxQuestion,
       onSubmit = () => undefined,
       onContinue = () => undefined,
     },
@@ -179,6 +182,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
         mode,
         ready,
         hideRetry,
+        scoreAtEnd,
         armed: pressArmed(mountedAt.current, Date.now()),
         evaluate: () =>
           reportRef.current
@@ -191,8 +195,11 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
         const a = call.args;
         if (a.length === 5) onSubmit(a[0], a[1], a[2], a[3], a[4]);
         else onSubmit(a[0], a[1], a[2]);
-      }
-      else if (call?.fn === 'onContinue') onContinue();
+      } else if (call?.fn === 'onSubmitThenContinue') {
+        const a = call.args;
+        onSubmit(a[0], a[1], a[2], a[3], a[4]);
+        onContinue();
+      } else if (call?.fn === 'onContinue') onContinue();
     };
 
     const actions = shellFooterActions({
@@ -202,6 +209,8 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
       ready,
       hideRetry,
       leaving: state.leaving,
+      scoreAtEnd,
+      isLast: maxQuestion > 0 && currentQuestionIndex >= maxQuestion,
     });
     const kind = stripKind(state);
     const layout = computeBodyLayout({
@@ -387,7 +396,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
               tries={state.tries}
               resetKey={state.resetKey}
               resultState={state.resultState}
-              disabled={state.resultState !== 'answering'}
+              disabled={state.resultState !== 'answering' || state.leaving}
               marks={
                 state.resultState === 'correct' ||
                 state.resultState === 'incorrect'

@@ -87,6 +87,10 @@ export interface PracticeProps {
   // inline instead: the next question, or finishing the practice or quiz.
   // Called after a correct practice answer, and after any quiz answer.
   onContinue?: () => void;
+  // Quiz only: no per-question result. The corporate question shell records
+  // the answer and moves on at once, showing nothing; the score comes at the
+  // end. Set by the module quiz; the lesson quiz does not set it.
+  scoreAtEnd?: boolean;
 }
 
 export default function PracticeScreen() {

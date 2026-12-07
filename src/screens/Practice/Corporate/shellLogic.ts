@@ -19,6 +19,10 @@
 //   answer: the screen moves on without recording anything, as today.
 // - Quiz has one attempt: after any answer, Next moves on (what the popup's
 //   only button did).
+// - A quiz that is scored at the end only (`scoreAtEnd`, the module quiz) shows
+//   no result at all: Submit records the answer and moves on in one press, so
+//   neither the strip, the marks nor the spoken result ever appear. The button
+//   reads Next, and Finish on the last question.
 import { footerActions } from '../../../components/kit/resultLogic';
 import type {
   QuestionEvaluation,
@@ -87,6 +91,10 @@ export interface FooterInput {
   hideRetry?: boolean;
   /** ShellState.leaving: after Next, everything is disabled. */
   leaving?: boolean;
+  /** Quiz only: no per-question result; the score is shown at the end. */
+  scoreAtEnd?: boolean;
+  /** Whether this is the last question (names the button Finish under `scoreAtEnd`). */
+  isLast?: boolean;
 }
 
 /** Whether "Try again" is still offered after a wrong answer (practice). */
@@ -102,6 +110,7 @@ export function shellFooterActions(input: FooterInput): ShellAction[] {
 
 function footerActionsFor(input: FooterInput): ShellAction[] {
   const { mode, resultState, tries, ready, hideRetry = false } = input;
+  const scoredAtEnd = mode === 'quiz' && input.scoreAtEnd === true;
   const next: ShellAction = {
     id: 'next',
     labelKey: 'screen.practice.correctButton',
@@ -113,7 +122,11 @@ function footerActionsFor(input: FooterInput): ShellAction[] {
       const out: ShellAction[] = [
         {
           id: 'submit',
-          labelKey: 'screen.practice.submitButton',
+          labelKey: scoredAtEnd
+            ? input.isLast
+              ? 'screen.result.finishButton'
+              : 'screen.practice.correctButton'
+            : 'screen.practice.submitButton',
           emphasis: 'primary',
           disabled: !ready,
         },
@@ -153,6 +166,13 @@ export type ShellEffect =
     }
   /** onSubmit(tries, false, true): after Show answer, move on without a result. */
   | { kind: 'skipRevealed'; tries: number }
+  /** Scored at the end: onSubmit(...) as for submit, then onContinue() at once, showing no result. */
+  | {
+      kind: 'submitAndContinue';
+      tries: number;
+      iscorrect: boolean;
+      answer: QuestionEvaluation['answer'];
+    }
   /** onContinue(): what the result popup's button did (next question, or finish). */
   | { kind: 'continue' }
   | { kind: 'none' };
@@ -165,6 +185,8 @@ export interface PressContext {
   evaluate: () => QuestionEvaluation;
   /** False while the question is still inside ARM_MS (see pressArmed). */
   armed?: boolean;
+  /** Quiz only: no per-question result (see FooterInput). */
+  scoreAtEnd?: boolean;
 }
 
 /**
@@ -184,6 +206,7 @@ export function shellPress(
     ready: ctx.ready,
     hideRetry: ctx.hideRetry,
     leaving: state.leaving,
+    scoreAtEnd: ctx.scoreAtEnd,
   }).find(a => a.id === id && !a.disabled);
   const none = { state, effect: { kind: 'none' } as ShellEffect };
   if (!offered || ctx.armed === false) return none;
@@ -191,6 +214,19 @@ export function shellPress(
   switch (id) {
     case 'submit': {
       const evaluation = ctx.evaluate();
+      if (ctx.mode === 'quiz' && ctx.scoreAtEnd) {
+        // No result is shown: the answer goes to the screen and the screen
+        // moves on, with everything disabled until the next question mounts.
+        return {
+          state: { ...state, evaluation, leaving: true },
+          effect: {
+            kind: 'submitAndContinue',
+            tries: state.tries,
+            iscorrect: evaluation.iscorrect,
+            answer: evaluation.answer,
+          },
+        };
+      }
       return {
         state: {
           ...state,
@@ -252,6 +288,10 @@ export type ShellCall =
         | [number, boolean, boolean, QuestionEvaluation['answer'], { inlineResult: true }]
         | [number, boolean, boolean];
     }
+  | {
+      fn: 'onSubmitThenContinue';
+      args: [number, boolean, boolean, QuestionEvaluation['answer'], { inlineResult: true }];
+    }
   | { fn: 'onContinue'; args: [] }
   | null;
 
@@ -261,12 +301,18 @@ export type ShellCall =
  * - skipRevealed: onSubmit(tries, false, true), as PracticeMCQText's submit
  *   does while the answer is shown (no answer: nothing is recorded)
  * - continue: onContinue(), the popup button's action
+ * - submitAndContinue (scored at the end): the submit call, then onContinue()
  */
 export function effectCall(effect: ShellEffect): ShellCall {
   switch (effect.kind) {
     case 'submit':
       return {
         fn: 'onSubmit',
+        args: [effect.tries, effect.iscorrect, false, effect.answer, { inlineResult: true }],
+      };
+    case 'submitAndContinue':
+      return {
+        fn: 'onSubmitThenContinue',
         args: [effect.tries, effect.iscorrect, false, effect.answer, { inlineResult: true }],
       };
     case 'skipRevealed':

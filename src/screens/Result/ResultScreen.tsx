@@ -17,7 +17,7 @@ import {
 } from '@/components';
 import { DashboardCardColors } from '@/constants';
 import { useDesign, useResult, useSelection } from '@/services';
-import { router, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import _ from 'lodash';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import { Image, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import CorporateResult from './CorporateResult';
+import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
 
 export default function ResultScreen() {
@@ -33,6 +34,10 @@ export default function ResultScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation();
   const { course, unit, lesson } = useSelection();
+  // A module quiz's result is told apart by the route (see QuizScreen): it
+  // belongs to a level, not to the lesson that may still be selected.
+  const params = useLocalSearchParams<{ kind?: string; levelid?: string }>();
+  const isLevelQuiz = params.kind === 'level';
   const { result } = useResult();
   const { hasPassed, maxScore, percentage, score } = result;
 
@@ -60,6 +65,14 @@ export default function ResultScreen() {
 
   const handleFinishPress = () => {
     if (navigation.canGoBack()) router.back();
+    else if (isLevelQuiz)
+      router.replace({
+        pathname: '/home/levels',
+        params:
+          typeof params.levelid === 'string' && params.levelid
+            ? { levelid: params.levelid }
+            : undefined,
+      });
     else
       router.replace({
         pathname: '/home/lessons',
@@ -68,9 +81,14 @@ export default function ResultScreen() {
   };
 
   if (isCorporate) {
-    const metaLine = [course?.gradename, unit?.levelname, lesson?.lessonname]
-      .filter((value): value is string => Boolean(value))
-      .join(' · ');
+    const metaLine = resultMetaLine(
+      {
+        gradeName: course?.gradename,
+        levelName: unit?.levelname,
+        lessonName: lesson?.lessonname,
+      },
+      isLevelQuiz,
+    );
 
     return (
       <CorporateResult

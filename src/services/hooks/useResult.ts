@@ -1,5 +1,4 @@
 import { PASS_PERCENTAGE } from '@/constants';
-import { QuizQuestionResult } from '@/models';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import { getResult, ResultActions } from '@/redux/slices';
 import _ from 'lodash';
@@ -8,7 +7,8 @@ export default function useResult() {
   const dispatch = useAppDispatch();
   const result = useAppSelector(getResult);
 
-  const calculateResult = async (answers: QuizQuestionResult[]) => {
+  // A lesson quiz's or a module quiz's answers: only `iscorrect` is read.
+  const calculateResult = async (answers: ReadonlyArray<{ iscorrect: boolean }>) => {
     const { score, maxScore } = _.reduce(
       answers,
       (result, value) => {
