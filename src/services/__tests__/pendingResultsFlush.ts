@@ -21,6 +21,7 @@ import {
   pendingResultSlice,
   getPendingResults,
   PendingResultActions,
+  type PendingResultItem,
 } from '../../redux/slices/PendingResultSlice';
 
 let state = { pendingResult: pendingResultSlice.reducer(undefined, { type: '@@init' }) };
@@ -87,7 +88,7 @@ const reset = () => {
   state = { pendingResult: pendingResultSlice.reducer(undefined, { type: '@@init' }) };
   profile = { schooluserid: 'u1' };
 };
-const queue = () => getPendingResults(state as any);
+const queue = (): PendingResultItem[] => getPendingResults(state as any);
 const payload = (levelId: string) => ({
   starttime: 1,
   endtime: 2,
