@@ -130,6 +130,26 @@ const queuedResult = (ownerId = 'u1', levelId = 'L1') => ({
 });
 
 async function main() {
+  const shown = (state: any) => {
+    world.state = state;
+    const v = read('L1').value.moduleQuiz;
+    return [v.status, v.bestPercentage, v.unsynced];
+  };
+  const todo = serverAnswer({ status: 'todo', attempts: 0, best_percentage: null, question_count: 4 });
+  const attempt = { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 };
+  const synced = ActivityProgressActions.markModuleQuizSynced({ userId: 'u1', levelId: 'L1' });
+
+  // The store as the app holds it, then more actions on top of the real reducers.
+  const apply = (base: any, ...actions: any[]) => {
+    let activityProgress = base.activityProgress;
+    for (const a of actions) activityProgress = activityProgressSlice.reducer(activityProgress, a);
+    return { ...base, activityProgress };
+  };
+  const answerAt = (base: any, levelquiz: any, seenSyncSeq: number) =>
+    apply(base, ActivityProgressActions.mergeServerLevel({ userId: 'u1', response: serverAnswer(levelquiz) as any, seenSyncSeq }));
+  const stale = { status: 'todo', attempts: 0, best_percentage: null, question_count: 4 };
+  const fresh = { status: 'done', attempts: 1, best_percentage: 100, question_count: 4 };
+
   await check('a module with a quiz: count from the structure, status and best score from the store', async () => {
     world.profile = { schooluserid: 'u1' };
     world.state = stateAfter({ steps: serverAnswer({ status: 'inProgress', attempts: 2, best_percentage: 55.4, question_count: 9 }) });
@@ -198,10 +218,10 @@ async function main() {
     );
     let v = read('L1').value.moduleQuiz;
     assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['done', 100, true], 'queued: the on-device value');
-    world.state = stateAfter(
-      { steps: first },
-      { local: { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 } },
-      { steps: serverAnswer({ status: 'inProgress', attempts: 2, best_percentage: 70, question_count: 4 }) },
+    world.state = answerAt(
+      apply(stateAfter({ steps: first }, { local: { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 } }), synced),
+      { status: 'inProgress', attempts: 2, best_percentage: 70, question_count: 4 },
+      2,
     );
     v = read('L1').value.moduleQuiz;
     assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['inProgress', 70, false], 'synced: the server\'s value');
@@ -239,64 +259,85 @@ async function main() {
     assert.ok(types.some((t: string) => t.endsWith('mergeServerLevel')));
     const merged = world.dispatched.find(a => a.type.endsWith('mergeServerLevel'));
     assert.equal(merged.payload.response.levelquiz.best_percentage, 88);
-    assert.ok(Math.abs(merged.payload.fetchedAt - Date.now()) < 60000, 'the answer carries when its request began');
+    assert.equal(merged.payload.seenSyncSeq, 0, 'the answer carries the counter noted when its request began');
   });
 
-  const shown = (state: any) => {
-    world.state = state;
-    const v = read('L1').value.moduleQuiz;
-    return [v.status, v.bestPercentage, v.unsynced];
-  };
-  const todo = serverAnswer({ status: 'todo', attempts: 0, best_percentage: null, question_count: 4 });
-  const attempt = { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: 100 };
-  const synced = ActivityProgressActions.markModuleQuizSynced({ userId: 'u1', levelId: 'L1', at: 200 });
-
-  // The store as the app holds it, then more actions on top of the real reducers.
-  const apply = (base: any, ...actions: any[]) => {
-    let activityProgress = base.activityProgress;
-    for (const a of actions) activityProgress = activityProgressSlice.reducer(activityProgress, a);
-    return { ...base, activityProgress };
-  };
-  const answerAt = (base: any, levelquiz: any, fetchedAt: number) =>
-    apply(base, ActivityProgressActions.mergeServerLevel({ userId: 'u1', response: serverAnswer(levelquiz) as any, fetchedAt }));
-  const stale = { status: 'todo', attempts: 0, best_percentage: null, question_count: 4 };
-  const fresh = { status: 'done', attempts: 1, best_percentage: 100, question_count: 4 };
+  const queuedState = () => stateAfter({ steps: todo }, { local: attempt, queued: queuedResult() });
+  const dequeue = (st: any) => ({ ...st, pendingResult: pendingResultSlice.reducer(st.pendingResult, PendingResultActions.dequeueResult('p1')) });
+  const entryOf = (st: any) => (st.activityProgress.byUser.u1 as any).L1;
 
   await check('queued, flushed, then a stale server answer: the row keeps the local passed value, no badge', async () => {
-    let s = stateAfter({ steps: todo }, { local: attempt, queued: queuedResult() });
-    s = answerAt(s, stale, 150); // fetched while the result was still queued
+    let s = answerAt(queuedState(), stale, 1); // begun after the attempt, while the result was still queued
     assert.deepEqual(shown(s), ['done', 100, true], 'queued: local value with the badge');
-    s = apply({ ...s, pendingResult: pendingResultSlice.reducer(s.pendingResult, PendingResultActions.dequeueResult('p1')) }, synced);
+    s = apply(dequeue(s), synced);
     assert.deepEqual(shown(s), ['done', 100, false], 'flushed: the local value, badge gone, not the stale todo');
   });
 
   await check('after the flush a fresh server answer replaces the local value', async () => {
-    let s = stateAfter({ steps: todo }, { local: attempt, queued: queuedResult() });
-    s = answerAt(s, stale, 150);
-    s = apply({ ...s, pendingResult: pendingResultSlice.reducer(s.pendingResult, PendingResultActions.dequeueResult('p1')) }, synced);
-    s = answerAt(s, { status: 'inProgress', attempts: 1, best_percentage: 70, question_count: 4 }, 250);
+    let s = apply(dequeue(answerAt(queuedState(), stale, 1)), synced);
+    s = answerAt(s, { status: 'inProgress', attempts: 1, best_percentage: 70, question_count: 4 }, 2);
     assert.deepEqual(shown(s), ['inProgress', 70, false], "the server's own value, even below the app's");
   });
 
-  await check('a server answer fetched before the attempt, or before the flush, never wins over it', async () => {
-    let s = stateAfter({ steps: todo }, { local: attempt });
-    s = answerAt(s, stale, 50);
+  await check('an answer begun before the attempt, or before the flush, never wins; one begun after does', async () => {
+    let s = answerAt(stateAfter({ steps: todo }, { local: attempt }), stale, 0); // begun before the attempt
+    assert.equal(entryOf(s).serverStatus, undefined);
     s = apply(s, synced);
-    s = answerAt(s, stale, 199); // began before the result left the queue
+    s = answerAt(s, stale, 1); // begun before the result left the queue
     assert.deepEqual(shown(s), ['done', 100, false]);
-    s = answerAt(s, stale, 200); // began once it had
-    assert.deepEqual(shown(s), ['todo', undefined, false], 'at or after syncedAt it is the truth');
+    s = answerAt(s, stale, 2); // begun once it had
+    assert.deepEqual(shown(s), ['todo', undefined, false]);
+  });
+
+  await check('a clock that jumps backwards between the flush and the fetch changes nothing', async () => {
+    const realNow = Date.now;
+    try {
+      let t = 5_000_000;
+      Date.now = () => t;
+      let s = apply(queuedState(), synced);
+      t = 1_000; // the device clock is corrected backwards on reconnect
+      s = answerAt(s, { status: 'done', attempts: 1, best_percentage: 90, question_count: 4 }, 2);
+      assert.deepEqual(shown(s), ['done', 90, false], 'the answer begun after the sync still counts');
+      s = answerAt(apply(queuedState(), synced), stale, 1);
+      assert.equal(entryOf(s).serverStatus, undefined, 'and one begun before it still does not');
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  await check('an app restart between the flush and the fetch: the saved counter still orders them', async () => {
+    const saved = JSON.parse(JSON.stringify(apply(queuedState(), synced).activityProgress)); // written to disk, read back
+    let s: any = { ...queuedState(), activityProgress: saved };
+    // A request begun before the restart is gone with the process; the next one reads the saved counter (2).
+    s = answerAt(s, { status: 'done', attempts: 1, best_percentage: 90, question_count: 4 }, 2);
+    assert.deepEqual(shown(s), ['done', 90, false], 'not blocked forever');
+    // Even a stale capture (the counter as it was before the flush) cannot win.
+    s = answerAt({ ...queuedState(), activityProgress: JSON.parse(JSON.stringify(apply(queuedState(), synced).activityProgress)) }, stale, 1);
+    assert.equal(entryOf(s).serverStatus, undefined);
+    // A restart while the result is still queued: the entry stays guarded.
+    s = answerAt({ ...queuedState(), activityProgress: JSON.parse(JSON.stringify(queuedState().activityProgress)) }, stale, 1);
+    assert.deepEqual(shown(s), ['done', 100, true]);
+  });
+
+  await check('an answer that does not count keeps what an earlier counting answer wrote', async () => {
+    let s = answerAt(stateAfter({ steps: todo }), { status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }, 0);
+    assert.deepEqual([entryOf(s).serverStatus, entryOf(s).serverBestPercentage], ['inProgress', 60]);
+    s = apply(s, ActivityProgressActions.markLocal({ ...attempt, status: 'inProgress', bestPercentage: 40 } as any));
+    s = answerAt(s, stale, 0); // does not count
+    assert.equal(entryOf(s).awaitingSync, true);
+    s = apply(s, synced);
+    s = answerAt(s, stale, 1); // does not count either (begun before the sync)
+    assert.deepEqual([entryOf(s).serverStatus, entryOf(s).serverBestPercentage], ['inProgress', 60], 'the earlier server fields stay');
   });
 
   await check('a new attempt after a sync guards again until its own result leaves the queue', async () => {
-    let s = stateAfter({ steps: todo }, { local: attempt, queued: queuedResult() });
-    s = apply(s, synced);
-    s = answerAt(s, fresh, 300);
-    s = apply(s, ActivityProgressActions.markLocal({ ...attempt, status: 'inProgress', bestPercentage: 40, attemptedAt: 400 } as any));
-    s = answerAt(s, fresh, 350); // fetched before the second attempt: cannot reflect it
-    assert.deepEqual(shown(s)[0], 'done'); // never downgrades
-    assert.equal(((s.activityProgress.byUser.u1 as any).L1).syncedAt, undefined, 'the sync mark was reset by the new attempt');
-    assert.equal(((s.activityProgress.byUser.u1 as any).L1).serverStatus, undefined, 'and no server value was recorded');
+    let s = apply(queuedState(), synced);
+    s = answerAt(s, fresh, 2);
+    s = apply(s, ActivityProgressActions.markLocal({ ...attempt, status: 'inProgress', bestPercentage: 40 } as any));
+    assert.deepEqual([entryOf(s).syncSeq, entryOf(s).awaitingSync], [3, true]);
+    s = answerAt(s, fresh, 2); // begun before the second attempt: cannot reflect it
+    assert.equal(entryOf(s).serverStatus, 'done', 'the earlier answer is kept, this one is not recorded over it');
+    assert.equal(entryOf(s).awaitingSync, true);
   });
 
   await check('a lesson row or lesson quiz entry is untouched by the guard', async () => {
@@ -304,15 +345,15 @@ async function main() {
     s = apply(s, ActivityProgressActions.mergeServer({ userId: 'u1', response: { quizzes: [{ lessonquizid: 'LQ1', status: 'inProgress', question_count: 3 }] } as any }));
     const e = (s.activityProgress.byUser.u1 as any).LQ1;
     assert.equal(e.status, 'done');
-    assert.equal(e.localAttemptAt, undefined);
-    assert.equal(e.syncedAt, undefined);
+    assert.equal(e.syncSeq, undefined);
+    assert.equal(e.awaitingSync, undefined);
   });
 
-  await check('the result leaving the queue while the screen is mounted fetches the steps once', async () => {
+  await check('a batched attempt-and-sync, or a sync alone, while the screen is mounted fetches the steps once', async () => {
     world.profile = { schooluserid: 'u1' };
     world.answer = serverAnswer(fresh);
-    const queuedState = stateAfter({ steps: todo }, { local: attempt, queued: queuedResult() });
-    world.state = queuedState;
+    const base = stateAfter({ steps: todo });
+    world.state = base;
     const box: { current: any } = { current: null };
     const Probe = () => {
       box.current = useLevelSteps('L1');
@@ -327,11 +368,26 @@ async function main() {
       r.update(h(Probe)); // an unrelated re-render
     });
     assert.equal(fetchCount, 0, 'a render alone fetches nothing');
-    world.state = apply(queuedState, synced);
+    const attempted = apply(base, ActivityProgressActions.markLocal(attempt as any));
+    world.state = attempted;
+    await act(async () => {
+      r.update(h(Probe));
+    });
+    assert.equal(fetchCount, 0, 'an attempt awaiting its sync fetches nothing');
+    world.dispatched = [];
+    world.state = apply(attempted, synced);
     await act(async () => {
       r.update(h(Probe));
     });
     assert.equal(fetchCount, 1, 'one fetch after the sync');
+    const m = world.dispatched.find(a => a.type.endsWith('mergeServerLevel'));
+    assert.equal(m.payload.seenSyncSeq, 2, 'the fetch notes the counter it began at');
+    world.state = apply(base, ActivityProgressActions.markLocal(attempt as any), synced);
+    fetchCount = 0;
+    await act(async () => {
+      r.update(h(Probe));
+    });
+    assert.equal(fetchCount, 1, 'an attempt and its sync landing in one render still fetch once');
     await act(async () => {
       r.update(h(Probe));
     });

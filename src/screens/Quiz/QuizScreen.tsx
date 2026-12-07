@@ -279,7 +279,6 @@ export default function QuizScreen() {
             userId,
             activityId: levelId,
             ...localAttemptStatus(percentage),
-            attemptedAt: Date.now(),
           }),
         );
       } else if (userId && lessonquizid) {

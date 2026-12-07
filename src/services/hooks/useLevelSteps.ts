@@ -66,18 +66,24 @@ export default function useLevelSteps(levelId: string) {
   const entries = (userId && byUser[userId]) || {};
   const pendingResults = useAppSelector(getPendingResults);
 
+  const levelEntry = levelId ? entries[levelId] : undefined;
+  const syncSeq = levelEntry?.syncSeq ?? 0;
+  const awaitingSync = levelEntry?.awaitingSync === true;
+  const seqRef = useRef(syncSeq);
+  seqRef.current = syncSeq;
+
   const fetchLevelSteps = useCallback(async () => {
     if (!levelId || !userId) return;
-    // Taken before the request: an answer only reflects what the server had
-    // by then.
-    const fetchedAt = Date.now();
+    // Noted before the request: an answer only reflects what the server had
+    // by then (see ActivityProgressEntry.syncSeq).
+    const seenSyncSeq = seqRef.current;
     try {
       const response = await api.fetchLevelSteps(levelId);
       const data = response.data?.data;
       if (response.ok && data) {
         dispatch(LevelStepsActions.cacheLevelSteps(data));
         dispatch(
-          ActivityProgressActions.mergeServerLevel({ userId, response: data, fetchedAt }),
+          ActivityProgressActions.mergeServerLevel({ userId, response: data, seenSyncSeq }),
         );
       }
     } catch {
@@ -92,17 +98,17 @@ export default function useLevelSteps(levelId: string) {
     }, [fetchLevelSteps]),
   );
 
-  // A module quiz result leaving the queue while this screen is mounted:
+  // A module quiz result leaving the queue while this screen is mounted (the
+  // sync counter moved and nothing is awaiting a sync):
   // fetch once so the server's own value replaces the local one. (A screen
   // that is not mounted fetches on its next focus.) The first value seen is
   // not a change, so mounting never adds a second fetch.
-  const syncedAt = levelId ? entries[levelId]?.syncedAt : undefined;
-  const seenSyncedAt = useRef(syncedAt);
+  const seenSeq = useRef(syncSeq);
   useEffect(() => {
-    if (syncedAt === seenSyncedAt.current) return;
-    seenSyncedAt.current = syncedAt;
-    if (syncedAt !== undefined) fetchLevelSteps();
-  }, [syncedAt, fetchLevelSteps]);
+    if (syncSeq === seenSeq.current) return;
+    seenSeq.current = syncSeq;
+    if (!awaitingSync) fetchLevelSteps();
+  }, [syncSeq, awaitingSync, fetchLevelSteps]);
 
   const stepsFor = useCallback(
     (lessonid: string): LessonSteps | undefined => {

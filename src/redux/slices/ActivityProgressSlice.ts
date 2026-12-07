@@ -28,13 +28,17 @@ export interface ActivityProgressEntry {
   serverStatus?: ActivityStatus;
   serverBestPercentage?: number;
   /**
-   * Module quiz only: when (ms) the learner's latest attempt was written
-   * locally, and when its result left the offline queue (accepted, or dropped
-   * as rejected). A server answer counts as the truth only if its request
-   * began at or after `syncedAt`; an older one cannot know about the attempt.
+   * Module quiz only. `syncSeq` counts, per entry, every local attempt and
+   * every time its result left the offline queue; `awaitingSync` is true from
+   * an attempt until its result leaves the queue (accepted, or dropped as
+   * rejected). A steps request notes `syncSeq` when it starts, and its answer
+   * counts as the server's truth only if the entry is not awaiting a sync and
+   * the counter has not moved since: nothing here reads a clock. Both persist
+   * with the slice; an in-flight request does not survive a restart, so a
+   * counter restored from disk is never compared with a stale capture.
    */
-  localAttemptAt?: number;
-  syncedAt?: number;
+  syncSeq?: number;
+  awaitingSync?: boolean;
 }
 
 interface ActivityProgressState {
@@ -168,11 +172,11 @@ export const activityProgressSlice = createSlice({
       action: PayloadAction<{
         userId: string;
         response: LevelSteps;
-        /** When (ms) the request for this answer began. */
-        fetchedAt?: number;
+        /** The module quiz entry's `syncSeq` when the request began (0 if none). */
+        seenSyncSeq?: number;
       }>,
     ) => {
-      const { userId, response, fetchedAt } = action.payload;
+      const { userId, response, seenSyncSeq } = action.payload;
       let userEntries = state.byUser[userId] ?? {};
       response.lessons?.forEach(lesson => {
         userEntries = applyActivitySnapshot(userEntries, lesson);
@@ -191,23 +195,25 @@ export const activityProgressSlice = createSlice({
           },
         );
         const entry = userEntries[response.levelid];
-        // A local attempt is newer than any answer fetched before the server
-        // had its result: keep the attempt's marks, and record the server's
-        // value only if this request began after the result left the queue.
-        if (prior?.localAttemptAt !== undefined) {
-          entry.localAttemptAt = prior.localAttemptAt;
-          entry.syncedAt = prior.syncedAt;
-        }
+        if (prior?.syncSeq !== undefined) entry.syncSeq = prior.syncSeq;
+        if (prior?.awaitingSync !== undefined)
+          entry.awaitingSync = prior.awaitingSync;
+        // An answer begun while a result was unsent, or before a later
+        // attempt or sync, cannot know about it: it does not count, and what
+        // an earlier counting answer wrote stays.
         const authoritative =
-          prior?.localAttemptAt === undefined ||
-          (prior.syncedAt !== undefined &&
-            fetchedAt !== undefined &&
-            fetchedAt >= prior.syncedAt);
+          prior?.awaitingSync !== true &&
+          (seenSyncSeq ?? 0) === (prior?.syncSeq ?? 0);
         if (authoritative) {
           const serverBest = response.levelquiz.best_percentage;
           entry.serverStatus = response.levelquiz.status;
           if (serverBest != null)
             entry.serverBestPercentage = Math.round(serverBest);
+        } else {
+          if (prior?.serverStatus !== undefined)
+            entry.serverStatus = prior.serverStatus;
+          if (prior?.serverBestPercentage !== undefined)
+            entry.serverBestPercentage = prior.serverBestPercentage;
         }
       }
       state.byUser[userId] = userEntries;
@@ -217,11 +223,14 @@ export const activityProgressSlice = createSlice({
     // own view of it, so they may replace the local value again.
     markModuleQuizSynced: (
       state,
-      action: PayloadAction<{ userId: string; levelId: string; at: number }>,
+      action: PayloadAction<{ userId: string; levelId: string }>,
     ) => {
-      const { userId, levelId, at } = action.payload;
+      const { userId, levelId } = action.payload;
       const entry = state.byUser[userId]?.[levelId];
-      if (entry) entry.syncedAt = at;
+      if (entry) {
+        entry.syncSeq = (entry.syncSeq ?? 0) + 1;
+        entry.awaitingSync = false;
+      }
     },
     // Optimistic local write (quiz submit, practice submit, learning video
     // progress). Same never-downgrade merge rule as mergeServer.
@@ -234,21 +243,22 @@ export const activityProgressSlice = createSlice({
         progress?: number;
         /** Module quiz: the attempt's score, kept if it is the best so far. */
         bestPercentage?: number;
-        /** Module quiz: when (ms) the attempt was written. */
-        attemptedAt?: number;
       }>,
     ) => {
-      const { userId, activityId, status, progress, bestPercentage, attemptedAt } =
+      const { userId, activityId, status, progress, bestPercentage } =
         action.payload;
       const userEntries = state.byUser[userId] ?? {};
+      const before = userEntries[activityId];
       userEntries[activityId] = mergeEntry(
         userEntries[activityId],
         status,
         progress,
         bestPercentage !== undefined ? { bestPercentage } : undefined,
       );
-      if (attemptedAt !== undefined) {
-        userEntries[activityId].localAttemptAt = attemptedAt;
+      if (bestPercentage !== undefined) {
+        // A module quiz attempt: guard the entry until its result is synced.
+        userEntries[activityId].syncSeq = (before?.syncSeq ?? 0) + 1;
+        userEntries[activityId].awaitingSync = true;
       }
       // (mergeEntry builds a fresh entry, so a local attempt, being newer
       // than the server's last answer, drops serverStatus and

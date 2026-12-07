@@ -319,9 +319,7 @@ async function main() {
     // Local status under the levelid, with the score (1 of 2 = 50%, not passed).
     const local = world.dispatched.filter(a => a?.type?.endsWith('markLocal'));
     assert.equal(local.length, 1);
-    const { attemptedAt, ...rest } = local[0].payload;
-    assert.deepEqual(rest, { userId: 'u1', activityId: 'L1', status: 'inProgress', bestPercentage: 50 });
-    assert.ok(Math.abs(attemptedAt - Date.now()) < 60000, 'stamped with when the attempt was written');
+    assert.deepEqual(local[0].payload, { userId: 'u1', activityId: 'L1', status: 'inProgress', bestPercentage: 50 });
     assert.equal(world.calculated.length, 1);
     assert.equal(world.calculated[0].length, 2);
     assert.deepEqual(world.replaced, [{ pathname: '/home/result', params: { kind: 'level', levelid: 'L1' } }]);
@@ -335,7 +333,7 @@ async function main() {
     await answer(r, '12');
     await answer(r, '12');
     const local = world.dispatched.filter(a => a?.type?.endsWith('markLocal'));
-    assert.deepEqual({ ...local[0].payload, attemptedAt: undefined }, { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: undefined });
+    assert.deepEqual(local[0].payload, { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 });
     r.unmount();
   });
 

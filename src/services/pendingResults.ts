@@ -34,7 +34,6 @@ function noteLeftQueue(item: PendingResultItem) {
     ActivityProgressActions.markModuleQuizSynced({
       userId: item.ownerId,
       levelId: item.lessonId,
-      at: Date.now(),
     }),
   );
 }

@@ -172,27 +172,25 @@ async function main() {
     assert.equal(queue().length, 1);
   });
 
-  await check('a module quiz leaving the queue stamps syncedAt on its entry; still queued, it does not', async () => {
+  await check('a module quiz leaving the queue moves the entry from awaiting sync to synced; still queued, it does not', async () => {
     reset();
     const mark = () =>
       store.dispatch(
-        ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: 5 }),
+        ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }),
       );
     mark();
     const entry = () => (state.activityProgress.byUser.u1 as any).L1;
     const down = fakeApi(() => 'offline');
     await submitResult(down.api, { kind: 'levelquiz', lessonId: 'L1', payload: payload('L1') });
-    assert.equal(entry().syncedAt, undefined, 'queued: not synced');
-    const before = Date.now();
+    assert.deepEqual([entry().syncSeq, entry().awaitingSync], [1, true], 'queued: still awaiting');
     await flushPendingResults(fakeApi(() => 'ok').api);
-    assert.ok(entry().syncedAt >= before, 'accepted: stamped with the time it left the queue');
-    assert.equal(entry().localAttemptAt, 5);
+    assert.deepEqual([entry().syncSeq, entry().awaitingSync], [2, false], 'accepted: counted and released');
   });
 
-  await check('a module quiz dropped as refused also stamps syncedAt; a lesson quiz stamps nothing', async () => {
+  await check('a module quiz dropped as refused also releases the entry; a lesson quiz touches no counter', async () => {
     reset();
     store.dispatch(
-      ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: 5 }),
+      ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }),
     );
     store.dispatch(ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'LQ1', status: 'done' }));
     const old = Date.now() - 2 * 24 * 60 * 60 * 1000;
@@ -203,9 +201,9 @@ async function main() {
     );
     await flushPendingResults(fakeApi(() => ({ status: 400 })).api);
     assert.equal(queue().length, 0, 'dropped');
-    assert.ok((state.activityProgress.byUser.u1 as any).L1.syncedAt >= old);
+    assert.deepEqual([(state.activityProgress.byUser.u1 as any).L1.syncSeq, (state.activityProgress.byUser.u1 as any).L1.awaitingSync], [2, false]);
     await submitResult(fakeApi(() => 'ok').api, { kind: 'quiz', lessonId: 'LQ1', payload: { starttime: 1, result: [] } });
-    assert.equal((state.activityProgress.byUser.u1 as any).LQ1.syncedAt, undefined);
+    assert.equal((state.activityProgress.byUser.u1 as any).LQ1.syncSeq, undefined);
   });
 
   console.log(`\npendingResultsFlush: ${passed} checks passed`);
