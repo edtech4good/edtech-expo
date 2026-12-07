@@ -133,6 +133,15 @@ check('scored at the end: a second tap does not record or move on twice', () => 
   restore();
   assert.deepEqual(calls.map(c => c[0]), ['submit', 'continue']);
   assert.equal(button.props.disabled, true, 'everything is disabled once it has moved on');
+  const body = r.root.findAll(n => typeof n.type !== 'string' && 'marks' in (n.props ?? {}) && 'resultState' in (n.props ?? {}));
+  assert.equal(body.length, 1);
+  assert.equal(body[0].props.disabled, true, 'and the answer can no longer be changed');
+});
+
+check('scored at the end: before the press the answer can still be changed', () => {
+  const { r } = draw({ mode: 'quiz', scoreAtEnd: true });
+  const body = r.root.findAll(n => typeof n.type !== 'string' && 'marks' in (n.props ?? {}) && 'resultState' in (n.props ?? {}));
+  assert.equal(body[0].props.disabled, false);
 });
 
 check('practice ignores scoreAtEnd: it still shows its result', () => {
