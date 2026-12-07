@@ -15,6 +15,7 @@ import { resultSlice } from './slices/ResultSlice';
 import { pendingResultSlice } from './slices/PendingResultSlice';
 import { activityProgressSlice } from './slices/ActivityProgressSlice';
 import { lessonCacheSlice } from './slices/LessonCacheSlice';
+import { quizCacheSlice } from './slices/QuizCacheSlice';
 import { levelStepsSlice } from './slices/LevelStepsSlice';
 import { progressSlice } from './slices/ProgressSlice';
 import { awardsSlice } from './slices/AwardsSlice';
@@ -26,6 +27,7 @@ export const combinedReducers = combineReducers({
   [courseSlice.name]: courseSlice.reducer,
   [lessonSlice.name]: lessonSlice.reducer,
   [lessonCacheSlice.name]: lessonCacheSlice.reducer,
+  [quizCacheSlice.name]: quizCacheSlice.reducer,
   [levelSlice.name]: levelSlice.reducer,
   [settingSlice.name]: settingSlice.reducer,
   [subjectSlice.name]: subjectSlice.reducer,

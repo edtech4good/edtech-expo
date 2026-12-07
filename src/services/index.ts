@@ -34,6 +34,7 @@ export { default as useUnit } from './hooks/useUnit';
 export { default as useLearning } from './hooks/useLearning';
 export { default as usePractice } from './hooks/usePractice';
 export { default as useQuiz } from './hooks/useQuiz';
+export { default as useQuizPrefetch } from './hooks/useQuizPrefetch';
 export { default as useResource } from './hooks/useResource';
 export { default as useResult } from './hooks/useResult';
 export { default as useSelection } from './hooks/useSelection';

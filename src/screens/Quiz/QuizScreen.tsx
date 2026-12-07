@@ -63,6 +63,7 @@ import { useTranslation } from 'react-i18next';
 import type { AnswerV1 } from '@/utils/answerV1';
 import type { SubmitOptions } from '../Practice/Corporate/types';
 import { AnnouncerProvider } from '@/components/kit/Announcer';
+import QuizUnavailable from './QuizUnavailable';
 
 // Corporate header side slots (handoff §4, v2.1) — see PracticeScreen.tsx
 // for the full rationale; kept identical here so both screens' headers
@@ -99,7 +100,7 @@ export default function QuizScreen() {
       selectedUnit?.levelid ||
       ''
     : '';
-  const { fetch, saveResult, questions } = useQuiz(
+  const { fetch, saveResult, questions, status } = useQuiz(
     isLevelQuiz ? levelId : (selectedModule as LessonQuiz)?.lessonquizid ?? '',
     isLevelQuiz ? 'level' : 'lesson',
   );
@@ -232,7 +233,13 @@ export default function QuizScreen() {
   }, [currentQuestion]);
 
   const handleBackPress = () => {
-    if (!promptModalRef.current) return;
+    // Nothing to lose before a question is on screen (still loading, or no
+    // questions to ask): leave at once. The exit prompt is only mounted with
+    // a question, so asking it here did nothing and left the learner stuck.
+    if (_.isEmpty(currentQuestion) || !promptModalRef.current) {
+      handleGoBack();
+      return;
+    }
     promptModalRef.current.show(t('screen.practice.exitQuizMessage'));
   };
 
@@ -370,6 +377,9 @@ export default function QuizScreen() {
   }, []);
 
   if (_.isEmpty(currentQuestion)) {
+    if (status === 'needsConnection' || status === 'unavailable') {
+      return <QuizUnavailable reason={status} onBack={handleGoBack} />;
+    }
     if (isCorporate) {
       return (
         <View

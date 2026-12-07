@@ -4,6 +4,7 @@ import { settingSlice } from './slices/SettingSlice';
 import { pendingResultSlice } from './slices/PendingResultSlice';
 import { activityProgressSlice } from './slices/ActivityProgressSlice';
 import { lessonCacheSlice } from './slices/LessonCacheSlice';
+import { quizCacheSlice } from './slices/QuizCacheSlice';
 import { levelStepsSlice } from './slices/LevelStepsSlice';
 import { librarySlice } from './slices/LibrarySlice';
 import { progressSlice } from './slices/ProgressSlice';
@@ -21,6 +22,7 @@ export const persistWhitelist: string[] = [
   pendingResultSlice.name,
   activityProgressSlice.name,
   lessonCacheSlice.name,
+  quizCacheSlice.name,
   levelStepsSlice.name,
   librarySlice.name,
   progressSlice.name,
