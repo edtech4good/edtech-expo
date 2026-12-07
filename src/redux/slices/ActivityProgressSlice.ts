@@ -14,6 +14,12 @@ export interface ActivityProgressEntry {
   progress?: number;
   /** Practice/quiz only: question count from the progress endpoint. */
   questionCount?: number;
+  /**
+   * Module (level) quiz only, keyed by the levelid: the best score so far, 0
+   * to 100 rounded, from the server's `best_percentage` or a local attempt.
+   * Only ever moves up, like the status.
+   */
+  bestPercentage?: number;
 }
 
 interface ActivityProgressState {
@@ -38,6 +44,7 @@ const STATUS_RANK: Record<ActivityStatus, number> = {
 
 interface MergeEntryOptions {
   questionCount?: number;
+  bestPercentage?: number | null;
 }
 
 function mergeEntry(
@@ -49,11 +56,23 @@ function mergeEntry(
   const roundedProgress =
     progress !== undefined ? Math.round(progress) : undefined;
   const questionCount_ = options?.questionCount ?? existing?.questionCount;
+  // A score of 0 is a real score (a failed attempt), so only null/undefined
+  // mean "not known"; the best of what is known wins.
+  const incomingBest =
+    options?.bestPercentage != null
+      ? Math.round(options.bestPercentage)
+      : undefined;
+  const bestPercentage_ =
+    incomingBest !== undefined && existing?.bestPercentage !== undefined
+      ? Math.max(incomingBest, existing.bestPercentage)
+      : incomingBest ?? existing?.bestPercentage;
+  const best = bestPercentage_ !== undefined ? { bestPercentage: bestPercentage_ } : {};
   if (!existing) {
     return {
       status,
       progress: roundedProgress,
       questionCount: questionCount_,
+      ...best,
     };
   }
   const status_ =
@@ -67,6 +86,7 @@ function mergeEntry(
     status: status_,
     progress: progress_ > 0 ? progress_ : undefined,
     questionCount: questionCount_,
+    ...best,
   };
 }
 
@@ -140,6 +160,19 @@ export const activityProgressSlice = createSlice({
       response.lessons?.forEach(lesson => {
         userEntries = applyActivitySnapshot(userEntries, lesson);
       });
+      // The module quiz has no id of its own: its entry is keyed by the
+      // levelid (a UUID, so it cannot clash with a lesson activity's).
+      if (response.levelquiz && response.levelid) {
+        userEntries[response.levelid] = mergeEntry(
+          userEntries[response.levelid],
+          response.levelquiz.status,
+          undefined,
+          {
+            questionCount: response.levelquiz.question_count,
+            bestPercentage: response.levelquiz.best_percentage,
+          },
+        );
+      }
       state.byUser[userId] = userEntries;
     },
     // Optimistic local write (quiz submit, practice submit, learning video
@@ -151,14 +184,18 @@ export const activityProgressSlice = createSlice({
         activityId: string;
         status: ActivityStatus;
         progress?: number;
+        /** Module quiz: the attempt's score, kept if it is the best so far. */
+        bestPercentage?: number;
       }>,
     ) => {
-      const { userId, activityId, status, progress } = action.payload;
+      const { userId, activityId, status, progress, bestPercentage } =
+        action.payload;
       const userEntries = state.byUser[userId] ?? {};
       userEntries[activityId] = mergeEntry(
         userEntries[activityId],
         status,
         progress,
+        bestPercentage !== undefined ? { bestPercentage } : undefined,
       );
       state.byUser[userId] = userEntries;
     },
