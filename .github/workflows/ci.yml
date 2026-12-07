@@ -142,6 +142,9 @@ jobs:
       - name: Module quiz (row, footer, queue kind, scored at the end, result line)
         run: yarn test:modulequiz
 
+      - name: Quizzes open offline (question cache, offline states, prefetch)
+        run: yarn test:offlinequiz
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

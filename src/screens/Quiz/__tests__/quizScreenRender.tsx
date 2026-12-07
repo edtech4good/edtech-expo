@@ -48,6 +48,8 @@ const world: {
   popupVisible: boolean[];
   queued: boolean;
   notified: number;
+  /** What the quiz hook reports when it has no questions to give: null = the normal rows. */
+  noQuestions: null | 'loading' | 'needsConnection' | 'unavailable';
 } = {
   params: {},
   dispatched: [],
@@ -63,6 +65,7 @@ const world: {
   popupVisible: [],
   queued: false,
   notified: 0,
+  noQuestions: null,
 };
 
 const levelRow = (n: number) => ({
@@ -82,6 +85,7 @@ const lessonRow = (n: number) => ({
   question: choiceQuestion(),
 });
 
+const NO_ROWS: any[] = [];
 const LEVEL_ROWS = [levelRow(1), levelRow(2)];
 const LESSON_ROWS = [lessonRow(1), lessonRow(2)];
 
@@ -161,6 +165,12 @@ for (const legacy of [
   '../Practice/Components/DragDrop/PracticeDragDrop',
 ])
   extra[legacy] = { __esModule: true, default: () => null };
+const baseUi = extra['@/components/ui'] as any;
+extra['@/components/ui'] = {
+  ...baseUi,
+  AppButton: (p: any) =>
+    h(require('react-native-web').View, { testID: p.testID, onPress: p.onPress, accessibilityLabel: p.label }),
+};
 extra['react-native-safe-area-context'] = {
   __esModule: true,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -227,7 +237,8 @@ services.useQuiz = (id: string, kind?: string) => {
     fetch: async () => undefined,
     isFetching: false,
     // Stable rows, as the real hook's memo gives (a new array each render would reset the question).
-    questions: kind === 'level' ? LEVEL_ROWS : LESSON_ROWS,
+    questions: world.noQuestions ? NO_ROWS : kind === 'level' ? LEVEL_ROWS : LESSON_ROWS,
+    status: world.noQuestions ?? 'ready',
     saveResult: async (payload: unknown) => {
       world.saved.push({ id, kind: kind ?? 'lesson', payload });
       return { synced: !world.queued };
@@ -260,7 +271,10 @@ const reset = (params: Record<string, string>) => {
   world.popupVisible = [];
   world.queued = false;
   world.notified = 0;
+  world.noQuestions = null;
 };
+const textOf = (n: any): string =>
+  n.children.map((c: any) => (typeof c === 'string' ? c : textOf(c))).join('');
 const strips = (r: ReactTestRenderer) => r.root.findAll(n => n.props?.testID === 'result-strip');
 const optionLabelled = (r: ReactTestRenderer, label: string) =>
   r.root.findAll(
@@ -437,6 +451,65 @@ async function main() {
       assert.deepEqual(world.replaced, [expected], 'nothing to go back to: the level / lesson screen');
       r.unmount();
     }
+  });
+
+  for (const status of ['loading', 'needsConnection', 'unavailable'] as const) {
+    await check2(`no questions to ask (${status}): the header back leaves at once, with no exit prompt, for a lesson and a module quiz`, async () => {
+      for (const [params, expected] of [
+        [{ kind: 'level', levelid: 'L1' }, { pathname: '/home/levels', params: { levelid: 'L1' } }],
+        [{}, { pathname: '/home/lessons', params: { lessonid: 'old-lesson' } }],
+      ] as const) {
+        reset(params as Record<string, string>);
+        world.noQuestions = status;
+        const r = render(h(Screen));
+        act(() => world.navOptions.headerLeft().props.onPress());
+        assert.equal(world.back, 1, 'one tap goes back');
+        assert.deepEqual(world.prompts, [], 'no exit prompt (it has nothing to lose, and is not mounted)');
+        world.canGoBack = false;
+        act(() => world.navOptions.headerLeft().props.onPress());
+        assert.deepEqual(world.replaced, [expected], 'nothing to go back to: the level / lesson screen');
+        r.unmount();
+      }
+    });
+  }
+
+  await check2('offline with nothing kept: a message that the quiz needs a connection, and a back button that works', async () => {
+    for (const kind of [{ kind: 'level', levelid: 'L1' }, {}] as Array<Record<string, string>>) {
+      reset(kind);
+      world.noQuestions = 'needsConnection';
+      const r = render(h(Screen));
+      const box = r.root.findAll(n => n.props?.testID === 'quiz-unavailable');
+      assert.ok(box.length > 0, 'the state is drawn, not an empty quiz');
+      const msg = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-message')[0];
+      assert.equal(textOf(msg), 'screen.quiz.needsConnection');
+      assert.equal(r.root.findAll(n => n.props?.testID === 'practice-progress-track').length, 0, 'no quiz chrome');
+      const back = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-back' && typeof n.props.onPress === 'function')[0];
+      assert.equal(back.props.label, 'button.back');
+      act(() => back.props.onPress());
+      assert.equal(world.back, 1, 'the body button goes back');
+      r.unmount();
+    }
+  });
+
+  await check2('the server has no questions for it: its own message, and the way back', async () => {
+    reset({});
+    world.noQuestions = 'unavailable';
+    const r = render(h(Screen));
+    const msg = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-message')[0];
+    assert.equal(textOf(msg), 'screen.quiz.unavailable');
+    r.unmount();
+  });
+
+  await check2('still loading: no message yet (the spinner), and a quiz with questions shows none', async () => {
+    reset({});
+    world.noQuestions = 'loading';
+    const r = render(h(Screen));
+    assert.equal(r.root.findAll(n => n.props?.testID === 'quiz-unavailable').length, 0);
+    r.unmount();
+    reset({});
+    const r2 = render(h(Screen));
+    assert.equal(r2.root.findAll(n => n.props?.testID === 'quiz-unavailable').length, 0);
+    r2.unmount();
   });
 
   await check2('module quiz title is "Module quiz", not the stale lesson quiz\'s name', async () => {
