@@ -90,8 +90,9 @@ import { choiceQuestion, CHOICE_KM } from '../../../transforms/__tests__/content
 const useQuiz = require('../useQuiz').default;
 
 // A fetch that never settles must fail the run, not end it quietly.
+let running = '(none yet)';
 setTimeout(() => {
-  console.error('TIMEOUT: a check never settled');
+  console.error(`TIMEOUT: a check never settled: ${running}`);
   process.exit(1);
 }, 60000);
 
@@ -102,6 +103,7 @@ process.on('unhandledRejection', e => {
 
 let passed = 0;
 async function check(name: string, fn: () => Promise<void>) {
+  running = name;
   try {
     await fn();
     passed += 1;

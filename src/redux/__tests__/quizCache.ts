@@ -15,7 +15,7 @@
  */
 import assert from 'node:assert/strict';
 import { configureStore } from '@reduxjs/toolkit';
-import { persistReducer, persistStore } from 'redux-persist';
+import { persistStore } from 'redux-persist';
 import {
   getCachedQuiz,
   MAX_CACHED_QUIZ_BYTES,
@@ -25,8 +25,8 @@ import {
   utf8Bytes,
 } from '../slices/QuizCacheSlice';
 import { persistWhitelist } from '../persistWhitelist';
-import { QUIZ_CACHE_PERSIST_KEY, quizCachePersistConfig } from '../quizCachePersist';
-import { buildReducers } from '../CombinedReducers';
+import { QUIZ_CACHE_PERSIST_KEY } from '../quizCachePersist';
+import { buildRootReducer } from '../rootPersist';
 import { lessonCacheSlice, LessonCacheActions } from '../slices/LessonCacheSlice';
 import { overlayQuestionRows } from '../../transforms/Content';
 import { choiceQuestion, CHOICE_KM } from '../../transforms/__tests__/contentFixtures';
@@ -125,12 +125,31 @@ check('the cache is in the root reducer, and NOT in the root persist whitelist',
   assert.notEqual(QUIZ_CACHE_PERSIST_KEY, 'root');
 });
 
-check('caching rows equal to the kept ones leaves the state untouched (nothing to write)', () => {
+check('unchanged rows already most recent: the state is untouched (nothing to write)', () => {
   const s1 = cache(undefined, 'lesson', 'A', rows(3));
   const s2 = cache(s1, 'lesson', 'A', JSON.parse(JSON.stringify(rows(3))));
   assert.equal(s2, s1, 'the very same state object');
   const s3 = cache(s1, 'lesson', 'A', rows(4));
   assert.notEqual(s3, s1, 'different rows do change it');
+});
+
+check('unchanged rows of an older quiz move it to the back, rewriting neither rows nor sizes', () => {
+  let s1 = cache(undefined, 'lesson', 'A', rows(3));
+  s1 = cache(s1, 'lesson', 'B', rows(1));
+  const s2 = cache(s1, 'lesson', 'A', JSON.parse(JSON.stringify(rows(3))));
+  assert.deepEqual(s2.order, ['lesson:B', 'lesson:A']);
+  assert.equal(s2.byKey, s1.byKey, 'rows not rewritten');
+  assert.equal(s2.sizes, s1.sizes, 'sizes not rewritten');
+});
+
+check('a quiz the learner keeps opening (unchanged) is never evicted, however many others come', () => {
+  let s = cache(undefined, 'lesson', 'hot', rows(2));
+  for (let i = 0; i < MAX_CACHED_QUIZZES * 2; i += 1) {
+    s = cache(s, 'lesson', `other${i}`, rows(1));
+    s = cache(s, 'lesson', 'hot', rows(2)); // an unchanged refetch each time
+  }
+  assert.ok(getCachedQuiz('lesson', 'hot')(root(s)), 'still kept');
+  assert.equal(s.order.length, MAX_CACHED_QUIZZES);
 });
 
 check('utf8Bytes counts bytes, as the platform stores them (Khmer 3, emoji 4)', () => {
@@ -243,10 +262,7 @@ const memoryStorage = (seed: Record<string, string> = {}, failGet: (key: string)
   };
 };
 const bootstrap = (storage: ReturnType<typeof memoryStorage>) => {
-  const reducer = persistReducer(
-    { key: 'root', version: 1, storage, whitelist: persistWhitelist, timeout: 0 } as any,
-    buildReducers(persistReducer(quizCachePersistConfig(storage), quizCacheSlice.reducer)) as any,
-  );
+  const reducer = buildRootReducer(storage);
   const store = configureStore({ reducer, middleware: g => g({ serializableCheck: false, immutableCheck: false }) });
   const persistor = persistStore(store);
   return new Promise<{ store: typeof store; persistor: typeof persistor }>(resolve => {
@@ -257,7 +273,14 @@ const bootstrap = (storage: ReturnType<typeof memoryStorage>) => {
 };
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 
+let running = '(none yet)';
+setTimeout(() => {
+  console.error(`TIMEOUT: a check never settled: ${running}`);
+  process.exit(1);
+}, 60000);
+
 async function persistChecks() {
+  running = 'persistence';
   {
     const storage = memoryStorage();
     const { store, persistor } = await bootstrap(storage);
@@ -291,6 +314,48 @@ async function persistChecks() {
     assert.ok(st.lessonCache.byId.ls1, 'and the root slices');
     passed += 1;
   }
+  {
+    // A read slower than redux-persist's default 5 s timeout must not rehydrate empty
+    // nor write the emptiness back. Timers run 100x faster here, the 6 s read and the
+    // 5 s default alike, so the order of events is the real one.
+    running = 'slow read';
+    const realSetTimeout = global.setTimeout;
+    (global as any).setTimeout = (f: any, ms?: number, ...a: any[]) =>
+      realSetTimeout(f, ms !== undefined && ms >= 1000 ? ms / 100 : ms, ...a);
+    try {
+      const quizRows = realisticRows(2);
+      const seedQuiz = JSON.stringify({
+        byKey: JSON.stringify({ 'lesson:A': quizRows }),
+        sizes: JSON.stringify({ 'lesson:A': utf8Bytes(JSON.stringify(quizRows)) }),
+        order: JSON.stringify(['lesson:A']),
+        _persist: JSON.stringify({ version: 1, rehydrated: true }),
+      });
+      const seedRoot = JSON.stringify({
+        lessonCache: JSON.stringify({ byId: { ls1: { lessonid: 'ls1' } }, order: ['ls1'] }),
+        _persist: JSON.stringify({ version: 1, rehydrated: true }),
+      });
+      const base = memoryStorage({ 'persist:root': seedRoot, 'persist:quizCache': seedQuiz });
+      const slow = {
+        ...base,
+        getItem: async (k: string) => {
+          await new Promise(r => setTimeout(r, 6000));
+          return base.getItem(k);
+        },
+      };
+      const { store, persistor } = await bootstrap(slow as any);
+      await new Promise(r => setTimeout(r, 6000));
+      await persistor.flush();
+      const st = (store as any).getState();
+      assert.equal(getCachedQuiz('lesson', 'A')(st)?.length, 2, 'the quiz cache was restored, not emptied');
+      assert.ok(st.lessonCache.byId.ls1, 'and the root slices');
+      assert.ok(JSON.parse(JSON.parse(base.data['persist:quizCache']).byKey)['lesson:A'], 'the quiz cache on disk is intact');
+      assert.ok(JSON.parse(JSON.parse(base.data['persist:root']).lessonCache).byId.ls1, 'the root key on disk is intact');
+      passed += 1;
+    } finally {
+      (global as any).setTimeout = realSetTimeout;
+    }
+  }
+  running = 'failed reads';
   for (const [label, failGet, seedQuiz] of [
     ['the cache key cannot be read', (k: string) => k === 'persist:quizCache', undefined],
     ['the cache key holds unreadable data', () => false, '{not json'],

@@ -206,14 +206,11 @@ async function main() {
     m.unmount();
   });
 
-  await check('rows equal to the kept copy are not dispatched again; changed rows are', async () => {
+  await check('unchanged rows are still handed to the cache (the reducer decides; it counts as recently used)', async () => {
     reset();
-    const same = [{ lessonquizquestionid: 'a', lessonquizquestionorder: 1 }];
-    world.kept = { 'lesson:A': same, 'lesson:B': [{ lessonquizquestionid: 'old', lessonquizquestionorder: 1 }] };
-    const m = mount('lesson', ['A', 'B']);
+    const m = mount('lesson', ['A']);
     await settle();
-    assert.deepEqual(world.calls.sort(), ['lesson:A', 'lesson:B'], 'both are still fetched');
-    assert.deepEqual(world.dispatched.map(a => a.payload.id), ['B'], 'only the changed one is written');
+    assert.deepEqual(types(), ['cacheQuiz']);
     m.unmount();
   });
 
