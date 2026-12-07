@@ -1,9 +1,8 @@
-import { useCallback, useRef } from 'react';
-import _ from 'lodash';
+import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useApi } from '../api/ApiContext';
-import { useAppDispatch, useAppSelector } from '@/redux';
-import { QuizCacheActions, quizCacheKey } from '@/redux/slices/QuizCacheSlice';
+import { useAppDispatch } from '@/redux';
+import { QuizCacheActions } from '@/redux/slices/QuizCacheSlice';
 import type { QuizCacheKind } from '@/redux/slices/QuizCacheSlice';
 import { prefetchQuiz } from '../quizFetch';
 import useConnectivity from './useConnectivity';
@@ -25,18 +24,13 @@ export default function useQuizPrefetch(kind: QuizCacheKind, ids: string[]) {
   const dispatch = useAppDispatch();
   const { isOffline } = useConnectivity();
   const key = ids.filter(Boolean).join(',');
-  // What is kept now, read when an answer arrives (not a dependency of the
-  // effect): rows equal to the kept ones are not dispatched, so the persisted
-  // blob is not rewritten for nothing.
-  const kept = useRef<Record<string, unknown> | undefined>(undefined);
-  kept.current = useAppSelector(state => state.quizCache?.byKey);
-
   useFocusEffect(
     useCallback(() => {
       if (isOffline || !key) return;
       const store = {
         cache: (k: QuizCacheKind, id: string, rows: unknown[]) =>
-          !_.isEqual(kept.current?.[quizCacheKey(k, id)], rows) &&
+          // Always dispatched: the reducer leaves the state alone for unchanged
+          // rows already most recent, and otherwise only touches the order.
           dispatch(QuizCacheActions.cacheQuiz({ kind: k, id, rows: rows as any })),
         drop: (k: QuizCacheKind, id: string) =>
           dispatch(QuizCacheActions.removeCachedQuiz({ kind: k, id })),

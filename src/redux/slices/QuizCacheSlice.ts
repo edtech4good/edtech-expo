@@ -64,9 +64,16 @@ export const quizCacheSlice = createSlice({
       if (!id || !Array.isArray(rows) || rows.length === 0) return;
       const key = quizCacheKey(kind, id);
       if (!state.sizes) state.sizes = {};
-      // Same rows as already kept: leave the state untouched, so nothing is
-      // written to disk again.
-      if (_.isEqual(original(state)?.byKey?.[key], rows)) return;
+      // Same rows as already kept: nothing to rewrite. A quiz in use still
+      // counts as recently used, so move it to the back of the order unless
+      // it is already last (then the state is untouched and nothing is written).
+      if (_.isEqual(original(state)?.byKey?.[key], rows)) {
+        if (state.order[state.order.length - 1] !== key) {
+          state.order = state.order.filter(k => k !== key);
+          state.order.push(key);
+        }
+        return;
+      }
       const size = utf8Bytes(JSON.stringify(rows));
       if (size > MAX_CACHED_QUIZ_BYTES) {
         // Too big to keep at all; an older copy of it is no use either.

@@ -3,7 +3,6 @@ import { configureStore } from '@reduxjs/toolkit';
 import { createLogger } from 'redux-logger';
 import {
   persistStore,
-  persistReducer,
   createTransform,
   FLUSH,
   REHYDRATE,
@@ -13,11 +12,8 @@ import {
   REGISTER,
 } from 'redux-persist';
 
-import { buildReducers } from './CombinedReducers';
-import { quizCacheSlice } from './slices/QuizCacheSlice';
-import { quizCachePersistConfig } from './quizCachePersist';
+import { buildRootReducer } from './rootPersist';
 import { authenticationSlice } from './slices';
-import { persistWhitelist } from './persistWhitelist';
 import { setAccessToken } from '@/services/secureToken';
 
 const logger = createLogger({
@@ -46,35 +42,9 @@ const authTransform = createTransform(
   { whitelist: [authenticationSlice.name] },
 );
 
-const persistConfig = {
-  key: 'root',
-  version: 1,
-  storage: AsyncStorage,
-  whitelist: persistWhitelist,
-  transforms: [authTransform],
-  // Wait for AsyncStorage however long it takes. redux-persist's default 5 s
-  // timeout rehydrates with EMPTY state when the read is slow (a cold start on
-  // a low-end tablet, or a dev bundle still loading), ignores the real data
-  // when it arrives, and immediately writes the empty state back over it:
-  // the session and the unsynced pendingResult queue are gone. PersistGate
-  // holds the UI until rehydration, so the cost is that a read that never
-  // returns keeps the app on the start screen; relaunching retries it.
-  // Losing a learner's offline results is the worse failure.
-  timeout: 0,
-};
-
-// The quiz cache persists under its own key, apart from the root blob (see
-// quizCachePersist.ts). It is not in the root whitelist, so the root blob is
-// exactly what it was before the cache existed.
-const combinedReducers = buildReducers(
-  persistReducer(quizCachePersistConfig(AsyncStorage), quizCacheSlice.reducer),
-);
-
-const reducers = (state: any, action: never) => {
-  return combinedReducers(state, action);
-};
-
-const persistedReducer = persistReducer(persistConfig, reducers);
+// Root blob (whitelisted slices) plus the quiz cache under its own key; see
+// rootPersist.ts, where the timeout reasoning lives.
+const persistedReducer = buildRootReducer(AsyncStorage, [authTransform]);
 
 export const store = configureStore({
   reducer: persistedReducer,

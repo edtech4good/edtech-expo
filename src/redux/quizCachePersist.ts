@@ -16,4 +16,9 @@ export const quizCachePersistConfig = (storage: unknown) => ({
   key: QUIZ_CACHE_PERSIST_KEY,
   version: 1,
   storage: storage as any,
+  // Same reasoning as the root key (Store.ts / rootPersist.ts): redux-persist's
+  // default 5 s timeout rehydrates EMPTY when the read is slow (cold starts of
+  // 8 s are seen on low-end tablets) and then writes the emptiness back over
+  // what is on disk. Wait however long it takes; PersistGate holds the UI.
+  timeout: 0,
 });
