@@ -99,3 +99,19 @@ export interface QuizResult {
   starttime: number;
   endtime?: number;
 }
+
+/** One answered question of a module (level) quiz, as the server takes it. */
+export interface LevelQuizQuestionResult {
+  iscorrect: boolean;
+  levelid: string;
+  levelquizquestionid: string;
+  questionid: string;
+  /** The learner's response, for the server to grade (same shape as the lesson quiz's). */
+  answer?: AnswerV1 | null;
+}
+
+export interface LevelQuizResult {
+  result: LevelQuizQuestionResult[];
+  starttime: number;
+  endtime?: number;
+}

@@ -205,7 +205,19 @@
       },
       "stepFormat": "{{step}} ({{state}})",
       "stepFormatWithCount": "{{step}} ({{state}}, {{done}} ក្នុងចំណោម {{total}})",
-      "progressWithCertificate": "មេរៀន {{done}} ក្នុងចំណោម {{total}} · ទទួលវិញ្ញាបនបត្រពេលបញ្ចប់"
+      "progressWithCertificate": "មេរៀន {{done}} ក្នុងចំណោម {{total}} · ទទួលវិញ្ញាបនបត្រពេលបញ្ចប់",
+      "moduleQuiz": {
+        "chip": "តេស្តម៉ូឌុល",
+        "questions": "សំណួរ {{count}}",
+        "status": {
+          "todo": "គួរធ្វើបន្ទាប់ពីបញ្ចប់មេរៀន · ត្រូវបាន {{pass}}% ដើម្បីជាប់",
+          "next": "ចាប់ផ្ដើម · រាប់បញ្ចូលក្នុងវិញ្ញាបនបត្ររបស់អ្នក",
+          "inProgress": "មិនទាន់ជាប់ · {{percent}}% · ព្យាយាមម្តងទៀត",
+          "inProgressNoPercent": "មិនទាន់ជាប់ · ព្យាយាមម្តងទៀត",
+          "done": "បានជាប់ · {{percent}}%",
+          "doneNoPercent": "បានជាប់"
+        }
+      }
     },
     "lesson": {
       "header": "លំហាត់",
@@ -272,7 +284,8 @@
     "continue": "បន្ត",
     "review": "មើលឡើងវិញ",
     "continueLesson": "បន្តមេរៀនទី {{n}}",
-    "startLesson": "ចាប់ផ្ដើមមេរៀនទី {{n}}"
+    "startLesson": "ចាប់ផ្ដើមមេរៀនទី {{n}}",
+    "startModuleQuiz": "ចាប់ផ្ដើមតេស្តម៉ូឌុល"
   },
   "corporate": {
     "matching": {

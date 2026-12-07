@@ -24,6 +24,12 @@ export interface LevelStepsLessonStructure {
 export interface LevelStepsStructure {
   levelid: string;
   pass_percentage: number;
+  /**
+   * Whether the module has a quiz, and its question count, so the row can
+   * show offline once fetched. Absent when the answer predates module
+   * quizzes (an older server, or a cache written by an older build): no row.
+   */
+  levelQuiz?: { questionCount: number } | null;
   lessons: Record<string, LevelStepsLessonStructure>;
 }
 
@@ -50,6 +56,9 @@ function toStructure(payload: LevelSteps): LevelStepsStructure {
   return {
     levelid: payload.levelid,
     pass_percentage: payload.pass_percentage,
+    levelQuiz: payload.levelquiz
+      ? { questionCount: payload.levelquiz.question_count }
+      : null,
     lessons,
   };
 }

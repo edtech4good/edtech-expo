@@ -18,6 +18,7 @@ export default forwardRef<PracticeHandler, PracticeProps>(
       hideRetry,
       mode,
       onContinue,
+      scoreAtEnd,
     },
     ref,
   ) {
@@ -54,6 +55,7 @@ export default forwardRef<PracticeHandler, PracticeProps>(
             onRetry={onRetry}
             mode={mode}
             onContinue={onContinue}
+            scoreAtEnd={scoreAtEnd}
           />
         ) : undefined,
       [question, currentQuestionIndex, Module],

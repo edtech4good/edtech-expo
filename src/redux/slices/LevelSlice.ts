@@ -15,6 +15,12 @@ interface Props {
   lessons: Lesson[];
   level: LevelDescription | undefined;
   hasQuiz: boolean;
+  /**
+   * The levelid whose lessons `lessons` holds, set when its fetch succeeds
+   * (even for a level with no lessons, or with `level` null: the server sends
+   * no level row when the level has no quiz). Not the same as `level`.
+   */
+  loadedLevelId: string | undefined;
   selectedLesson: Lesson | undefined;
 }
 
@@ -24,6 +30,7 @@ const initialState: Props = {
   lessons: [],
   level: undefined,
   hasQuiz: false,
+  loadedLevelId: undefined,
   selectedLesson: undefined,
 };
 
@@ -37,6 +44,9 @@ export const levelSlice = createSlice({
       state.lessons = lesson;
       state.level = level;
       return state;
+    },
+    lessonsLoaded: (state, action: { type: string; payload: string }) => {
+      state.loadedLevelId = action.payload;
     },
     clear: () => initialState,
   },

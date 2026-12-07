@@ -143,6 +143,16 @@ export interface LessonQuizResource {
   questionid: string;
 }
 
+/** One switched-on question of a module (level) quiz. */
+export interface LevelQuizResource {
+  levelid: string;
+  levelquizquestionid: string;
+  levelquizquestionorder: number;
+  levelquizquestionstatus: boolean;
+  question: Question;
+  questionid: string;
+}
+
 export interface LessonQuiz extends ContentText {
   lessonquizid: string;
   lessonquizname: string;
@@ -197,9 +207,22 @@ export interface LevelStepsLesson {
   quizzes: QuizActivityProgress[];
 }
 
+/**
+ * The module (level) quiz's status for the learner, built like a lesson
+ * quiz's. `null` in LevelSteps.levelquiz means the module has no quiz.
+ */
+export interface LevelQuizActivityProgress {
+  status: ActivityStatus;
+  attempts: number;
+  best_percentage: number | null;
+  question_count: number;
+}
+
 export interface LevelSteps {
   levelid: string;
   pass_percentage: number;
+  /** Absent from an older server's answer; null when the module has no quiz. */
+  levelquiz?: LevelQuizActivityProgress | null;
   lessons: LevelStepsLesson[];
 }
 

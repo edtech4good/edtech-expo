@@ -8,7 +8,7 @@
  * runs in plain node. Exits non-zero on the first failed check.
  */
 import assert from 'node:assert/strict';
-import type { VideoProgressPayload } from '@/models';
+import type { LevelQuizResult, VideoProgressPayload } from '@/models';
 import {
   buildLearningProgressItem,
   classifyFlushError,
@@ -17,7 +17,9 @@ import {
   isFlushableBy,
   MIN_POISON_AGE_MS,
   reconnectFlushAction,
+  sendPendingItem,
   shouldDropPoison,
+  type PendingResultApi,
   type PendingResultItem,
 } from '../pendingResultsQueue';
 import {
@@ -34,6 +36,22 @@ function check(name: string, fn: () => void) {
     console.error(`FAIL ${name}`);
     throw e;
   }
+}
+
+// Checks that await (the flush's routing); all are awaited before the summary.
+const asyncChecks: Promise<void>[] = [];
+function checkAsync(name: string, fn: () => Promise<void>) {
+  asyncChecks.push(
+    fn().then(
+      () => {
+        passed += 1;
+      },
+      e => {
+        console.error(`FAIL ${name}`);
+        throw e;
+      },
+    ),
+  );
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -351,4 +369,119 @@ check('reconnect: nothing queued -> no flush; unknown (null) counts as online', 
   );
 });
 
-console.log(`pendingResultsQueue: ${passed} checks passed`);
+// ---- module (level) quiz results ---------------------------------------
+
+const KM_LEVEL = 'ម៉ូឌុល-ឆ្លាត-០១'; // an invented module id with Khmer in it
+const levelQuizPayload = (levelId: string): LevelQuizResult => ({
+  starttime: T0,
+  endtime: T0 + 60000,
+  result: [
+    {
+      iscorrect: true,
+      levelid: levelId,
+      levelquizquestionid: 'lqq-1',
+      questionid: 'q-1',
+      answer: { v: 1, type: 'choice', selected: ['a'] },
+    },
+  ],
+});
+const levelQuiz = (id: string, levelId: string, ownerId: string | null = 'u1'): PendingResultItem => ({
+  id,
+  kind: 'levelquiz',
+  lessonId: levelId,
+  payload: levelQuizPayload(levelId),
+  queuedAt: T0,
+  attempts: 0,
+  ownerId,
+});
+
+/** A fake API that records which route each call went to. */
+function fakeApi(fail?: { status?: number }) {
+  const calls: Array<[string, string, unknown]> = [];
+  const rec = (route: string) => async (id: string, payload: unknown) => {
+    calls.push([route, id, payload]);
+    if (fail) throw Object.assign(new Error('failed'), fail);
+  };
+  const api: PendingResultApi = {
+    savePracticeResult: rec('practice'),
+    saveVideoProgress: rec('learning'),
+    saveQuizResult: rec('quiz'),
+    saveLevelQuizResult: rec('levelquiz'),
+  };
+  return { api, calls };
+}
+
+check('levelquiz: each attempt appends (never coalesced), kind and level id kept', () => {
+  let q: PendingResultItem[] = [];
+  q = enqueuePendingItem(q, levelQuiz('a', 'L1'));
+  q = enqueuePendingItem(q, levelQuiz('b', 'L1'));
+  q = enqueuePendingItem(q, levelQuiz('c', KM_LEVEL));
+  assert.deepEqual(q.map(i => i.id), ['a', 'b', 'c']);
+  assert.ok(q.every(i => i.kind === 'levelquiz'));
+  assert.equal(q[2].lessonId, KM_LEVEL);
+});
+
+checkAsync('levelquiz: the flush posts it to the level route, the others to theirs', async () => {
+  const { api, calls } = fakeApi();
+  await sendPendingItem(api, levelQuiz('a', KM_LEVEL));
+  await sendPendingItem(api, { ...practice('p', 'P1') });
+  await sendPendingItem(api, { ...practice('q', 'Q1'), kind: 'quiz' });
+  await sendPendingItem(api, learning('l', 'LL1', progress(1000, true, T0)));
+  assert.deepEqual(
+    calls.map(c => [c[0], c[1]]),
+    [
+      ['levelquiz', KM_LEVEL],
+      ['practice', 'P1'],
+      ['quiz', 'Q1'],
+      ['learning', 'LL1'],
+    ],
+  );
+  assert.deepEqual(calls[0][2], levelQuizPayload(KM_LEVEL), 'the payload goes out untouched');
+});
+
+checkAsync('levelquiz: a 4xx from the level route is poison, a 5xx or no answer stops the flush', async () => {
+  for (const [fail, expected] of [
+    [{ status: 400 }, 'poison'],
+    [{ status: 404 }, 'poison'],
+    [{ status: 500 }, 'stop'],
+    [{ status: 401 }, 'stop'],
+    [{ status: undefined }, 'stop'],
+  ] as const) {
+    const { api } = fakeApi(fail);
+    let thrown: unknown;
+    try {
+      await sendPendingItem(api, levelQuiz('a', 'L1'));
+    } catch (e) {
+      thrown = e;
+    }
+    assert.ok(thrown, 'the failure reaches the flush');
+    assert.equal(classifyFlushError(thrown), expected, JSON.stringify(fail));
+  }
+});
+
+check('levelquiz: the queue keeps kind and payload through persistence, next to older kinds', () => {
+  const reducer = pendingResultSlice.reducer;
+  let state = { items: [practice('old-1', 'P1')] };
+  state = reducer(state, PendingResultActions.enqueueResult(levelQuiz('a', KM_LEVEL)));
+  // What redux-persist does: write as JSON, read it back.
+  const rehydrated = JSON.parse(JSON.stringify(state)) as typeof state;
+  assert.deepEqual(rehydrated.items.map(i => i.kind), ['practice', 'levelquiz']);
+  assert.deepEqual(rehydrated.items[1].payload, levelQuizPayload(KM_LEVEL));
+  assert.equal(rehydrated.items[1].lessonId, KM_LEVEL);
+  const after = reducer(rehydrated, PendingResultActions.dequeueResult('a'));
+  assert.deepEqual(after.items.map(i => i.id), ['old-1']);
+});
+
+check('levelquiz: only its owner (or a legacy null owner) flushes it', () => {
+  assert.equal(isFlushableBy(levelQuiz('a', 'L1', 'u1'), 'u1'), true);
+  assert.equal(isFlushableBy(levelQuiz('a', 'L1', 'u1'), 'u2'), false);
+  assert.equal(isFlushableBy(levelQuiz('a', 'L1', null), 'u2'), true);
+});
+
+Promise.all(asyncChecks).then(
+  () => console.log(`pendingResultsQueue: ${passed} checks passed`),
+  e => {
+    console.error(e);
+    process.exit(1);
+  },
+);

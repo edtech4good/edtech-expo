@@ -40,6 +40,8 @@ import { useTranslation } from 'react-i18next';
 import { TierChip, toStepInfo } from '@/components/ui';
 import type { LessonRowStatus, LessonStepDotsProps } from '@/components/ui';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
+import { pickLevelNextStep } from '@/screens/LessonSelection/nextStep';
+import { MODULE_QUIZ_KEYS, moduleQuizRowModel } from './moduleQuiz';
 
 // The server flags a lesson `completed` once it clears the lesson's pass
 // mark (e.g. 80/100 points) — that can happen before `progress` reaches 100.
@@ -131,7 +133,8 @@ export default function LevelSelectionScreen() {
     (typeof params.levelid === 'string' && params.levelid) ||
     selectedUnit?.levelid ||
     '';
-  const { fetch, clear, selectLesson, lessons } = useLevel(levelId);
+  const { fetch, clear, selectLesson, lessons, lessonsLoadedFor } =
+    useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
   // setting. Read from the cached awards overview (fetched in the background
   // only when nothing is cached; corporate only, a no-op in the kids app);
@@ -167,7 +170,7 @@ export default function LevelSelectionScreen() {
   // per-lesson fallback to the coarse `approximateSteps` guess below when
   // that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
-  const { stepsFor } = useLevelSteps(isCorporate ? levelId : '');
+  const { stepsFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
 
   const { width } = useWindowDimensions();
   const numOfColumn = useBreakpoint({
@@ -246,6 +249,15 @@ export default function LevelSelectionScreen() {
     });
   };
 
+  // The module quiz opens in the lesson quiz's own screen, told by the
+  // route which kind it is (the URL survives a browser reload on web).
+  const handleModuleQuizPress = () => {
+    router.navigate({
+      pathname: '/home/quizzes/1',
+      params: { kind: 'level', levelid: levelId },
+    });
+  };
+
   if (!levelId) return <Redirect href="/home/subjects" />;
 
   if (isCorporate) {
@@ -268,8 +280,31 @@ export default function LevelSelectionScreen() {
     const doneCount = statusedLessons.filter(
       ({ status }) => status === 'done',
     ).length;
-    const upNextEntry = statusedLessons.find(({ status }) => status !== 'done');
+    // The next step is the first lesson not done and, once every lesson is
+    // done, the module quiz (when it has one and it is not passed). The
+    // module quiz row and the footer both read this, so they agree.
+    // The lesson list is empty until this level's answer has landed (and
+    // stays so offline), which must not read as "every lesson is done": the
+    // quiz is only ever next once this level's lessons are known.
+    const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
+    const nextStep = pickLevelNextStep(
+      statusedLessons.map(({ lesson, status }) => ({
+        id: lesson.lessonid,
+        status,
+      })),
+      moduleQuiz ? moduleQuiz.status : null,
+      lessonsKnown,
+    );
+    const upNextEntry =
+      nextStep?.kind === 'lesson'
+        ? statusedLessons.find(({ lesson }) => lesson.lessonid === nextStep.id)
+        : undefined;
     const upNext = upNextEntry?.lesson;
+    const quizRow = moduleQuizRowModel(
+      moduleQuiz,
+      statusedLessons.every(({ status }) => status === 'done'),
+      lessonsKnown,
+    );
     // The server's level `progress` is points-based and can disagree with
     // the "N of M lessons" count above it (e.g. "1 of 4 lessons · 100%"
     // when only one of four lessons is actually done) — per the design
@@ -425,6 +460,28 @@ export default function LevelSelectionScreen() {
             }}
             data={statusedLessons}
             ListHeaderComponent={detailHeader}
+            ListFooterComponent={
+              quizRow ? (
+                <View
+                  style={{ paddingTop: statusedLessons.length > 0 ? 10 : 0 }}>
+                  <LessonRow
+                    chipLabel={t(MODULE_QUIZ_KEYS.chip)}
+                    title={t(quizRow.countText.key, quizRow.countText.params)}
+                    status={quizRow.status}
+                    isNext={quizRow.isNext}
+                    ctaLabel={quizRow.ctaKey ? t(quizRow.ctaKey) : undefined}
+                    statusLine={t(
+                      quizRow.statusLine.key,
+                      quizRow.statusLine.params,
+                    )}
+                    speakCta={quizRow.speakCta}
+                    unsynced={quizRow.unsynced}
+                    onPress={handleModuleQuizPress}
+                    testID="module-quiz-row"
+                  />
+                </View>
+              ) : null
+            }
             ItemSeparatorComponent={LessonRowSpacer}
             renderItem={({ item: { lesson: item, steps: cachedSteps, status } }) => {
               const isNext = item.lessonid === upNext?.lessonid;
@@ -455,7 +512,7 @@ export default function LevelSelectionScreen() {
             }}
             keyExtractor={KeyExtractorHelper}
           />
-          {upNext && (
+          {nextStep && (
             <View
               style={{
                 paddingHorizontal: theme.layouts.pageHorizontalPadding,
@@ -465,9 +522,17 @@ export default function LevelSelectionScreen() {
                 borderTopColor: theme.colors.divider,
               }}>
               <AppButton
-                label={footerCtaLabel}
+                label={
+                  nextStep.kind === 'moduleQuiz'
+                    ? t(MODULE_QUIZ_KEYS.footer)
+                    : footerCtaLabel
+                }
                 fullWidth
-                onPress={() => handleItemPress(upNext)}
+                onPress={() =>
+                  nextStep.kind === 'moduleQuiz'
+                    ? handleModuleQuizPress()
+                    : upNext && handleItemPress(upNext)
+                }
               />
             </View>
           )}

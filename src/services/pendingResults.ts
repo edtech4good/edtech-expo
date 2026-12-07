@@ -1,19 +1,42 @@
 import { Alert, Platform } from 'react-native';
 import { store } from '@/redux';
-import { getPendingResults, getProfile, PendingResultActions } from '@/redux/slices';
+import {
+  ActivityProgressActions,
+  getPendingResults,
+  getProfile,
+  PendingResultActions,
+} from '@/redux/slices';
 import type { PendingResultItem } from '@/redux/slices';
 import type Api from './api/Api';
-import { PracticeResult, QuizResult, VideoProgressPayload } from '@/models';
+import {
+  LevelQuizResult,
+  PracticeResult,
+  QuizResult,
+  VideoProgressPayload,
+} from '@/models';
 import {
   buildLearningProgressItem,
   classifyFlushError,
   isFlushableBy,
+  sendPendingItem,
   shouldDropPoison,
 } from './pendingResultsQueue';
 
 const SUBMIT_WAIT_MS = 10000;
 
 let flushChain: Promise<void> = Promise.resolve();
+
+// A module quiz result leaving the queue (accepted, or dropped as rejected)
+// is when the server's own view of it becomes the truth again.
+function noteLeftQueue(item: PendingResultItem) {
+  if (item.kind !== 'levelquiz' || !item.ownerId) return;
+  store.dispatch(
+    ActivityProgressActions.markModuleQuizSynced({
+      userId: item.ownerId,
+      levelId: item.lessonId,
+    }),
+  );
+}
 
 async function doFlush(api: Api): Promise<void> {
   try {
@@ -35,21 +58,8 @@ async function doFlush(api: Api): Promise<void> {
         continue;
       }
       try {
-        if (item.kind === 'practice') {
-          await api.savePracticeResult(
-            item.lessonId,
-            item.payload as PracticeResult,
-          );
-        } else if (item.kind === 'learning') {
-          // Same endpoint and body the online path used to post directly;
-          // `date` is the original watch time captured at enqueue.
-          await api.saveVideoProgress(
-            item.lessonId,
-            item.payload as VideoProgressPayload,
-          );
-        } else {
-          await api.saveQuizResult(item.lessonId, item.payload as QuizResult);
-        }
+        await sendPendingItem(api, item);
+        noteLeftQueue(item);
         store.dispatch(PendingResultActions.dequeueResult(item.id));
       } catch (err) {
         if (classifyFlushError(err) === 'poison') {
@@ -60,6 +70,7 @@ async function doFlush(api: Api): Promise<void> {
           );
           const attempts = refreshed?.attempts ?? item.attempts + 1;
           if (shouldDropPoison(attempts, item.queuedAt, Date.now())) {
+            noteLeftQueue(item);
             store.dispatch(PendingResultActions.dequeueResult(item.id));
             console.warn(
               `[pendingResults] dropping poison item id=${item.id} kind=${item.kind} lessonId=${item.lessonId} status=${status} attempts=${attempts} serverMessage=${(err as any)?.serverMessage ?? ''}`,
@@ -91,9 +102,9 @@ function newItemId() {
 export async function submitResult(
   api: Api,
   input: {
-    kind: 'practice' | 'quiz';
+    kind: 'practice' | 'quiz' | 'levelquiz';
     lessonId: string;
-    payload: PracticeResult | QuizResult;
+    payload: PracticeResult | QuizResult | LevelQuizResult;
   },
 ): Promise<{ synced: boolean }> {
   const item: PendingResultItem = {

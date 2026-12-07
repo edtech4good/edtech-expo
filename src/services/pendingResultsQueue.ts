@@ -5,22 +5,24 @@
  * flush) and PendingResultSlice.ts (the reducer) both call into this file.
  */
 import type {
+  LevelQuizResult,
   PracticeResult,
   QuizResult,
   VideoProgressPayload,
 } from '@/models';
 
-export type PendingResultKind = 'practice' | 'quiz' | 'learning';
+export type PendingResultKind = 'practice' | 'quiz' | 'learning' | 'levelquiz';
 
 export interface PendingResultItem {
   id: string;
   kind: PendingResultKind;
   /**
    * The activity id the payload is posted against: lessonpracticeid,
-   * lessonquizid, or (kind 'learning') lessonlearningid.
+   * lessonquizid, (kind 'learning') lessonlearningid, or (kind 'levelquiz')
+   * the levelid of the module whose quiz was taken.
    */
   lessonId: string;
-  payload: PracticeResult | QuizResult | VideoProgressPayload;
+  payload: PracticeResult | QuizResult | VideoProgressPayload | LevelQuizResult;
   queuedAt: number;
   attempts: number;
   ownerId: string | null;
@@ -143,6 +145,40 @@ export function buildLearningProgressItem(input: {
     attempts: 0,
     ownerId: input.ownerId,
   };
+}
+
+/** The API calls a queued item can become (a subset of the Api class). */
+export interface PendingResultApi {
+  savePracticeResult(id: string, payload: PracticeResult): Promise<unknown>;
+  saveVideoProgress(id: string, payload: VideoProgressPayload): Promise<unknown>;
+  saveQuizResult(id: string, payload: QuizResult): Promise<unknown>;
+  saveLevelQuizResult(id: string, payload: LevelQuizResult): Promise<unknown>;
+}
+
+/**
+ * Posts one queued item to the route its kind belongs to. The flush calls
+ * this and decides what a throw means (classifyFlushError); it is here, free
+ * of the store, so the routing can be run under plain node.
+ */
+export async function sendPendingItem(
+  api: PendingResultApi,
+  item: PendingResultItem,
+): Promise<void> {
+  switch (item.kind) {
+    case 'practice':
+      await api.savePracticeResult(item.lessonId, item.payload as PracticeResult);
+      return;
+    case 'learning':
+      // Same endpoint and body the online path used to post directly;
+      // `date` is the original watch time captured at enqueue.
+      await api.saveVideoProgress(item.lessonId, item.payload as VideoProgressPayload);
+      return;
+    case 'levelquiz':
+      await api.saveLevelQuizResult(item.lessonId, item.payload as LevelQuizResult);
+      return;
+    default:
+      await api.saveQuizResult(item.lessonId, item.payload as QuizResult);
+  }
 }
 
 /** A poison item is dropped only after enough attempts AND enough age. */

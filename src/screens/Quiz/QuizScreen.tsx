@@ -9,8 +9,13 @@ import EyebrowText from '@/components/ui/EyebrowText';
 import ProgressBar from '@/components/ui/ProgressBar';
 import {
   LessonQuiz,
+  LessonQuizResource,
+  LevelQuizQuestionResult,
+  LevelQuizResource,
+  LevelQuizResult,
   ModalHandler,
   PracticeHandler,
+  QuizQuestionResult,
   QuizResult,
 } from '@/models';
 import { useAppDispatch, useAppSelector } from '@/redux';
@@ -20,6 +25,7 @@ import {
   getSelectedLanguage,
   getSelectedLesson,
   getSelectedModule,
+  getSelectedUnit,
 } from '@/redux/slices';
 import {
   useDesign,
@@ -39,7 +45,7 @@ import {
   View,
 } from 'react-native';
 import { createTimeStamp } from '@/utils';
-import { router, useNavigation } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTheme } from 'styled-components/native';
@@ -47,7 +53,8 @@ import ResultPopUpModal from '../Practice/Components/ResultPopUpModal';
 import _ from 'lodash';
 import PracticeMCQText from '../Practice/Components/MCQText/PracticeMCQText';
 import PracticeMCQImage from '../Practice/Components/MCQImage/PracticeMCQImage';
-import { toQuizQuestionResult } from '@/transforms';
+import { toLevelQuizQuestionResult, toQuizQuestionResult } from '@/transforms';
+import { localAttemptStatus } from '@/screens/LevelSelection/moduleQuiz';
 import PracticeArrangeText from '../Practice/Components/ArrangeText/PracticeArrangeText';
 import PracticeFillBlank from '../Practice/Components/FillBlank/PracticeFillBlank';
 import PracticeArrangeImage from '../Practice/Components/ArrangeImage/PracticeArrangeImage';
@@ -80,8 +87,21 @@ export default function QuizScreen() {
   const isKhmer = selectedLanguage === 'km';
   const selectedLesson = useAppSelector(getSelectedLesson);
   const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  // A module (level) quiz opens this same screen, told apart by the route:
+  // kind=level and the levelid (the URL survives a browser reload on web; the
+  // selected unit covers a path that arrives without params). Its questions
+  // are scored at the end only: nothing says right or wrong along the way.
+  const params = useLocalSearchParams<{ kind?: string; levelid?: string }>();
+  const selectedUnit = useAppSelector(getSelectedUnit);
+  const isLevelQuiz = params.kind === 'level';
+  const levelId = isLevelQuiz
+    ? (typeof params.levelid === 'string' && params.levelid) ||
+      selectedUnit?.levelid ||
+      ''
+    : '';
   const { fetch, saveResult, questions } = useQuiz(
-    (selectedModule as LessonQuiz)?.lessonquizid ?? '',
+    isLevelQuiz ? levelId : (selectedModule as LessonQuiz)?.lessonquizid ?? '',
+    isLevelQuiz ? 'level' : 'lesson',
   );
   const [question, setQuestion] = useState(0);
   const currentQuestion = useMemo(
@@ -102,7 +122,11 @@ export default function QuizScreen() {
   const practiceRef = useRef<PracticeHandler>(null);
   const promptModalRef = useRef<ModalHandler>(null);
 
-  const methods = useForm<QuizResult>({
+  const methods = useForm<{
+    starttime: number;
+    endtime?: number;
+    result: Array<QuizQuestionResult | LevelQuizQuestionResult>;
+  }>({
     defaultValues: {
       starttime: createTimeStamp(),
       endtime: undefined,
@@ -111,7 +135,9 @@ export default function QuizScreen() {
   });
 
   useEffect(() => {
-    const quizName = (selectedModule as LessonQuiz)?.lessonquizname;
+    const quizName = isLevelQuiz
+      ? t('screen.level.moduleQuiz.chip')
+      : (selectedModule as LessonQuiz)?.lessonquizname;
     navigation.setOptions({
       ...(isCorporate && quizName ? { title: quizName } : {}),
       headerLeft: () => <BackButton onPress={handleBackPress} />,
@@ -182,6 +208,7 @@ export default function QuizScreen() {
   }, [
     navigation,
     selectedModule,
+    isLevelQuiz,
     isCorporate,
     question,
     questions.length,
@@ -192,9 +219,13 @@ export default function QuizScreen() {
   ]);
 
   useEffect(() => {
+    if (isLevelQuiz) {
+      if (levelId) fetch();
+      return;
+    }
     if (!selectedModule) return;
     fetch();
-  }, [selectedModule]);
+  }, [selectedModule, isLevelQuiz, levelId]);
 
   useEffect(() => {
     console.log('===== Current Question =====', currentQuestion);
@@ -208,6 +239,11 @@ export default function QuizScreen() {
   const handleGoBack = () => {
     if (navigation.canGoBack()) {
       router.back();
+    } else if (isLevelQuiz) {
+      router.replace({
+        pathname: '/home/levels',
+        params: levelId ? { levelid: levelId } : undefined,
+      });
     } else {
       const params = selectedLesson
         ? { lessonid: selectedLesson.lessonid }
@@ -227,13 +263,25 @@ export default function QuizScreen() {
         starttime: methods.getValues('starttime'),
         result: methods.getValues('result'),
         endtime: createTimeStamp(),
-      } as QuizResult;
+      } as QuizResult | LevelQuizResult;
 
       // Optimistic local status write, done whether the submit below lands
       // online or gets queued for later — the lessonquizid comes from the
-      // currently selected module, not the server response.
+      // currently selected module, not the server response. A module quiz
+      // is keyed by its levelid, and keeps its score for the row.
       const lessonquizid = (selectedModule as LessonQuiz)?.lessonquizid;
-      if (userId && lessonquizid) {
+      if (userId && isLevelQuiz && levelId) {
+        const total = quizResult.result.length;
+        const correct = quizResult.result.filter(r => r.iscorrect).length;
+        const percentage = total ? (correct * 100) / total : 0;
+        dispatch(
+          ActivityProgressActions.markLocal({
+            userId,
+            activityId: levelId,
+            ...localAttemptStatus(percentage),
+          }),
+        );
+      } else if (userId && lessonquizid) {
         const total = quizResult.result.length;
         const correct = quizResult.result.filter(r => r.iscorrect).length;
         const percentage = total ? (correct * 100) / total : 0;
@@ -252,7 +300,12 @@ export default function QuizScreen() {
 
       const { synced } = await saveResult(quizResult);
       await calculateResult(methods.getValues('result'));
-      router.replace('/home/result');
+      if (isLevelQuiz)
+        router.replace({
+          pathname: '/home/result',
+          params: { kind: 'level', levelid: levelId },
+        });
+      else router.replace('/home/result');
       if (!synced)
         notifyResultQueued(
           t('screen.practice.resultQueuedTitle'),
@@ -268,7 +321,17 @@ export default function QuizScreen() {
     answer?: AnswerV1 | null,
     options?: SubmitOptions,
   ) => {
-    const result = toQuizQuestionResult(isCorrect, currentQuestion, answer);
+    const result = isLevelQuiz
+      ? toLevelQuizQuestionResult(
+          isCorrect,
+          currentQuestion as LevelQuizResource,
+          answer,
+        )
+      : toQuizQuestionResult(
+          isCorrect,
+          currentQuestion as LessonQuizResource,
+          answer,
+        );
     const currentResults = methods.getValues('result');
     methods.setValue('result', [...currentResults, result]);
     const fb = currentQuestion?.question?.questionobject?.questionfeedback;
@@ -287,6 +350,11 @@ export default function QuizScreen() {
       customMessages,
     }));
     console.log('Cur Result: ', methods.getValues('result'));
+    // A renderer that is not the corporate shell (it would have waited for
+    // the popup's button) is moved on here instead, which closes the popup
+    // before it is drawn, so a module quiz never pauses on a right or wrong.
+    // The shell moves on by itself (scoreAtEnd).
+    if (isLevelQuiz && !options?.inlineResult) handleContinue();
   };
 
   const handleRetryPress = () => {
@@ -343,6 +411,7 @@ export default function QuizScreen() {
           hideRetry
           mode="quiz"
           onContinue={handleContinue}
+          scoreAtEnd={isLevelQuiz}
         />
         <ResultPopUpModal
           isVisible={isVisible}

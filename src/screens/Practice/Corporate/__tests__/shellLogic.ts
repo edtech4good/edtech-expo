@@ -564,4 +564,63 @@ check('selection: single is radios in a radiogroup; multi is checkboxes in a gro
   assert.deepEqual(selectionRoles('multi'), { group: 'group', option: 'checkbox' });
 });
 
+// ---------------------------------------------------------------------------
+// Scored at the end (the module quiz)
+// ---------------------------------------------------------------------------
+check('scoreAtEnd: the quiz footer is Next (Finish on the last question), not Submit', () => {
+  const foot = (over: object) =>
+    shellFooterActions({ mode: 'quiz', resultState: 'answering', tries: 1, ready: true, hideRetry: true, ...over });
+  assert.equal(foot({ scoreAtEnd: true, isLast: false })[0].labelKey, 'screen.practice.correctButton');
+  assert.equal(foot({ scoreAtEnd: true, isLast: true })[0].labelKey, 'screen.result.finishButton');
+  assert.equal(foot({ scoreAtEnd: true })[0].id, 'submit', 'it is still the submit action');
+  // The lesson quiz is untouched.
+  assert.equal(foot({ isLast: true })[0].labelKey, 'screen.practice.submitButton');
+  assert.equal(foot({})[0].labelKey, 'screen.practice.submitButton');
+});
+
+check('scoreAtEnd: Submit records and moves on in one press, never reaching a result state', () => {
+  for (const evaluation of [RIGHT, WRONG]) {
+    const c = ctx({ mode: 'quiz', scoreAtEnd: true, hideRetry: true, evaluate: () => evaluation });
+    const r = shellPress(INITIAL_SHELL_STATE, 'submit', c);
+    assert.equal(r.state.resultState, 'answering', 'no correct or incorrect state');
+    assert.equal(stripKind(r.state), null, 'no strip');
+    assert.equal(r.state.leaving, true);
+    assert.deepEqual(r.effect, {
+      kind: 'submitAndContinue',
+      tries: 1,
+      iscorrect: evaluation.iscorrect,
+      answer: evaluation.answer,
+    });
+    assert.deepEqual(effectCall(r.effect), {
+      fn: 'onSubmitThenContinue',
+      args: [1, evaluation.iscorrect, false, evaluation.answer, { inlineResult: true }],
+    });
+    // Everything is disabled and a second press does nothing.
+    assert.deepEqual(ids(r.state, c).map(i => i.replace('(disabled)', '')), ['submit']);
+    assert.ok(ids(r.state, c).every(i => i.endsWith('(disabled)')));
+    assert.deepEqual(shellPress(r.state, 'submit', c).effect, { kind: 'none' });
+  }
+});
+
+check('scoreAtEnd: the lesson quiz (mode quiz without it) still shows its result and waits for Next', () => {
+  const c = ctx({ mode: 'quiz', hideRetry: true, evaluate: () => WRONG });
+  const r = shellPress(INITIAL_SHELL_STATE, 'submit', c);
+  assert.equal(r.state.resultState, 'incorrect');
+  assert.equal(stripKind(r.state), 'incorrect');
+  assert.equal(r.effect.kind, 'submit');
+  assert.deepEqual(ids(r.state, c), ['next']);
+});
+
+check('scoreAtEnd: practice ignores it', () => {
+  const c = ctx({ mode: 'practice', scoreAtEnd: true, evaluate: () => WRONG });
+  const r = shellPress(INITIAL_SHELL_STATE, 'submit', c);
+  assert.equal(r.state.resultState, 'incorrect');
+  assert.equal(r.effect.kind, 'submit');
+});
+
+check('scoreAtEnd: the first-tap guard still holds (a press inside ARM_MS does nothing)', () => {
+  const c = ctx({ mode: 'quiz', scoreAtEnd: true, armed: false });
+  assert.deepEqual(shellPress(INITIAL_SHELL_STATE, 'submit', c).effect, { kind: 'none' });
+});
+
 console.log(`shellLogic: ${passed} checks passed`);

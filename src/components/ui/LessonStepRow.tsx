@@ -170,7 +170,7 @@ function CloudUploadIcon({ color, size = 14 }: { color: string; size?: number })
 }
 
 /** 18px amber upload badge on the bottom-right of the done disc (v2.1: saved offline, not synced). */
-function UnsyncedBadge({ testID }: { testID?: string }) {
+export function UnsyncedBadge({ testID }: { testID?: string }) {
   const theme = useTheme();
   return (
     <View

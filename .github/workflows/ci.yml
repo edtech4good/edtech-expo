@@ -139,6 +139,9 @@ jobs:
       - name: Accessibility strings match the reviewed wording (en and km)
         run: yarn test:a11ystrings
 
+      - name: Module quiz (row, footer, queue kind, scored at the end, result line)
+        run: yarn test:modulequiz
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 
