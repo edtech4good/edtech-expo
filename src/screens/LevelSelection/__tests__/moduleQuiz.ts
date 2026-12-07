@@ -382,12 +382,14 @@ check('the server\'s own answer is kept apart and overwrites; a local attempt se
   s = reduce(s, ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }));
   assert.equal(s.byUser.u1.L1.serverStatus, undefined, 'cleared by a local attempt');
   assert.equal(s.byUser.u1.L1.bestPercentage, 100);
-  // The server marked it lower: its answer replaces what is shown (the local value is still kept apart).
+  // The result is accepted; the server marked it lower, and an answer begun after that replaces what is shown (the local value is still kept apart).
+  s = reduce(s, ActivityProgressActions.markModuleQuizSynced({ userId: 'u1', levelId: 'L1' }));
   s = reduce(
     s,
     ActivityProgressActions.mergeServerLevel({
       userId: 'u1',
       response: levelSteps({ status: 'inProgress', attempts: 2, best_percentage: 70, question_count: 12 }),
+      seenSyncSeq: 2,
     }),
   );
   assert.equal(s.byUser.u1.L1.serverStatus, 'inProgress');
