@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useApi } from '../api/ApiContext';
 import { useAppDispatch, useAppSelector } from '@/redux';
@@ -68,13 +68,16 @@ export default function useLevelSteps(levelId: string) {
 
   const fetchLevelSteps = useCallback(async () => {
     if (!levelId || !userId) return;
+    // Taken before the request: an answer only reflects what the server had
+    // by then.
+    const fetchedAt = Date.now();
     try {
       const response = await api.fetchLevelSteps(levelId);
       const data = response.data?.data;
       if (response.ok && data) {
         dispatch(LevelStepsActions.cacheLevelSteps(data));
         dispatch(
-          ActivityProgressActions.mergeServerLevel({ userId, response: data }),
+          ActivityProgressActions.mergeServerLevel({ userId, response: data, fetchedAt }),
         );
       }
     } catch {
@@ -88,6 +91,18 @@ export default function useLevelSteps(levelId: string) {
       fetchLevelSteps();
     }, [fetchLevelSteps]),
   );
+
+  // A module quiz result leaving the queue while this screen is mounted:
+  // fetch once so the server's own value replaces the local one. (A screen
+  // that is not mounted fetches on its next focus.) The first value seen is
+  // not a change, so mounting never adds a second fetch.
+  const syncedAt = levelId ? entries[levelId]?.syncedAt : undefined;
+  const seenSyncedAt = useRef(syncedAt);
+  useEffect(() => {
+    if (syncedAt === seenSyncedAt.current) return;
+    seenSyncedAt.current = syncedAt;
+    if (syncedAt !== undefined) fetchLevelSteps();
+  }, [syncedAt, fetchLevelSteps]);
 
   const stepsFor = useCallback(
     (lessonid: string): LessonSteps | undefined => {

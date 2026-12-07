@@ -17,6 +17,8 @@ import assert from 'node:assert/strict';
 
 // ---- the store: the real reducer behind getState / dispatch ---------------
 // eslint-disable-next-line import/first
+import { activityProgressSlice, ActivityProgressActions } from '../../redux/slices/ActivityProgressSlice';
+// eslint-disable-next-line import/first
 import {
   pendingResultSlice,
   getPendingResults,
@@ -24,11 +26,18 @@ import {
   type PendingResultItem,
 } from '../../redux/slices/PendingResultSlice';
 
-let state = { pendingResult: pendingResultSlice.reducer(undefined, { type: '@@init' }) };
+const freshState = () => ({
+  pendingResult: pendingResultSlice.reducer(undefined, { type: '@@init' }),
+  activityProgress: activityProgressSlice.reducer(undefined, { type: '@@init' }),
+});
+let state = freshState();
 const store = {
   getState: () => state,
   dispatch: (action: any) => {
-    state = { pendingResult: pendingResultSlice.reducer(state.pendingResult, action) };
+    state = {
+      pendingResult: pendingResultSlice.reducer(state.pendingResult, action),
+      activityProgress: activityProgressSlice.reducer(state.activityProgress, action),
+    };
     return action;
   },
 };
@@ -41,6 +50,7 @@ const extra: Record<string, unknown> = {
     __esModule: true,
     getPendingResults,
     PendingResultActions,
+    ActivityProgressActions,
     getProfile: () => profile,
   },
 };
@@ -85,7 +95,7 @@ function fakeApi(behaviour: (route: string, id: string) => Behaviour) {
   };
 }
 const reset = () => {
-  state = { pendingResult: pendingResultSlice.reducer(undefined, { type: '@@init' }) };
+  state = freshState();
   profile = { schooluserid: 'u1' };
 };
 const queue = (): PendingResultItem[] => getPendingResults(state as any);
@@ -160,6 +170,42 @@ async function main() {
     await flushPendingResults(up.api);
     assert.deepEqual(up.calls, []);
     assert.equal(queue().length, 1);
+  });
+
+  await check('a module quiz leaving the queue stamps syncedAt on its entry; still queued, it does not', async () => {
+    reset();
+    const mark = () =>
+      store.dispatch(
+        ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: 5 }),
+      );
+    mark();
+    const entry = () => (state.activityProgress.byUser.u1 as any).L1;
+    const down = fakeApi(() => 'offline');
+    await submitResult(down.api, { kind: 'levelquiz', lessonId: 'L1', payload: payload('L1') });
+    assert.equal(entry().syncedAt, undefined, 'queued: not synced');
+    const before = Date.now();
+    await flushPendingResults(fakeApi(() => 'ok').api);
+    assert.ok(entry().syncedAt >= before, 'accepted: stamped with the time it left the queue');
+    assert.equal(entry().localAttemptAt, 5);
+  });
+
+  await check('a module quiz dropped as refused also stamps syncedAt; a lesson quiz stamps nothing', async () => {
+    reset();
+    store.dispatch(
+      ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100, attemptedAt: 5 }),
+    );
+    store.dispatch(ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'LQ1', status: 'done' }));
+    const old = Date.now() - 2 * 24 * 60 * 60 * 1000;
+    store.dispatch(
+      PendingResultActions.enqueueResult({
+        id: 'old', kind: 'levelquiz', lessonId: 'L1', payload: payload('L1') as any, queuedAt: old, attempts: 20, ownerId: 'u1',
+      }),
+    );
+    await flushPendingResults(fakeApi(() => ({ status: 400 })).api);
+    assert.equal(queue().length, 0, 'dropped');
+    assert.ok((state.activityProgress.byUser.u1 as any).L1.syncedAt >= old);
+    await submitResult(fakeApi(() => 'ok').api, { kind: 'quiz', lessonId: 'LQ1', payload: { starttime: 1, result: [] } });
+    assert.equal((state.activityProgress.byUser.u1 as any).LQ1.syncedAt, undefined);
   });
 
   console.log(`\npendingResultsFlush: ${passed} checks passed`);

@@ -1,6 +1,11 @@
 import { Alert, Platform } from 'react-native';
 import { store } from '@/redux';
-import { getPendingResults, getProfile, PendingResultActions } from '@/redux/slices';
+import {
+  ActivityProgressActions,
+  getPendingResults,
+  getProfile,
+  PendingResultActions,
+} from '@/redux/slices';
 import type { PendingResultItem } from '@/redux/slices';
 import type Api from './api/Api';
 import {
@@ -20,6 +25,19 @@ import {
 const SUBMIT_WAIT_MS = 10000;
 
 let flushChain: Promise<void> = Promise.resolve();
+
+// A module quiz result leaving the queue (accepted, or dropped as rejected)
+// is when the server's own view of it becomes the truth again.
+function noteLeftQueue(item: PendingResultItem) {
+  if (item.kind !== 'levelquiz' || !item.ownerId) return;
+  store.dispatch(
+    ActivityProgressActions.markModuleQuizSynced({
+      userId: item.ownerId,
+      levelId: item.lessonId,
+      at: Date.now(),
+    }),
+  );
+}
 
 async function doFlush(api: Api): Promise<void> {
   try {
@@ -42,6 +60,7 @@ async function doFlush(api: Api): Promise<void> {
       }
       try {
         await sendPendingItem(api, item);
+        noteLeftQueue(item);
         store.dispatch(PendingResultActions.dequeueResult(item.id));
       } catch (err) {
         if (classifyFlushError(err) === 'poison') {
@@ -52,6 +71,7 @@ async function doFlush(api: Api): Promise<void> {
           );
           const attempts = refreshed?.attempts ?? item.attempts + 1;
           if (shouldDropPoison(attempts, item.queuedAt, Date.now())) {
+            noteLeftQueue(item);
             store.dispatch(PendingResultActions.dequeueResult(item.id));
             console.warn(
               `[pendingResults] dropping poison item id=${item.id} kind=${item.kind} lessonId=${item.lessonId} status=${status} attempts=${attempts} serverMessage=${(err as any)?.serverMessage ?? ''}`,

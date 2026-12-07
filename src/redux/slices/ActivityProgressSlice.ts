@@ -27,6 +27,14 @@ export interface ActivityProgressEntry {
    */
   serverStatus?: ActivityStatus;
   serverBestPercentage?: number;
+  /**
+   * Module quiz only: when (ms) the learner's latest attempt was written
+   * locally, and when its result left the offline queue (accepted, or dropped
+   * as rejected). A server answer counts as the truth only if its request
+   * began at or after `syncedAt`; an older one cannot know about the attempt.
+   */
+  localAttemptAt?: number;
+  syncedAt?: number;
 }
 
 interface ActivityProgressState {
@@ -160,9 +168,11 @@ export const activityProgressSlice = createSlice({
       action: PayloadAction<{
         userId: string;
         response: LevelSteps;
+        /** When (ms) the request for this answer began. */
+        fetchedAt?: number;
       }>,
     ) => {
-      const { userId, response } = action.payload;
+      const { userId, response, fetchedAt } = action.payload;
       let userEntries = state.byUser[userId] ?? {};
       response.lessons?.forEach(lesson => {
         userEntries = applyActivitySnapshot(userEntries, lesson);
@@ -170,6 +180,7 @@ export const activityProgressSlice = createSlice({
       // The module quiz has no id of its own: its entry is keyed by the
       // levelid (a UUID, so it cannot clash with a lesson activity's).
       if (response.levelquiz && response.levelid) {
+        const prior = userEntries[response.levelid];
         userEntries[response.levelid] = mergeEntry(
           userEntries[response.levelid],
           response.levelquiz.status,
@@ -179,13 +190,38 @@ export const activityProgressSlice = createSlice({
             bestPercentage: response.levelquiz.best_percentage,
           },
         );
-        const serverBest = response.levelquiz.best_percentage;
-        userEntries[response.levelid].serverStatus = response.levelquiz.status;
-        if (serverBest != null)
-          userEntries[response.levelid].serverBestPercentage =
-            Math.round(serverBest);
+        const entry = userEntries[response.levelid];
+        // A local attempt is newer than any answer fetched before the server
+        // had its result: keep the attempt's marks, and record the server's
+        // value only if this request began after the result left the queue.
+        if (prior?.localAttemptAt !== undefined) {
+          entry.localAttemptAt = prior.localAttemptAt;
+          entry.syncedAt = prior.syncedAt;
+        }
+        const authoritative =
+          prior?.localAttemptAt === undefined ||
+          (prior.syncedAt !== undefined &&
+            fetchedAt !== undefined &&
+            fetchedAt >= prior.syncedAt);
+        if (authoritative) {
+          const serverBest = response.levelquiz.best_percentage;
+          entry.serverStatus = response.levelquiz.status;
+          if (serverBest != null)
+            entry.serverBestPercentage = Math.round(serverBest);
+        }
       }
       state.byUser[userId] = userEntries;
+    },
+    // A module quiz result has left the offline queue (the server took it, or
+    // refused it for good). Answers fetched from now on reflect the server's
+    // own view of it, so they may replace the local value again.
+    markModuleQuizSynced: (
+      state,
+      action: PayloadAction<{ userId: string; levelId: string; at: number }>,
+    ) => {
+      const { userId, levelId, at } = action.payload;
+      const entry = state.byUser[userId]?.[levelId];
+      if (entry) entry.syncedAt = at;
     },
     // Optimistic local write (quiz submit, practice submit, learning video
     // progress). Same never-downgrade merge rule as mergeServer.
@@ -198,9 +234,11 @@ export const activityProgressSlice = createSlice({
         progress?: number;
         /** Module quiz: the attempt's score, kept if it is the best so far. */
         bestPercentage?: number;
+        /** Module quiz: when (ms) the attempt was written. */
+        attemptedAt?: number;
       }>,
     ) => {
-      const { userId, activityId, status, progress, bestPercentage } =
+      const { userId, activityId, status, progress, bestPercentage, attemptedAt } =
         action.payload;
       const userEntries = state.byUser[userId] ?? {};
       userEntries[activityId] = mergeEntry(
@@ -209,6 +247,9 @@ export const activityProgressSlice = createSlice({
         progress,
         bestPercentage !== undefined ? { bestPercentage } : undefined,
       );
+      if (attemptedAt !== undefined) {
+        userEntries[activityId].localAttemptAt = attemptedAt;
+      }
       // (mergeEntry builds a fresh entry, so a local attempt, being newer
       // than the server's last answer, drops serverStatus and
       // serverBestPercentage until the next server answer sets them again.)
