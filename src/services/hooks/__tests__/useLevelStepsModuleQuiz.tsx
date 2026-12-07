@@ -382,7 +382,7 @@ async function main() {
     assert.equal(fetchCount, 1, 'one fetch after the sync');
     const m = world.dispatched.find(a => a.type.endsWith('mergeServerLevel'));
     assert.equal(m.payload.seenSyncSeq, 2, 'the fetch notes the counter it began at');
-    world.state = apply(base, ActivityProgressActions.markLocal(attempt as any), synced);
+    world.state = apply(world.state, ActivityProgressActions.markLocal(attempt as any), synced);
     fetchCount = 0;
     await act(async () => {
       r.update(h(Probe));
