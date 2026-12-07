@@ -185,6 +185,33 @@ async function main() {
     world.profile = { schooluserid: 'u1' };
   });
 
+  await check('server answer present and nothing queued: its status and score show, even below what the app marked', async () => {
+    const first = serverAnswer({ status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 });
+    // The app marked 100% and queued it; the server, once it has the result, says 70%.
+    world.state = stateAfter(
+      { steps: first },
+      { local: { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }, queued: queuedResult() },
+    );
+    let v = read('L1').value.moduleQuiz;
+    assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['done', 100, true], 'queued: the on-device value');
+    world.state = stateAfter(
+      { steps: first },
+      { local: { userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 } },
+      { steps: serverAnswer({ status: 'inProgress', attempts: 2, best_percentage: 70, question_count: 4 }) },
+    );
+    v = read('L1').value.moduleQuiz;
+    assert.deepEqual([v.status, v.bestPercentage, v.unsynced], ['inProgress', 70, false], 'synced: the server\'s value');
+  });
+
+  await check('a fresh local attempt before the server has answered shows the on-device value', async () => {
+    world.state = stateAfter(
+      { steps: serverAnswer({ status: 'todo', attempts: 0, best_percentage: null, question_count: 4 }) },
+      { local: { userId: 'u1', activityId: 'L1', status: 'inProgress', bestPercentage: 50 } },
+    );
+    const v = read('L1').value.moduleQuiz;
+    assert.deepEqual([v.status, v.bestPercentage], ['inProgress', 50]);
+  });
+
   await check('fetching caches the structure and merges the status (module quiz included)', async () => {
     world.state = stateAfter();
     world.dispatched = [];

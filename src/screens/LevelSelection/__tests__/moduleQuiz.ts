@@ -14,8 +14,10 @@
 import assert from 'node:assert/strict';
 import en from '../../../locales/en.json';
 import {
+  hasQueuedModuleQuiz,
   isModuleQuizUnsynced,
   localAttemptStatus,
+  moduleQuizDisplay,
   MODULE_QUIZ_KEYS,
   moduleQuizRowModel,
   type ModuleQuizState,
@@ -120,7 +122,7 @@ check('inProgress with 0% is a real score, not "unknown"', () => {
 check('inProgress after every lesson is done is still the next step and keeps its line', () => {
   const row = moduleQuizRowModel(quiz({ status: 'inProgress', bestPercentage: 40 }), true)!;
   assert.equal(row.isNext, true);
-  assert.equal(row.ctaKey, 'cta.start');
+  assert.equal(row.ctaKey, 'cta.continue', 'a partly done quiz says Continue, as a partly done lesson does');
   assert.equal(english(row.statusLine), 'Not passed · 40% · try again');
 });
 
@@ -206,6 +208,36 @@ check('a finished attempt: 80% and over is done on the device, under is in progr
   assert.deepEqual(localAttemptStatus(66.6667), { status: 'inProgress', bestPercentage: 67 });
 });
 
+// ---- server truth vs the on-device value -----------------------------------
+
+check('display: with the server\'s answer held and nothing queued, the server\'s status and score show', () => {
+  const entry = { status: 'done' as const, bestPercentage: 100, serverStatus: 'inProgress' as const, serverBestPercentage: 60 };
+  assert.deepEqual(moduleQuizDisplay(entry, false), { status: 'inProgress', bestPercentage: 60 });
+});
+
+check('display: while a result is queued, the on-device (rising) value stands', () => {
+  const entry = { status: 'done' as const, bestPercentage: 100, serverStatus: 'inProgress' as const, serverBestPercentage: 60 };
+  assert.deepEqual(moduleQuizDisplay(entry, true), { status: 'done', bestPercentage: 100 });
+});
+
+check('display: no server answer yet (a fresh local attempt): the on-device value shows', () => {
+  assert.deepEqual(moduleQuizDisplay({ status: 'inProgress', bestPercentage: 40 }, false), { status: 'inProgress', bestPercentage: 40 });
+  assert.deepEqual(moduleQuizDisplay(undefined, false), { status: 'todo' });
+});
+
+check('display: a server answer with no score yet shows no score', () => {
+  const entry = { status: 'todo' as const, serverStatus: 'todo' as const };
+  assert.deepEqual(moduleQuizDisplay(entry, false), { status: 'todo', bestPercentage: undefined });
+});
+
+check('queued: only this learner\'s module quiz for this level counts', () => {
+  const q = [{ kind: 'levelquiz', lessonId: 'L1', ownerId: 'u1' }];
+  assert.equal(hasQueuedModuleQuiz(q, 'L1', 'u1'), true);
+  assert.equal(hasQueuedModuleQuiz(q, 'L2', 'u1'), false);
+  assert.equal(hasQueuedModuleQuiz(q, 'L1', 'u2'), false);
+  assert.equal(hasQueuedModuleQuiz([{ kind: 'quiz', lessonId: 'L1', ownerId: 'u1' }], 'L1', 'u1'), false);
+});
+
 // ---- the footer / next step ------------------------------------------------
 
 const lessons = (...statuses: Array<'done' | 'inProgress' | 'todo'>) =>
@@ -231,8 +263,24 @@ check('next step: everything done, quiz passed -> no footer', () => {
   assert.equal(pickLevelNextStep(lessons('done', 'done'), 'done'), undefined);
 });
 
-check('next step: a module with only a quiz (no lessons) offers the quiz', () => {
-  assert.deepEqual(pickLevelNextStep([], 'todo'), { kind: 'moduleQuiz' });
+check('next step: lessons not loaded yet (empty list, unknown) never offers the quiz', () => {
+  for (const q of ['todo', 'inProgress'] as const) {
+    assert.equal(pickLevelNextStep([], q, false), undefined, q);
+    assert.equal(moduleQuizRowModel(quiz({ status: q }), true, false)!.isNext, false, q);
+    assert.equal(moduleQuizRowModel(quiz({ status: q }), true, false)!.ctaKey, undefined, q);
+  }
+  // Not up next means the not-next line, not "Start · counts toward your certificate".
+  assert.equal(moduleQuizRowModel(quiz(), true, false)!.statusLine.key, MODULE_QUIZ_KEYS.todo);
+});
+
+check('next step: lessons loaded and none in the list (a quiz-only module) offers the quiz', () => {
+  assert.deepEqual(pickLevelNextStep([], 'todo', true), { kind: 'moduleQuiz' });
+  assert.equal(moduleQuizRowModel(quiz(), true, true)!.isNext, true);
+});
+
+check('next step: lessons loaded, one not done: the lesson, not the quiz', () => {
+  assert.deepEqual(pickLevelNextStep(lessons('done', 'todo'), 'todo', true), { kind: 'lesson', id: 'ls2' });
+  assert.deepEqual(pickLevelNextStep(lessons('done', 'todo'), 'todo', false), { kind: 'lesson', id: 'ls2' }, 'lessons that are there still lead');
 });
 
 check('next step: the row and the footer agree (the row is next exactly when the footer opens the quiz)', () => {
@@ -269,7 +317,14 @@ check('server answer with a module quiz: status, count and best score are kept u
       response: levelSteps({ status: 'inProgress', attempts: 2, best_percentage: 62.5, question_count: 12 }),
     }),
   );
-  assert.deepEqual(s.byUser.u1.L1, { status: 'inProgress', progress: undefined, questionCount: 12, bestPercentage: 63 });
+  assert.deepEqual(s.byUser.u1.L1, {
+    status: 'inProgress',
+    progress: undefined,
+    questionCount: 12,
+    bestPercentage: 63,
+    serverStatus: 'inProgress',
+    serverBestPercentage: 63,
+  });
 });
 
 check('server answer with levelquiz null or missing writes no entry', () => {
@@ -303,6 +358,32 @@ check('a failed local attempt of 0% is kept as 0, not dropped', () => {
     ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'inProgress', bestPercentage: 0 }),
   );
   assert.equal(s.byUser.u1.L1.bestPercentage, 0);
+});
+
+check('the server\'s own answer is kept apart and overwrites; a local attempt sets it aside until the next answer', () => {
+  let s = reduce(
+    empty,
+    ActivityProgressActions.mergeServerLevel({
+      userId: 'u1',
+      response: levelSteps({ status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 12 }),
+    }),
+  );
+  assert.equal(s.byUser.u1.L1.serverStatus, 'inProgress');
+  assert.equal(s.byUser.u1.L1.serverBestPercentage, 60);
+  s = reduce(s, ActivityProgressActions.markLocal({ userId: 'u1', activityId: 'L1', status: 'done', bestPercentage: 100 }));
+  assert.equal(s.byUser.u1.L1.serverStatus, undefined, 'cleared by a local attempt');
+  assert.equal(s.byUser.u1.L1.bestPercentage, 100);
+  // The server marked it lower: its answer replaces what is shown (the local value is still kept apart).
+  s = reduce(
+    s,
+    ActivityProgressActions.mergeServerLevel({
+      userId: 'u1',
+      response: levelSteps({ status: 'inProgress', attempts: 2, best_percentage: 70, question_count: 12 }),
+    }),
+  );
+  assert.equal(s.byUser.u1.L1.serverStatus, 'inProgress');
+  assert.equal(s.byUser.u1.L1.serverBestPercentage, 70);
+  assert.equal(s.byUser.u1.L1.bestPercentage, 100);
 });
 
 check('lesson activities are untouched by a markLocal without a score (no bestPercentage key)', () => {

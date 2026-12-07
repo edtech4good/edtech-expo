@@ -52,6 +52,7 @@ export const MODULE_QUIZ_KEYS = {
   /** The lesson step's own "saved on device, not synced" line, reused. */
   unsynced: 'screen.lesson.status.unsynced',
   start: 'cta.start',
+  continue: 'cta.continue',
   footer: 'cta.startModuleQuiz',
 } as const;
 
@@ -65,11 +66,14 @@ const percentOf = (best: number | undefined): number | undefined =>
 export function moduleQuizRowModel(
   quiz: ModuleQuizState | null,
   allLessonsDone: boolean,
+  // False until this level's lessons have loaded: the lesson list is empty
+  // then, which must not read as "every lesson is done".
+  lessonsKnown: boolean = true,
 ): ModuleQuizRowModel | null {
   if (!quiz) return null;
   const { status, unsynced } = quiz;
   const percent = percentOf(quiz.bestPercentage);
-  const isNext = allLessonsDone && status !== 'done';
+  const isNext = lessonsKnown && allLessonsDone && status !== 'done';
 
   let statusLine: TextRef;
   if (status === 'done') {
@@ -99,8 +103,53 @@ export function moduleQuizRowModel(
       params: { count: quiz.questionCount },
     },
     statusLine,
-    ctaKey: isNext ? MODULE_QUIZ_KEYS.start : undefined,
+    ctaKey: isNext
+      ? status === 'inProgress'
+        ? MODULE_QUIZ_KEYS.continue
+        : MODULE_QUIZ_KEYS.start
+      : undefined,
   };
+}
+
+/**
+ * The status and best score the row shows. Once the server's own answer is
+ * held for this learner and no result of theirs is waiting in the queue, the
+ * server's values are the truth (it may mark lower than the app did). While a
+ * result is queued, or before any server answer, the on-device values (which
+ * only rise) stand in.
+ */
+export function moduleQuizDisplay(
+  entry:
+    | {
+        status: ActivityStatus;
+        bestPercentage?: number;
+        serverStatus?: ActivityStatus;
+        serverBestPercentage?: number;
+      }
+    | undefined,
+  queued: boolean,
+): { status: ActivityStatus; bestPercentage?: number } {
+  if (!entry) return { status: 'todo' };
+  if (entry.serverStatus !== undefined && !queued)
+    return {
+      status: entry.serverStatus,
+      bestPercentage: entry.serverBestPercentage,
+    };
+  return { status: entry.status, bestPercentage: entry.bestPercentage };
+}
+
+/** Whether any result for this level's module quiz is queued for this learner. */
+export function hasQueuedModuleQuiz(
+  pending: ReadonlyArray<{ kind: string; lessonId: string; ownerId: string | null }>,
+  levelId: string,
+  userId: string | null,
+): boolean {
+  return pending.some(
+    item =>
+      item.kind === 'levelquiz' &&
+      item.lessonId === levelId &&
+      item.ownerId === userId,
+  );
 }
 
 /**

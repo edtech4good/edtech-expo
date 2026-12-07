@@ -133,7 +133,7 @@ export default function LevelSelectionScreen() {
     (typeof params.levelid === 'string' && params.levelid) ||
     selectedUnit?.levelid ||
     '';
-  const { fetch, clear, selectLesson, lessons } = useLevel(levelId);
+  const { fetch, clear, selectLesson, lessons, level } = useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
   // setting. Read from the cached awards overview (fetched in the background
   // only when nothing is cached; corporate only, a no-op in the kids app);
@@ -282,12 +282,17 @@ export default function LevelSelectionScreen() {
     // The next step is the first lesson not done and, once every lesson is
     // done, the module quiz (when it has one and it is not passed). The
     // module quiz row and the footer both read this, so they agree.
+    // The lesson list is empty until this level's answer has landed (and
+    // stays so offline), which must not read as "every lesson is done": the
+    // quiz is only ever next once this level's lessons are known.
+    const lessonsKnown = level?.levelid === levelId;
     const nextStep = pickLevelNextStep(
       statusedLessons.map(({ lesson, status }) => ({
         id: lesson.lessonid,
         status,
       })),
       moduleQuiz ? moduleQuiz.status : null,
+      lessonsKnown,
     );
     const upNextEntry =
       nextStep?.kind === 'lesson'
@@ -297,6 +302,7 @@ export default function LevelSelectionScreen() {
     const quizRow = moduleQuizRowModel(
       moduleQuiz,
       statusedLessons.every(({ status }) => status === 'done'),
+      lessonsKnown,
     );
     // The server's level `progress` is points-based and can disagree with
     // the "N of M lessons" count above it (e.g. "1 of 4 lessons · 100%"

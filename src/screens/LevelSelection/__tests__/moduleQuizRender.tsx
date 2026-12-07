@@ -39,9 +39,11 @@ const scenario: {
     bestPercentage?: number;
     unsynced: boolean;
   };
+  /** This level's lessons have been fetched (the stand-in level carries its id). */
+  loaded: boolean;
   navigated: unknown[];
   translate: (key: string, o?: Record<string, unknown>) => string;
-} = { lessons: [], moduleQuiz: null, navigated: [], translate: keyT };
+} = { lessons: [], moduleQuiz: null, loaded: true, navigated: [], translate: keyT };
 
 const lesson = (n: number, completed: boolean) => ({
   lessonid: `ls${n}`,
@@ -55,6 +57,7 @@ services.useLevel = () => ({
   clear: () => undefined,
   selectLesson: async () => undefined,
   lessons: scenario.lessons,
+  level: scenario.loaded ? { levelid: 'L1' } : undefined,
 });
 services.useLevelSteps = () => ({
   stepsFor: () => undefined,
@@ -119,6 +122,7 @@ const khmerT = (key: string, o: Record<string, unknown> = {}) =>
 const reset = () => {
   scenario.lessons = [lesson(1, true), lesson(2, false)];
   scenario.moduleQuiz = quiz();
+  scenario.loaded = true;
   scenario.navigated = [];
   scenario.translate = keyT;
   state.isCorporate = true;
@@ -179,7 +183,7 @@ check('every lesson done and the quiz todo: the row is up next (pill) and the fo
   const row = byTestId(r, 'module-quiz-row')[0];
   assert.equal(
     row.props['aria-label'],
-    `${MODULE_QUIZ_KEYS.chip}, ${MODULE_QUIZ_KEYS.questions}{"count":12}, ${MODULE_QUIZ_KEYS.next}`,
+    `${MODULE_QUIZ_KEYS.chip}, ${MODULE_QUIZ_KEYS.questions}{"count":12}, cta.start, ${MODULE_QUIZ_KEYS.next}`,
   );
   assert.equal(byTestId(r, 'cta-pill').length, 1, 'the up-next pill shows');
   const footer = buttons(r);
@@ -210,6 +214,49 @@ check('every lesson done and the quiz passed: no footer; the row says Passed', (
   assert.equal(buttons(r).length, 0, 'no footer');
   assert.equal(textOf(byTestId(r, 'lesson-row-status-line')[0]), `${MODULE_QUIZ_KEYS.done}{"percent":90}`);
   assert.equal(byTestId(r, 'cta-pill').length, 0);
+});
+
+check('failed attempt after every lesson: the pill says Continue, and the spoken label carries it', () => {
+  reset();
+  scenario.lessons = [lesson(1, true)];
+  scenario.moduleQuiz = quiz({ status: 'inProgress', bestPercentage: 50 });
+  const r = draw();
+  assert.equal(textOf(byTestId(r, 'cta-pill')[0]), 'cta.continue');
+  assert.equal(
+    byTestId(r, 'module-quiz-row')[0].props['aria-label'],
+    `${MODULE_QUIZ_KEYS.chip}, ${MODULE_QUIZ_KEYS.questions}{"count":12}, cta.continue, ${MODULE_QUIZ_KEYS.inProgress}{"percent":50}`,
+  );
+});
+
+check('lessons still loading (empty list, level not loaded): the quiz is not next and there is no footer', () => {
+  reset();
+  scenario.lessons = [];
+  scenario.loaded = false;
+  for (const status of ['todo', 'inProgress'] as const) {
+    scenario.moduleQuiz = quiz({ status, bestPercentage: status === 'inProgress' ? 50 : undefined });
+    const r = draw();
+    assert.equal(byTestId(r, 'module-quiz-row').length, 1, 'the row itself still shows');
+    assert.equal(byTestId(r, 'cta-pill').length, 0, `${status}: no up-next pill`);
+    assert.equal(buttons(r).length, 0, `${status}: no Start module quiz footer`);
+    assert.ok(!/status\.next/.test(byTestId(r, 'module-quiz-row')[0].props['aria-label']));
+  }
+});
+
+check('lessons loaded and the module has none (a quiz-only module): the quiz is next', () => {
+  reset();
+  scenario.lessons = [];
+  scenario.loaded = true;
+  const r = draw();
+  assert.equal(byTestId(r, 'cta-pill').length, 1);
+  assert.equal(textOf(buttons(r)[0]), MODULE_QUIZ_KEYS.footer);
+});
+
+check('lessons loaded, one not done: the quiz is not next', () => {
+  reset();
+  scenario.loaded = true;
+  const r = draw();
+  assert.ok(!/status\.next/.test(byTestId(r, 'module-quiz-row')[0].props['aria-label']));
+  assert.match(textOf(buttons(r)[0]), /^cta\.startLesson/);
 });
 
 check('failed attempt after every lesson: the footer still starts the module quiz and the line says try again', () => {

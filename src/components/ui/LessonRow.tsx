@@ -99,11 +99,13 @@ export default function LessonRow({
   // F-05: the up-next row's a11y label carries the CTA label in place of
   // (not in addition to) the plain status word, mirroring what's on screen.
   const statusOrCtaText = showCta && ctaLabel ? ctaLabel : rowStatusText;
-  // The module quiz variant speaks its status line (which already says
-  // "Start" when it is next) where a lesson row speaks the step states.
+  // The module quiz variant speaks its status line where a lesson row speaks
+  // the step states, after the pill's text when it is the up-next row.
   const accessibilityLabel =
     statusLine !== undefined
-      ? `${chipLabel}, ${title}, ${statusLine}`
+      ? showCta && ctaLabel
+        ? `${chipLabel}, ${title}, ${ctaLabel}, ${statusLine}`
+        : `${chipLabel}, ${title}, ${statusLine}`
       : `${chipLabel}, ${title}, ${statusOrCtaText}, ${steps ? describeSteps(steps, t) : ''}`;
   const isUnsynced = !!unsynced && status === 'done';
 

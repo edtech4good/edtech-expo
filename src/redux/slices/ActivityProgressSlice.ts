@@ -20,6 +20,13 @@ export interface ActivityProgressEntry {
    * Only ever moves up, like the status.
    */
   bestPercentage?: number;
+  /**
+   * Module quiz only: what the server last said (status, best score), not
+   * merged with anything local. Cleared by a local attempt, set again by the
+   * next server answer.
+   */
+  serverStatus?: ActivityStatus;
+  serverBestPercentage?: number;
 }
 
 interface ActivityProgressState {
@@ -172,6 +179,11 @@ export const activityProgressSlice = createSlice({
             bestPercentage: response.levelquiz.best_percentage,
           },
         );
+        const serverBest = response.levelquiz.best_percentage;
+        userEntries[response.levelid].serverStatus = response.levelquiz.status;
+        if (serverBest != null)
+          userEntries[response.levelid].serverBestPercentage =
+            Math.round(serverBest);
       }
       state.byUser[userId] = userEntries;
     },
@@ -197,6 +209,12 @@ export const activityProgressSlice = createSlice({
         progress,
         bestPercentage !== undefined ? { bestPercentage } : undefined,
       );
+      // A local attempt is newer than the server's last answer: the server's
+      // values stand aside until the next answer (module quiz only).
+      if (bestPercentage !== undefined) {
+        delete userEntries[activityId].serverStatus;
+        delete userEntries[activityId].serverBestPercentage;
+      }
       state.byUser[userId] = userEntries;
     },
   },

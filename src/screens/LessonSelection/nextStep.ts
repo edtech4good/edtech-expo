@@ -22,7 +22,8 @@ export type LevelNextStep =
  * only once every lesson is done, the module quiz (when the module has one
  * and it is not passed). Same rule as a lesson's, with the module quiz as the
  * step after the last lesson. `moduleQuizStatus` is null for a module with no
- * quiz.
+ * quiz. `lessonsKnown` is false while the level's lessons have not loaded (the
+ * list is empty then, which is not "all done"): the quiz is never next.
  */
 export function pickLevelNextStep(
   lessons: ReadonlyArray<{
@@ -30,7 +31,9 @@ export function pickLevelNextStep(
     status: 'done' | 'inProgress' | 'todo';
   }>,
   moduleQuizStatus: 'done' | 'inProgress' | 'todo' | null,
+  lessonsKnown: boolean = true,
 ): LevelNextStep | undefined {
+  if (!lessonsKnown) moduleQuizStatus = null;
   const MODULE_QUIZ_ID = 'module-quiz';
   const steps: Array<{ id: string; step: LevelNextStep }> = [
     ...lessons.map(lesson => ({

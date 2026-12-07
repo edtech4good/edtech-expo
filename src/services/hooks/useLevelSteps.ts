@@ -13,7 +13,9 @@ import {
 } from '@/redux/slices';
 import type { LessonStepDotsProps, StepInfo } from '@/components/ui';
 import {
+  hasQueuedModuleQuiz,
   isModuleQuizUnsynced,
+  moduleQuizDisplay,
   type ModuleQuizState,
 } from '@/screens/LevelSelection/moduleQuiz';
 
@@ -101,16 +103,20 @@ export default function useLevelSteps(levelId: string) {
   );
 
   const levelQuizEntry = levelId ? entries[levelId] : undefined;
+  const shown = moduleQuizDisplay(
+    levelQuizEntry,
+    hasQueuedModuleQuiz(pendingResults, levelId, userId),
+  );
   const moduleQuiz: ModuleQuizState | null = structure?.levelQuiz
     ? {
         questionCount: structure.levelQuiz.questionCount,
-        status: levelQuizEntry?.status ?? 'todo',
-        bestPercentage: levelQuizEntry?.bestPercentage,
+        status: shown.status,
+        bestPercentage: shown.bestPercentage,
         unsynced: isModuleQuizUnsynced(
           pendingResults,
           levelId,
           userId,
-          levelQuizEntry?.status ?? 'todo',
+          shown.status,
         ),
       }
     : null;
