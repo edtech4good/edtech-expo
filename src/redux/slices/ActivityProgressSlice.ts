@@ -230,6 +230,11 @@ export const activityProgressSlice = createSlice({
       if (entry) {
         entry.syncSeq = (entry.syncSeq ?? 0) + 1;
         entry.awaitingSync = false;
+        // Whatever the server last said predates this sync (another attempt
+        // may still have been queued behind it): only an answer begun from
+        // now on may set these again.
+        delete entry.serverStatus;
+        delete entry.serverBestPercentage;
       }
     },
     // Optimistic local write (quiz submit, practice submit, learning video

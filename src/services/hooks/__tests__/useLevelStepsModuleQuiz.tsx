@@ -395,6 +395,47 @@ async function main() {
     act(() => r.unmount());
   });
 
+  await check('a fetch started after a sync, from a callback made before it, notes the current counter', async () => {
+    world.profile = { schooluserid: 'u1' };
+    world.answer = serverAnswer(fresh);
+    const attempted = apply(stateAfter({ steps: todo }), ActivityProgressActions.markLocal(attempt as any));
+    world.state = attempted;
+    const box: { current: any } = { current: null };
+    const Probe = () => {
+      box.current = useLevelSteps('L1');
+      return null;
+    };
+    let r!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = TestRenderer.create(h(Probe));
+    });
+    const before = box.current.fetchLevelSteps; // made while the counter was 1
+    world.state = apply(attempted, synced);
+    world.dispatched = [];
+    await act(async () => {
+      r.update(h(Probe));
+    });
+    await act(async () => {
+      await before();
+    });
+    const seen = world.dispatched.filter(a => a.type.endsWith('mergeServerLevel')).map(a => a.payload.seenSyncSeq);
+    assert.ok(seen.length >= 2, 'the sync refetch and the old callback both fetched');
+    assert.ok(seen.every(n => n === 2), `every fetch after the sync notes counter 2, saw ${seen}`);
+    act(() => r.unmount());
+  });
+
+  await check('two attempts queued: an answer between their syncs, then a failed refetch, never shows the older server value', async () => {
+    // First attempt (60%), second attempt (100%) queued behind it.
+    let s = stateAfter({ steps: todo }, { local: { ...attempt, status: 'inProgress', bestPercentage: 60 }, queued: queuedResult() });
+    s = apply(s, ActivityProgressActions.markLocal(attempt as any));
+    s = apply(s, synced); // the first leaves the queue; the second is still queued
+    s = answerAt(s, { status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }, 3); // counts, but has only the first
+    assert.equal(entryOf(s).serverStatus, 'inProgress');
+    s = apply(dequeue(s), synced); // the second leaves the queue; its refetch then fails (no answer arrives)
+    assert.equal(entryOf(s).serverStatus, undefined, 'the older server values are cleared by the later sync');
+    assert.deepEqual(shown(s), ['done', 100, false], 'the row shows the local value, not the first attempt');
+  });
+
   await check('mounting a screen whose result synced earlier adds no fetch of its own (focus does that)', async () => {
     world.state = apply(stateAfter({ steps: todo }, { local: attempt }), synced);
     fetchCount = 0;
