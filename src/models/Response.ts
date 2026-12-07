@@ -8,6 +8,7 @@ import {
   LessonLearningResource,
   LessonPracticeResource,
   LessonQuizResource,
+  LevelQuizResource,
 } from './Lesson';
 import { Level } from './Level';
 import { LibraryCurriculum } from './Library';
@@ -74,6 +75,11 @@ export interface LessonPracticeResponse {
 
 export interface LessonQuizResponse {
   data: LessonQuizResource[];
+}
+
+/** GET question/level/:levelid: the level row, with its quiz rows under levelquizquestions. */
+export interface LevelQuizResponse {
+  data: { levelid: string; levelquizquestions: LevelQuizResource[] };
 }
 
 export interface LessonActivityProgressResponse {

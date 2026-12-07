@@ -3,11 +3,17 @@ import { store } from '@/redux';
 import { getPendingResults, getProfile, PendingResultActions } from '@/redux/slices';
 import type { PendingResultItem } from '@/redux/slices';
 import type Api from './api/Api';
-import { PracticeResult, QuizResult, VideoProgressPayload } from '@/models';
+import {
+  LevelQuizResult,
+  PracticeResult,
+  QuizResult,
+  VideoProgressPayload,
+} from '@/models';
 import {
   buildLearningProgressItem,
   classifyFlushError,
   isFlushableBy,
+  sendPendingItem,
   shouldDropPoison,
 } from './pendingResultsQueue';
 
@@ -35,21 +41,7 @@ async function doFlush(api: Api): Promise<void> {
         continue;
       }
       try {
-        if (item.kind === 'practice') {
-          await api.savePracticeResult(
-            item.lessonId,
-            item.payload as PracticeResult,
-          );
-        } else if (item.kind === 'learning') {
-          // Same endpoint and body the online path used to post directly;
-          // `date` is the original watch time captured at enqueue.
-          await api.saveVideoProgress(
-            item.lessonId,
-            item.payload as VideoProgressPayload,
-          );
-        } else {
-          await api.saveQuizResult(item.lessonId, item.payload as QuizResult);
-        }
+        await sendPendingItem(api, item);
         store.dispatch(PendingResultActions.dequeueResult(item.id));
       } catch (err) {
         if (classifyFlushError(err) === 'poison') {
@@ -91,9 +83,9 @@ function newItemId() {
 export async function submitResult(
   api: Api,
   input: {
-    kind: 'practice' | 'quiz';
+    kind: 'practice' | 'quiz' | 'levelquiz';
     lessonId: string;
-    payload: PracticeResult | QuizResult;
+    payload: PracticeResult | QuizResult | LevelQuizResult;
   },
 ): Promise<{ synced: boolean }> {
   const item: PendingResultItem = {

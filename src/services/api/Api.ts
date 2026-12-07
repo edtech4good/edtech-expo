@@ -17,6 +17,8 @@ import {
   LessonQuizResponse,
   LessonResponse,
   LevelIndexResponse,
+  LevelQuizResponse,
+  LevelQuizResult,
   LevelResponse,
   LevelStepsResponse,
   LibraryResponse,
@@ -520,6 +522,17 @@ export default class Api {
     );
   }
 
+  // The module (level) quiz's questions. The content-translations header is
+  // a default header of every request (see the client setup), as for
+  // fetchQuiz. A level with no switched-on question answers 404.
+  async fetchLevelQuiz(
+    levelId: string,
+  ): Promise<ApiResponse<LevelQuizResponse, LevelQuizResponse>> {
+    return this.apiSauceInstance.get<LevelQuizResponse>(
+      `question/level/${levelId}`,
+    );
+  }
+
   async savePracticeResult(
     lessonPracticeId: string,
     result: PracticeResult,
@@ -533,6 +546,13 @@ export default class Api {
   async saveQuizResult(lessonQuizId: string, result: QuizResult) {
     return this.apiSauceInstance.post(
       `result/lesson/quiz/${lessonQuizId}`,
+      result,
+    );
+  }
+
+  async saveLevelQuizResult(levelId: string, result: LevelQuizResult) {
+    return this.apiSauceInstance.post(
+      `result/level/quiz/${levelId}`,
       result,
     );
   }
