@@ -22,6 +22,8 @@ const world = {
   calls: [] as string[],
   fail: null as null | { problem?: string; status?: number },
   dispatched: [] as any[],
+  /** What the cache already holds, by key. */
+  kept: {} as Record<string, unknown>,
 };
 const api = {
   fetchLevelQuiz: async (id: string) => {
@@ -38,7 +40,11 @@ const api = {
 const extra: Record<string, unknown> = {
   '../api/ApiContext': { __esModule: true, useApi: () => api },
   './useConnectivity': { __esModule: true, default: () => ({ isOffline: world.offline }) },
-  '@/redux': { __esModule: true, useAppDispatch: () => (a: unknown) => world.dispatched.push(a) },
+  '@/redux': {
+    __esModule: true,
+    useAppDispatch: () => (a: unknown) => world.dispatched.push(a),
+    useAppSelector: (select: (s: unknown) => unknown) => select({ quizCache: { byKey: world.kept } }),
+  },
   // The focus effect of expo-router: runs when the screen is focused and again when its callback changes.
   'expo-router': { __esModule: true, useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]) },
 };
@@ -76,6 +82,7 @@ const reset = () => {
   world.calls = [];
   world.fail = null;
   world.dispatched = [];
+  world.kept = {};
 };
 const settle = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
 const types = () => world.dispatched.map(a => a.type.split('/')[1]);
@@ -196,6 +203,17 @@ async function main() {
     const m = mount('lesson', ['A']);
     await settle();
     assert.deepEqual(types(), ['removeCachedQuiz']);
+    m.unmount();
+  });
+
+  await check('rows equal to the kept copy are not dispatched again; changed rows are', async () => {
+    reset();
+    const same = [{ lessonquizquestionid: 'a', lessonquizquestionorder: 1 }];
+    world.kept = { 'lesson:A': same, 'lesson:B': [{ lessonquizquestionid: 'old', lessonquizquestionorder: 1 }] };
+    const m = mount('lesson', ['A', 'B']);
+    await settle();
+    assert.deepEqual(world.calls.sort(), ['lesson:A', 'lesson:B'], 'both are still fetched');
+    assert.deepEqual(world.dispatched.map(a => a.payload.id), ['B'], 'only the changed one is written');
     m.unmount();
   });
 

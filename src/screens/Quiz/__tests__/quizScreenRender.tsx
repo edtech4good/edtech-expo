@@ -488,7 +488,10 @@ async function main() {
       assert.ok(box.length > 0, 'the state is drawn, not an empty quiz');
       const msg = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-message')[0];
       assert.equal(textOf(msg), 'screen.quiz.needsConnection');
+      assert.equal(msg.props.accessibilityLiveRegion, 'polite', 'announced on Android');
+      assert.equal(msg.props.accessibilityRole, 'alert');
       assert.equal(r.root.findAll(n => n.props?.testID === 'practice-progress-track').length, 0, 'no quiz chrome');
+      assert.equal(world.navOptions.headerRight?.() ?? null, null, 'no "1 OF 0" in the header');
       const back = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-back' && typeof n.props.onPress === 'function')[0];
       assert.equal(back.props.label, 'button.back');
       act(() => back.props.onPress());
@@ -504,6 +507,7 @@ async function main() {
     const r = render(h(Screen));
     const msg = r.root.findAll(n => n.props?.testID === 'quiz-unavailable-message')[0];
     assert.equal(textOf(msg), 'screen.quiz.unavailable');
+    assert.equal(world.navOptions.headerRight?.() ?? null, null, 'no "1 OF 0" in the header');
     r.unmount();
   });
 
@@ -512,10 +516,13 @@ async function main() {
     world.noQuestions = 'loading';
     const r = render(h(Screen));
     assert.equal(r.root.findAll(n => n.props?.testID === 'quiz-unavailable').length, 0);
+    assert.equal(world.navOptions.headerRight?.() ?? null, null, 'no "1 OF 0" while loading');
     r.unmount();
     reset({});
     const r2 = render(h(Screen));
     assert.equal(r2.root.findAll(n => n.props?.testID === 'quiz-unavailable').length, 0);
+    assert.equal(world.navOptions.headerRight().props.testID, 'practice-progress-label', 'with questions the counter shows');
+    assert.deepEqual(world.navOptions.headerRight().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
     r2.unmount();
   });
 
