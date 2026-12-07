@@ -432,7 +432,8 @@ async function main() {
     s = answerAt(s, { status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }, 3); // counts, but has only the first
     assert.equal(entryOf(s).serverStatus, 'inProgress');
     s = apply(dequeue(s), synced); // the second leaves the queue; its refetch then fails (no answer arrives)
-    assert.equal(entryOf(s).serverStatus, undefined, 'the older server values are cleared by the later sync');
+    assert.equal(entryOf(s).serverStatus, undefined, 'the older server status is cleared by the later sync');
+    assert.equal(entryOf(s).serverBestPercentage, undefined, 'and the older server score');
     assert.deepEqual(shown(s), ['done', 100, false], 'the row shows the local value, not the first attempt');
   });
 
