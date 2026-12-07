@@ -320,14 +320,14 @@ async function main() {
   });
 
   await check('an answer that does not count keeps what an earlier counting answer wrote', async () => {
-    let s = answerAt(stateAfter({ steps: todo }), { status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }, 0);
+    let s = apply(queuedState(), synced);
+    s = answerAt(s, { status: 'inProgress', attempts: 1, best_percentage: 60, question_count: 4 }, 2); // counts
     assert.deepEqual([entryOf(s).serverStatus, entryOf(s).serverBestPercentage], ['inProgress', 60]);
-    s = apply(s, ActivityProgressActions.markLocal({ ...attempt, status: 'inProgress', bestPercentage: 40 } as any));
-    s = answerAt(s, stale, 0); // does not count
-    assert.equal(entryOf(s).awaitingSync, true);
-    s = apply(s, synced);
-    s = answerAt(s, stale, 1); // does not count either (begun before the sync)
+    // A slower request begun before the sync lands afterwards: it does not count, and does not erase.
+    s = answerAt(s, stale, 1);
     assert.deepEqual([entryOf(s).serverStatus, entryOf(s).serverBestPercentage], ['inProgress', 60], 'the earlier server fields stay');
+    s = dequeue(s);
+    assert.deepEqual(shown(s), ['inProgress', 60, false]);
   });
 
   await check('a new attempt after a sync guards again until its own result leaves the queue', async () => {
