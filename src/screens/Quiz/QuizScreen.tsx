@@ -236,7 +236,7 @@ export default function QuizScreen() {
     // Nothing to lose before a question is on screen (still loading, or no
     // questions to ask): leave at once. The exit prompt is only mounted with
     // a question, so asking it here did nothing and left the learner stuck.
-    if (_.isEmpty(currentQuestion) || !promptModalRef.current) {
+    if (!promptModalRef.current) {
       handleGoBack();
       return;
     }

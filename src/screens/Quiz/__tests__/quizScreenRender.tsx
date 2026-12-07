@@ -27,6 +27,7 @@ import {
   real,
   render,
   services,
+  state,
 } from '../../../components/ui/__tests__/a11yHarness';
 import type { ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion, OPT_A, OPT_B } from '../../../transforms/__tests__/contentFixtures';
@@ -474,8 +475,13 @@ async function main() {
   }
 
   await check2('offline with nothing kept: a message that the quiz needs a connection, and a back button that works', async () => {
-    for (const kind of [{ kind: 'level', levelid: 'L1' }, {}] as Array<Record<string, string>>) {
+    for (const [kind, corporate] of [
+      [{ kind: 'level', levelid: 'L1' }, true],
+      [{}, true],
+      [{}, false], // the kids theme shares the screen and shows the same state
+    ] as Array<[Record<string, string>, boolean]>) {
       reset(kind);
+      state.isCorporate = corporate;
       world.noQuestions = 'needsConnection';
       const r = render(h(Screen));
       const box = r.root.findAll(n => n.props?.testID === 'quiz-unavailable');
@@ -489,6 +495,7 @@ async function main() {
       assert.equal(world.back, 1, 'the body button goes back');
       r.unmount();
     }
+    state.isCorporate = true;
   });
 
   await check2('the server has no questions for it: its own message, and the way back', async () => {
