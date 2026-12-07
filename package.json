@@ -53,7 +53,7 @@
     "test:homeheader": "tsx src/screens/SubjectSelection/__tests__/homeHeader.ts && tsx src/screens/SubjectSelection/__tests__/homeHeaderRender.tsx",
     "test:textfields": "tsx src/components/ui/__tests__/textFieldNamesRender.tsx",
     "test:a11ystrings": "tsx src/locales/__tests__/a11yStrings.ts",
-    "test:modulequiz": "tsx src/transforms/__tests__/levelQuiz.ts && tsx src/screens/LevelSelection/__tests__/moduleQuiz.ts",
+    "test:modulequiz": "tsx src/transforms/__tests__/levelQuiz.ts && tsx src/screens/LevelSelection/__tests__/moduleQuiz.ts && tsx src/screens/LevelSelection/__tests__/moduleQuizRender.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 
 import LessonStepDots, { LessonStepDotsProps, describeSteps } from './LessonStepDots';
 import StatusIcon from './StatusIcon';
+import { UnsyncedBadge } from './LessonStepRow';
 
 export type LessonRowStatus = 'done' | 'inProgress' | 'todo';
 
@@ -23,7 +24,16 @@ export interface LessonRowProps {
   /** The language `title` is in, when it is not the interface's (bilingual content). */
   titleLanguage?: string;
   status: LessonRowStatus;
-  steps: LessonStepDotsProps['steps'];
+  /** The Learning/Practice/Quiz dots. Not used by the module quiz variant (see `statusLine`). */
+  steps?: LessonStepDotsProps['steps'];
+  /**
+   * The module quiz variant: one line of status text shown in place of the
+   * step dots (and spoken in their place). `chipLabel` is then "Module quiz"
+   * and `title` the question count.
+   */
+  statusLine?: string;
+  /** Done on this device but still in the offline queue: amber upload badge on the icon and amber status line (as a lesson step). */
+  unsynced?: boolean;
   /** Whether this is the up-next lesson: drives the primary border, the filled
    * up-next status icon, and the "Start"/"Continue" CTA pill. */
   isNext: boolean;
@@ -46,6 +56,9 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * locked state on purpose — the product has no lesson gating today, and a
  * lock that doesn't lock would mislead.
  *
+ * The module quiz row is this same row with `statusLine` in place of the
+ * step dots.
+ *
  * F-05: Lesson row status and step states are conveyed via accessibility labels
  * (not color alone). The row's explicit label includes the lesson chip, title,
  * row status (or the CTA label for the up-next row), and the step states,
@@ -57,6 +70,8 @@ export default function LessonRow({
   titleLanguage,
   status,
   steps,
+  statusLine,
+  unsynced,
   isNext,
   ctaLabel,
   onPress,
@@ -81,11 +96,16 @@ export default function LessonRow({
   const showCta = isNext && !!ctaLabel;
 
   const rowStatusText = t(`screen.level.lessonRowStatus.${status}`);
-  const stepsDescription = describeSteps(steps, t);
   // F-05: the up-next row's a11y label carries the CTA label in place of
   // (not in addition to) the plain status word, mirroring what's on screen.
   const statusOrCtaText = showCta && ctaLabel ? ctaLabel : rowStatusText;
-  const accessibilityLabel = `${chipLabel}, ${title}, ${statusOrCtaText}, ${stepsDescription}`;
+  // The module quiz variant speaks its status line (which already says
+  // "Start" when it is next) where a lesson row speaks the step states.
+  const accessibilityLabel =
+    statusLine !== undefined
+      ? `${chipLabel}, ${title}, ${statusLine}`
+      : `${chipLabel}, ${title}, ${statusOrCtaText}, ${steps ? describeSteps(steps, t) : ''}`;
+  const isUnsynced = !!unsynced && status === 'done';
 
   const statusWordColor =
     status === 'done'
@@ -93,6 +113,8 @@ export default function LessonRow({
       : status === 'inProgress'
       ? theme.colors.primary
       : theme.colors.onSurfaceVariant;
+  // The status line follows the step rows' colours: amber while unsynced.
+  const statusLineColor = isUnsynced ? theme.colors.warningText : statusWordColor;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -138,7 +160,14 @@ export default function LessonRow({
         },
         animatedStyle,
       ]}>
-      <StatusIcon status={isNext ? 'upNext' : status} />
+      {isUnsynced && !isNext ? (
+        <View style={{ position: 'relative' }}>
+          <StatusIcon status={status} />
+          <UnsyncedBadge />
+        </View>
+      ) : (
+        <StatusIcon status={isNext ? 'upNext' : status} />
+      )}
       <View style={{ flex: 1, gap: 5 }}>
         <View
           style={{
@@ -210,7 +239,20 @@ export default function LessonRow({
           }}>
           {title}
         </Text>
-        <LessonStepDots steps={steps} standalone={false} />
+        {statusLine !== undefined ? (
+          <Text
+            testID="lesson-row-status-line"
+            style={{
+              fontFamily: statusWordFontFamily,
+              fontSize: microFontSize,
+              lineHeight: microLineHeight,
+              color: statusLineColor,
+            }}>
+            {statusLine}
+          </Text>
+        ) : steps ? (
+          <LessonStepDots steps={steps} standalone={false} />
+        ) : null}
       </View>
     </AnimatedPressable>
   );
