@@ -219,6 +219,16 @@ async function main() {
     await pictures.prefetchQuestionPictures([imageChoice]);
     assert.equal(asked.length, 4, 'asked again next time');
   });
+  for (const how of ['throw', 'reject'] as const) {
+    await check(`a picture whose prefetch ${how}s is forgotten, so the next visit asks again`, async () => {
+      fresh();
+      outcome = how;
+      await pictures.prefetchQuestionPictures([imageChoice]);
+      outcome = 'ok';
+      await pictures.prefetchQuestionPictures([imageChoice]);
+      assert.equal(asked.length, 4);
+    });
+  }
   await check('only the pictures that failed are asked for again', async () => {
     fresh();
     failing = u => u.endsWith('dog.png');
