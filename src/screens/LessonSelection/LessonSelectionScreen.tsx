@@ -72,6 +72,10 @@ export default function LessonSelectionScreen() {
   // Keep this lesson's quizzes on the device while online, so they still
   // open if the connection drops (quietly, once per focus).
   useQuizPrefetch(
+    'practice',
+    (lesson?.lessonpractices ?? []).map(p => p.lessonpracticeid),
+  );
+  useQuizPrefetch(
     'lesson',
     (lesson?.lessonquizzes ?? []).map(q => q.lessonquizid),
   );

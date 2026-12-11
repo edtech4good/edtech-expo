@@ -1,15 +1,22 @@
 import { createSlice, original, PayloadAction } from '@reduxjs/toolkit';
 import _ from 'lodash';
 import type { RootState } from '../Store';
-import type { LessonQuizResource, LevelQuizResource } from '@/models';
+import type {
+  LessonPracticeResource,
+  LessonQuizResource,
+  LevelQuizResource,
+} from '@/models';
 
 const name = 'quizCache';
 
-export type QuizCacheKind = 'lesson' | 'level';
-export type QuizCacheRow = LessonQuizResource | LevelQuizResource;
+export type QuizCacheKind = 'lesson' | 'level' | 'practice';
+export type QuizCacheRow =
+  | LessonQuizResource
+  | LevelQuizResource
+  | LessonPracticeResource;
 
 // Content only, unkeyed by user (like lessonCache): the rows are exactly what
-// GET question/quiz/:id or question/level/:id answered, translations
+// GET question/quiz/:id, question/level/:id or question/practice/:id answered, translations
 // included, so the language overlay still works offline. Never a result, an
 // answer or a score.
 //
@@ -20,7 +27,9 @@ export type QuizCacheRow = LessonQuizResource | LevelQuizResource;
 // there is a count cap besides). A realistic question (question and its
 // questionobject copy, Khmer translations, option audio URLs) weighs about
 // 5 KB (measured in the quizCache test), so the budget holds about 100
-// questions: a handful of quizzes of ten.
+// questions: a handful of quizzes or practices of ten. Practices share the
+// budget and the count cap; the bytes bind long before the count (a practice
+// of ten is about 50 KB), so the cap of 30 was left alone.
 export const MAX_CACHED_QUIZZES = 30;
 export const MAX_CACHED_QUIZ_BYTES = 500 * 1024;
 
@@ -49,7 +58,7 @@ interface QuizCacheState {
 
 const initialState: QuizCacheState = { byKey: {}, sizes: {}, order: [] };
 
-/** Lesson quizzes and module quizzes have separate id spaces. */
+/** Lesson quizzes, module quizzes and practices have separate id spaces. */
 export const quizCacheKey = (kind: QuizCacheKind, id: string) => `${kind}:${id}`;
 
 export const quizCacheSlice = createSlice({

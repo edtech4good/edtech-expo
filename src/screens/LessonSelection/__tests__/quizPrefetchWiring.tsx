@@ -51,11 +51,11 @@ extra['@/redux/slices'] = {
   getSelectedCourse: () => ({}),
 };
 
-const lesson = (quizIds: string[]) => ({
+const lesson = (quizIds: string[], practiceIds: string[] = []) => ({
   lessonid: 'ls1',
   lessonname: 'Lesson name',
   lessonlearnings: [],
-  lessonpractices: [],
+  lessonpractices: practiceIds.map((id, i) => ({ lessonpracticeid: id, lessonpracticename: `Practice ${i}`, lessonpracticeorder: i })),
   lessonquizzes: quizIds.map((id, i) => ({ lessonquizid: id, lessonquizname: `Quiz ${i}`, lessonquizorder: i })),
 });
 const drawLesson = () => {
@@ -81,6 +81,27 @@ check('a lesson with no quiz hands over none', () => {
   scenario.lesson = lesson([]);
   drawLesson();
   assert.deepEqual(seen[seen.length - 1], ['lesson', []]);
+});
+
+const lastOf = (kind: string) => [...seen].reverse().find(([k]) => k === kind);
+
+check('the lesson screen hands its practices\' ids to the prefetch, as practices', () => {
+  state.isCorporate = true;
+  scenario.lesson = lesson(['qa'], ['pa', 'pb']);
+  drawLesson();
+  assert.deepEqual(lastOf('practice'), ['practice', ['pa', 'pb']]);
+  assert.deepEqual(lastOf('lesson'), ['lesson', ['qa']], 'the quizzes still go as lesson quizzes');
+});
+
+check('a lesson with no practice hands over none; the kids lesson screen prefetches practices too', () => {
+  scenario.lesson = lesson(['qa'], []);
+  drawLesson();
+  assert.deepEqual(lastOf('practice'), ['practice', []]);
+  state.isCorporate = false;
+  scenario.lesson = lesson([], ['pa']);
+  drawLesson();
+  assert.deepEqual(lastOf('practice'), ['practice', ['pa']]);
+  state.isCorporate = true;
 });
 
 check('the kids lesson screen prefetches too', () => {

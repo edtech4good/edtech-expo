@@ -47,6 +47,7 @@ import { toPracticeQuestionResult } from '@/transforms';
 import { useTranslation } from 'react-i18next';
 import type { AnswerV1 } from '@/utils/answerV1';
 import type { QuestionMode, SubmitOptions } from './Corporate/types';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { AnnouncerProvider } from '@/components/kit/Announcer';
 
 // Corporate header side slots (handoff §4, v2.1): the title must never
@@ -108,7 +109,7 @@ export default function PracticeScreen() {
   const isKhmer = selectedLanguage === 'km';
   const selectedLesson = useAppSelector(getSelectedLesson);
   const userId = useAppSelector(getProfile)?.schooluserid ?? null;
-  const { fetch, questions, saveResult } = usePractice(
+  const { fetch, questions, saveResult, status } = usePractice(
     (selectedModule as LessonPractice)?.lessonpracticeid ?? '',
   );
   const [question, setQuestion] = useState(0);
@@ -198,7 +199,10 @@ export default function PracticeScreen() {
                 </Text>
               </View>
             ),
-            headerRight: () => (
+            // No "N OF 0" while there are no questions (loading, offline
+            // with nothing kept, or none to ask).
+            headerRight: () =>
+              questions.length === 0 ? null : (
               <EyebrowText
                 testID="practice-progress-label"
                 size={theme.fontSizes.eyebrow}
@@ -372,6 +376,16 @@ export default function PracticeScreen() {
   }, []);
 
   if (_.isEmpty(currentQuestion)) {
+    if (status === 'needsConnection' || status === 'unavailable') {
+      return (
+        <ContentUnavailable
+          reason={status}
+          testIDPrefix="practice-unavailable"
+          onBack={handleBackPress}
+          onRetry={() => void fetch()}
+        />
+      );
+    }
     if (isCorporate) {
       return (
         <View

@@ -1,5 +1,9 @@
 import _ from 'lodash';
-import type { LessonQuizResource, LevelQuizResource } from '@/models';
+import type {
+  LessonPracticeResource,
+  LessonQuizResource,
+  LevelQuizResource,
+} from '@/models';
 import { levelQuizRowsFromResponse } from '@/transforms/LevelQuiz';
 import type { QuizCacheKind } from '@/redux/slices/QuizCacheSlice';
 import { isNetworkProblem } from './api/networkProblem';
@@ -16,17 +20,27 @@ export const quizTiming = { copyRaceMs: 5000 };
 type QuizApi = {
   fetchQuiz: (id: string) => Promise<any>;
   fetchLevelQuiz: (id: string) => Promise<any>;
+  fetchPractice?: (id: string) => Promise<any>;
 };
 
 /**
- * One quiz's rows as the server sent them (translations included), in the
+ * One quiz's (or practice's) rows as the server sent them (translations included), in the
  * order the author set. Throws what the API client throws.
  */
 export async function fetchQuizRows(
   api: QuizApi,
   kind: QuizCacheKind,
   id: string,
-): Promise<Array<LessonQuizResource | LevelQuizResource>> {
+): Promise<
+  Array<LessonQuizResource | LevelQuizResource | LessonPracticeResource>
+> {
+  if (kind === 'practice') {
+    const response = await api.fetchPractice!(id);
+    return _.sortBy(
+      _.get(response, 'data.data', []),
+      'lessonpracticequestionorder',
+    ) as LessonPracticeResource[];
+  }
   if (kind === 'level') {
     const response = await api.fetchLevelQuiz(id);
     return levelQuizRowsFromResponse(response.data);
