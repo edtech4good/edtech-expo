@@ -362,6 +362,7 @@ async function main() {
         ['not found', failure('CLIENT_ERROR', 404), 'unavailable'],
         ['a non-ok answer that was not thrown', { ok: false, problem: 'SERVER_ERROR', data: undefined }, 'unavailable'],
         ['an answer with no list', { ok: true, data: {} }, 'unavailable'],
+        ['a non-ok answer that still carries a body', { ok: false, problem: 'SERVER_ERROR', data: { data: k.rows(2) } }, 'unavailable'],
       ];
       for (const [label, err, reason] of cases) {
         reset();
@@ -403,6 +404,27 @@ async function main() {
       assert.equal(k.shown(m.box.current), 4);
       assert.equal(k.saved('A')?.length, 4);
       assert.equal(m.box.current.isFetching, false);
+      m.unmount();
+    });
+
+    await check(`${k.label}: a retry takes the message away while it loads, and a good answer keeps it away`, async () => {
+      reset();
+      world.answer = () => failure('TIMEOUT_ERROR');
+      const m = mount(k.hook, k.arg);
+      await fetchOnce(m);
+      assert.equal(m.box.current.unavailable, 'needsConnection');
+      world.answer = null;
+      world.hold = true;
+      act(() => {
+        void m.box.current.fetch();
+      });
+      assert.equal(m.box.current.unavailable, null, 'loading again: no stale message');
+      await act(async () => {
+        world.pending[0].resolve(k.answerWith(k.rows(2)));
+        await new Promise(r => setTimeout(r, 0));
+      });
+      assert.equal(k.shown(m.box.current), 2);
+      assert.equal(m.box.current.unavailable, null);
       m.unmount();
     });
 
@@ -539,12 +561,14 @@ async function main() {
       world.pending[0].resolve(wrap(courses(5, 'old')));
       await new Promise(rr => setTimeout(rr, 0));
     });
+    act(() => r.update(h(Probe)));
     assert.equal(box.current.courses.length, 0, 'the old answer is not shown');
     assert.equal(getCachedCourses('A', 'cur1')(world.state)?.length, 5, 'though it is saved for the curriculum it was for');
     await act(async () => {
       world.pending[1].resolve(wrap(courses(2, 'new')));
       await new Promise(rr => setTimeout(rr, 0));
     });
+    act(() => r.update(h(Probe)));
     assert.equal(box.current.courses.length, 2);
     act(() => r.unmount());
   });
