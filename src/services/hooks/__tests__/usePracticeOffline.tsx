@@ -31,6 +31,9 @@ const world = {
   /** A request that hangs until the test answers it. */
   hold: false,
   pending: null as null | { resolve: (v: unknown) => void; reject: (e: unknown) => void },
+  /** Every request still hanging, oldest first. */
+  submitted: [] as unknown[],
+  pendings: [] as Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }>,
   state: {} as any,
 };
 const throwApi = () => {
@@ -42,6 +45,7 @@ const throwApi = () => {
 const hang = () =>
   new Promise((resolve, reject) => {
     world.pending = { resolve, reject };
+    world.pendings.push(world.pending);
   });
 const api = {
   fetchPractice: async (id: string) => {
@@ -52,13 +56,19 @@ const api = {
   },
 };
 // eslint-disable-next-line import/first
-import { quizCacheSlice, QuizCacheActions } from '../../../redux/slices/QuizCacheSlice';
+import { practiceCacheSlice, PracticeCacheActions, quizCacheSlice, QuizCacheActions } from '../../../redux/slices/QuizCacheSlice';
 // eslint-disable-next-line import/first
 import { quizTiming } from '../../../services/quizFetch';
 
 const extra: Record<string, unknown> = {
   '../api/ApiContext': { __esModule: true, useApi: () => api },
-  '../pendingResults': { __esModule: true, submitResult: async () => ({ synced: true }) },
+  '../pendingResults': {
+    __esModule: true,
+    submitResult: async (_api: unknown, item: unknown) => {
+      world.submitted.push(item);
+      return { synced: true };
+    },
+  },
   '../awards': { __esModule: true, refreshAwardsAfterResult: () => undefined },
   './useDesign': { __esModule: true, default: () => ({ isCorporate: true }) },
   './useConnectivity': { __esModule: true, default: () => ({ isOffline: world.offline }) },
@@ -66,7 +76,7 @@ const extra: Record<string, unknown> = {
     __esModule: true,
     useAppSelector: (select: (s: unknown) => unknown) => select(world.state),
     useAppDispatch: () => (action: any) => {
-      world.state = { ...world.state, quizCache: quizCacheSlice.reducer(world.state.quizCache, action) };
+      world.state = { ...world.state, practiceCache: practiceCacheSlice.reducer(world.state.practiceCache, action) };
     },
   },
   '@/redux/slices': { __esModule: true, getSelectedLanguage: () => world.language },
@@ -87,6 +97,7 @@ import { choiceQuestion, CHOICE_KM } from '../../../transforms/__tests__/content
 
 const pictures = require('../../questionPictures');
 const asked: string[][] = [];
+pictures.pictureDeps.afterInteractions = async () => undefined;
 pictures.pictureDeps.prefetch = async (urls: string[]) => {
   asked.push(urls);
   return true;
@@ -149,11 +160,13 @@ const reset = () => {
   world.fail = null;
   world.hold = false;
   world.pending = null;
+  world.pendings = [];
+  world.submitted = [];
   quizTiming.copyRaceMs = 5000;
-  world.state = { quizCache: quizCacheSlice.reducer(undefined, { type: '@@init' }) };
+  world.state = { practiceCache: practiceCacheSlice.reducer(undefined, { type: '@@init' }) };
   world.practiceAnswer = { data: [practiceRow(2), practiceRow(1)] };
 };
-const cachedLen = (key: string) => (world.state.quizCache.byKey[key] ?? []).length;
+const cachedLen = (key: string) => (world.state.practiceCache.byKey[key] ?? []).length;
 const fetchOnce = async (box: any) => {
   await act(async () => {
     await box.current.fetch();
@@ -161,11 +174,11 @@ const fetchOnce = async (box: any) => {
 };
 // A cache holding one quiz, built by the real reducer (as a persisted one would be).
 const kept = (kind: 'lesson' | 'level' | 'practice', id: string, rows: any[]) =>
-  quizCacheSlice.reducer(undefined, QuizCacheActions.cacheQuiz({ kind, id, rows }));
+  (kind === 'practice' ? practiceCacheSlice : quizCacheSlice).reducer(undefined, (kind === 'practice' ? PracticeCacheActions : QuizCacheActions).cacheQuiz({ kind, id, rows }));
 const prime = (k: (typeof KINDS)[number]) => {
   // A copy from an earlier online visit: one question the server answers differently now.
   const rows = [practiceRow(7)];
-  world.state = { quizCache: kept(k.kind, k.id, rows) };
+  world.state = { practiceCache: kept(k.kind, k.id, rows) };
 };
 
 async function main() {
@@ -286,7 +299,7 @@ async function main() {
     await check(`${k.kind}: offline, the copy is read in the learner language and follows a language switch`, async () => {
       reset();
       const q = choiceQuestion(1, CHOICE_KM);
-      world.state = { quizCache: kept(k.kind, k.id, [practiceRow(1, q)]) };
+      world.state = { practiceCache: kept(k.kind, k.id, [practiceRow(1, q)]) };
       world.offline = true;
       world.language = 'km';
       const { box, rerender, unmount } = mount(k.id);
@@ -401,7 +414,7 @@ async function main() {
         world.pending!.resolve({ ok: true, data: answerOf(k, 9).data });
         await new Promise(r => setTimeout(r, 5));
       });
-      const stored = world.state.quizCache.byKey[k.key];
+      const stored = world.state.practiceCache.byKey[k.key];
       assert.deepEqual(stored.map((q: any) => q[k.orderField]), [late], 'cache refreshed');
       assert.deepEqual(ids(box, k), [keptId], 'questions on screen are not swapped');
       unmount();
@@ -474,16 +487,16 @@ async function main() {
     const { box, unmount } = mount('P1');
     await fetchOnce(box);
     await sleep(5);
-    assert.deepEqual(asked.map(a => a.sort()), [['https://media.test/pic1.png', 'https://media.test/pic2.png']]);
+    assert.deepEqual(asked.flat().sort(), ['https://media.test/pic1.png', 'https://media.test/pic2.png']);
     await fetchOnce(box);
     await sleep(5);
-    assert.equal(asked.length, 1, 'the same pictures are not asked for twice');
+    assert.equal(asked.length, 2, 'the same pictures are not asked for twice');
     unmount();
   });
 
   await check('offline, with a copy: no picture is asked for', async () => {
     reset();
-    world.state = { quizCache: kept('practice', 'P1', [withPicture(1)]) };
+    world.state = { practiceCache: kept('practice', 'P1', [withPicture(1)]) };
     world.offline = true;
     const { box, unmount } = mount('P1');
     await fetchOnce(box);
@@ -494,7 +507,7 @@ async function main() {
 
   await check('the fetch fails (with a copy): no picture is asked for', async () => {
     reset();
-    world.state = { quizCache: kept('practice', 'P1', [withPicture(1)]) };
+    world.state = { practiceCache: kept('practice', 'P1', [withPicture(1)]) };
     world.fail = { problem: 'NETWORK_ERROR' };
     const { box, unmount } = mount('P1');
     await fetchOnce(box);
@@ -505,11 +518,65 @@ async function main() {
 
   await check('a practice and a lesson quiz with one id keep separate copies', async () => {
     reset();
-    world.state = { quizCache: kept('lesson', 'SAME', [{ lessonquizquestionid: 'x' }]) };
+    world.state = { practiceCache: practiceCacheSlice.reducer(undefined, { type: '@@init' }), quizCache: kept('lesson', 'SAME', [{ lessonquizquestionid: 'x' }]) };
     const a = mount('SAME');
     await fetchOnce(a.box);
-    assert.deepEqual(Object.keys(world.state.quizCache.byKey).sort(), ['lesson:SAME', 'practice:SAME']);
+    assert.deepEqual(Object.keys(world.state.practiceCache.byKey), ['practice:SAME']);
+    assert.deepEqual(Object.keys(world.state.quizCache.byKey), ['lesson:SAME'], 'the quiz cache is untouched');
     a.unmount();
+  });
+
+  await check('practice: an answer for an earlier id that lands after a fetch for another id has started never shows', async () => {
+    reset();
+    world.hold = true;
+    const box: { current: any } = { current: null };
+    const Probe = ({ id }: { id: string }) => {
+      box.current = useQuiz(id);
+      return null;
+    };
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(h(Probe, { id: 'PA' }));
+    });
+    const first = box.current.fetch();
+    act(() => r.update(h(Probe, { id: 'PB' })));
+    const second = box.current.fetch();
+    await sleep(5);
+    assert.equal(world.pendings.length, 2, 'both requests are out');
+    // The old id answers while the new one is still pending.
+    await act(async () => {
+      world.pendings[0].resolve({ ok: true, data: { data: [practiceRow(7)] } });
+      await first;
+    });
+    assert.deepEqual(box.current.questions, [], 'the earlier id\'s rows are not shown');
+    assert.equal(box.current.status, 'loading');
+    await act(async () => {
+      world.pendings[1].resolve({ ok: true, data: { data: [practiceRow(9)] } });
+      await second;
+    });
+    assert.deepEqual(box.current.questions.map((q: any) => q.lessonpracticequestionid), ['lpq9'], 'the current id\'s rows are');
+    act(() => r.unmount());
+  });
+
+  await check('practice: a result saved from a practice answered off the saved copy is queued as a practice, with the ids it has online', async () => {
+    const payload = { starttime: 1, endtime: 2, result: [{ iscorrect: true, lessonpracticeid: 'P1', lessonpracticequestionid: 'lpq7', questionid: 'q7', tries: 1 }] };
+    const save = async (offline: boolean) => {
+      reset();
+      prime(KINDS[0]);
+      world.offline = offline;
+      const { box, unmount } = mount('P1');
+      await fetchOnce(box);
+      await act(async () => {
+        await box.current.saveResult(payload);
+      });
+      unmount();
+      return world.submitted;
+    };
+    const online = await save(false);
+    const offline = await save(true);
+    assert.equal(offline.length, 1);
+    assert.deepEqual(offline, [{ kind: 'practice', lessonId: 'P1', payload }]);
+    assert.deepEqual(offline, online, 'the same item as online');
   });
 
   console.log(`\nusePracticeOffline: ${passed} checks passed`);

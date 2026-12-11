@@ -77,6 +77,12 @@ export const pictureDeps = {
   prefetch: (urls: string[]): Promise<boolean> =>
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     require('expo-image').Image.prefetch(urls, 'memory-disk'),
+  /** Resolves once the screen the learner just opened has settled. */
+  afterInteractions: (): Promise<void> =>
+    new Promise(resolve => {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      require('react-native').InteractionManager.runAfterInteractions(() => resolve());
+    }),
 };
 
 // URLs already fetched this session, so each online focus does not re-ask for
@@ -84,7 +90,12 @@ export const pictureDeps = {
 const done = new Set<string>();
 export const resetPictureMemo = () => done.clear();
 
-/** Quietly keeps the rows' pictures on the device. Never throws, never retries. */
+/**
+ * Quietly keeps the rows' pictures on the device. Waits until the screen has
+ * settled (so it never competes with what the learner just opened), then asks
+ * for each picture on its own, so a failure forgets only that URL and the next
+ * visit asks again for just those. Never throws, never retries.
+ */
 export async function prefetchQuestionPictures(
   rows: ReadonlyArray<{ question?: unknown }>,
 ): Promise<void> {
@@ -92,8 +103,21 @@ export async function prefetchQuestionPictures(
     const urls = pictureUrlsOf(rows).filter(u => !done.has(u));
     if (urls.length === 0) return;
     urls.forEach(u => done.add(u));
-    const ok = await pictureDeps.prefetch(urls);
-    if (ok === false) urls.forEach(u => done.delete(u));
+    await pictureDeps.afterInteractions();
+    await Promise.all(
+      urls.map(url =>
+        Promise.resolve()
+          .then(() => pictureDeps.prefetch([url]))
+          .then(
+            ok => {
+              if (ok === false) done.delete(url);
+            },
+            () => {
+              done.delete(url);
+            },
+          ),
+      ),
+    );
   } catch {
     // Silent: this runs in the background with nothing to show.
   }

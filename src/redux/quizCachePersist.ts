@@ -12,8 +12,11 @@
  */
 export const QUIZ_CACHE_PERSIST_KEY = 'quizCache';
 
-export const quizCachePersistConfig = (storage: unknown) => ({
-  key: QUIZ_CACHE_PERSIST_KEY,
+/** Practices have a row of their own, so neither cache can crowd out the other. */
+export const PRACTICE_CACHE_PERSIST_KEY = 'practiceCache';
+
+const cachePersistConfig = (key: string, storage: unknown) => ({
+  key,
   version: 1,
   storage: storage as any,
   // Same reasoning as the root key (Store.ts / rootPersist.ts): redux-persist's
@@ -22,3 +25,8 @@ export const quizCachePersistConfig = (storage: unknown) => ({
   // what is on disk. Wait however long it takes; PersistGate holds the UI.
   timeout: 0,
 });
+
+export const quizCachePersistConfig = (storage: unknown) =>
+  cachePersistConfig(QUIZ_CACHE_PERSIST_KEY, storage);
+export const practiceCachePersistConfig = (storage: unknown) =>
+  cachePersistConfig(PRACTICE_CACHE_PERSIST_KEY, storage);

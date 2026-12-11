@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useApi } from '../api/ApiContext';
 import { useAppDispatch } from '@/redux';
-import { QuizCacheActions } from '@/redux/slices/QuizCacheSlice';
+import { cacheActionsFor } from '@/redux/slices/QuizCacheSlice';
 import type { QuizCacheKind } from '@/redux/slices/QuizCacheSlice';
 import { prefetchQuiz } from '../quizFetch';
 import useConnectivity from './useConnectivity';
@@ -31,9 +31,9 @@ export default function useQuizPrefetch(kind: QuizCacheKind, ids: string[]) {
         cache: (k: QuizCacheKind, id: string, rows: unknown[]) =>
           // Always dispatched: the reducer leaves the state alone for unchanged
           // rows already most recent, and otherwise only touches the order.
-          dispatch(QuizCacheActions.cacheQuiz({ kind: k, id, rows: rows as any })),
+          dispatch(cacheActionsFor(k).cacheQuiz({ kind: k, id, rows: rows as any })),
         drop: (k: QuizCacheKind, id: string) =>
-          dispatch(QuizCacheActions.removeCachedQuiz({ kind: k, id })),
+          dispatch(cacheActionsFor(k).removeCachedQuiz({ kind: k, id })),
       };
       for (const id of key.split(',')) void prefetchQuiz(api, store, kind, id);
     }, [kind, key, isOffline]),

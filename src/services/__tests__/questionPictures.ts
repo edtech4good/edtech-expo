@@ -20,10 +20,16 @@ import assert from 'node:assert/strict';
 
 // react-native itself cannot load under node; the URL helper only needs Platform.
 const rn = { Platform: { OS: 'android' } };
+// useResource (what the screens load pictures from) reads the local folder from the store.
+const stores: Record<string, unknown> = {
+  'react-redux': { __esModule: true, useSelector: (select: (s: unknown) => unknown) => select({}) },
+  '@/redux/slices': { __esModule: true, getResourcePath: () => '/local/' },
+};
 const anyModule = Module as any;
 const load = anyModule._load;
 anyModule._load = function (request: string, ...rest: unknown[]) {
   if (request === 'react-native') return rn;
+  if (request in stores) return stores[request];
   return load.call(this, request, ...rest);
 };
 
@@ -126,6 +132,23 @@ async function main() {
       'https://media.example.test/files/dog.png',
     ]);
   });
+  await check('the prefetch URL is exactly the URL the screens load the picture from (useResource)', async () => {
+    const React = require('react');
+    const TestRenderer = require('react-test-renderer');
+    const useResource = require('../hooks/useResource').default;
+    const seen: Record<string, string> = {};
+    const Probe = ({ name }: { name: string }) => {
+      seen[name] = useResource({ name }, [name]);
+      return null;
+    };
+    const names = pictures.pictureNamesOf([imageChoice, matching]);
+    assert.ok(names.length > 0);
+    TestRenderer.act(() => {
+      TestRenderer.create(React.createElement(React.Fragment, null, ...names.map((n: string) => React.createElement(Probe, { key: n, name: n }))));
+    });
+    const urls = pictures.pictureUrlsOf([imageChoice, matching]);
+    assert.deepEqual(urls.sort(), names.map((n: string) => seen[n]).sort());
+  });
   await check('a build that reads local files has no URL to prefetch', () => {
     process.env.EXPO_PUBLIC_ACCESS_TYPE = 'offline';
     assert.deepEqual(pictures.pictureUrlsOf([imageChoice]), []);
@@ -134,8 +157,16 @@ async function main() {
 
   const asked: string[][] = [];
   let outcome: 'ok' | 'false' | 'throw' | 'reject' = 'ok';
+  let failing: (url: string) => boolean = () => false;
+  let settled = true;
+  pictures.pictureDeps.afterInteractions = async () => {
+    await new Promise(r => setTimeout(r, 0));
+    settled = true;
+  };
   pictures.pictureDeps.prefetch = async (urls: string[]) => {
     asked.push(urls);
+    assert.ok(settled, 'the screen had settled before any picture was asked for');
+    if (failing(urls[0])) return false;
     if (outcome === 'throw') throw new Error('x');
     if (outcome === 'reject') return Promise.reject(new Error('x'));
     return outcome === 'ok';
@@ -143,15 +174,18 @@ async function main() {
   const fresh = () => {
     asked.length = 0;
     outcome = 'ok';
+    failing = () => false;
+    settled = false;
     pictures.resetPictureMemo();
   };
+  const flat = () => asked.flat();
 
-  await check('the prefetch asks for exactly the pictures\' URLs, in one call', async () => {
+  await check('the prefetch asks for exactly the pictures\' URLs', async () => {
     fresh();
     await pictures.prefetchQuestionPictures([imageChoice, matching]);
-    assert.equal(asked.length, 1);
+    assert.deepEqual(asked.map(a => a.length), [1, 1, 1, 1, 1], 'each picture on its own');
     assert.deepEqual(
-      asked[0].sort(),
+      flat().sort(),
       ['cat.png', 'dog.png', 'm2.png', 'pair1.png', 'pair2.png'].map(n => `https://media.example.test/files/${n}`),
     );
   });
@@ -160,8 +194,8 @@ async function main() {
     await pictures.prefetchQuestionPictures([imageChoice]);
     await pictures.prefetchQuestionPictures([imageChoice]);
     await pictures.prefetchQuestionPictures([imageChoice, questionPicture]);
-    assert.equal(asked.length, 2);
-    assert.deepEqual(asked[1], ['https://media.example.test/files/stem.png'], 'only the new one');
+    assert.equal(asked.length, 3);
+    assert.deepEqual(asked[2], ['https://media.example.test/files/stem.png'], 'only the new one');
   });
   await check('rows with no picture ask for nothing', async () => {
     fresh();
@@ -173,17 +207,47 @@ async function main() {
       fresh();
       outcome = how;
       await pictures.prefetchQuestionPictures([imageChoice]);
-      assert.equal(asked.length, 1);
+      assert.equal(asked.length, 2);
     });
   }
   await check('a failed prefetch is forgotten, so the next visit tries again (and nothing retries by itself)', async () => {
     fresh();
     outcome = 'false';
     await pictures.prefetchQuestionPictures([imageChoice]);
-    assert.equal(asked.length, 1, 'no retry on its own');
+    assert.equal(asked.length, 2, 'no retry on its own');
     outcome = 'ok';
     await pictures.prefetchQuestionPictures([imageChoice]);
-    assert.equal(asked.length, 2, 'asked again next time');
+    assert.equal(asked.length, 4, 'asked again next time');
+  });
+  await check('only the pictures that failed are asked for again', async () => {
+    fresh();
+    failing = u => u.endsWith('dog.png');
+    await pictures.prefetchQuestionPictures([imageChoice]);
+    assert.equal(asked.length, 2);
+    failing = () => false;
+    await pictures.prefetchQuestionPictures([imageChoice]);
+    assert.deepEqual(asked.slice(2), [['https://media.example.test/files/dog.png']], 'just the one that failed');
+  });
+  await check('nothing is asked for until the screen has settled', async () => {
+    fresh();
+    let release!: () => void;
+    pictures.pictureDeps.afterInteractions = () =>
+      new Promise<void>(r => {
+        release = () => {
+          settled = true;
+          r();
+        };
+      });
+    const run = pictures.prefetchQuestionPictures([imageChoice]);
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(asked.length, 0, 'still waiting for the screen');
+    release();
+    await run;
+    assert.equal(asked.length, 2);
+    pictures.pictureDeps.afterInteractions = async () => {
+      await new Promise(r => setTimeout(r, 0));
+      settled = true;
+    };
   });
 
   const dropped: unknown[] = [];
@@ -200,9 +264,8 @@ async function main() {
       wrote.length = 0;
       await prefetchQuiz(apiWith([imageChoice]), store, kind, 'X');
       assert.equal(wrote.length, 1);
-      await new Promise(r => setTimeout(r, 0));
-      assert.equal(asked.length, 1);
-      assert.equal(asked[0].length, 2);
+      await new Promise(r => setTimeout(r, 20));
+      assert.equal(asked.length, 2);
     });
   }
   await check('prefetchQuiz: nothing cached (no questions, or a failure) asks for no pictures', async () => {

@@ -4,8 +4,8 @@ import useConnectivity from './useConnectivity';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import {
+  cacheActionsFor,
   getCachedQuiz,
-  QuizCacheActions,
 } from '@/redux/slices/QuizCacheSlice';
 import type { QuizCacheKind, QuizCacheRow } from '@/redux/slices/QuizCacheSlice';
 import { overlayQuestionRows } from '@/transforms/Content';
@@ -81,9 +81,9 @@ export default function useCachedQuestions<Row extends QuizCacheRow>(
       setQuestions(rows);
       setStatus('ready');
     };
-    const drop = () => dispatch(QuizCacheActions.removeCachedQuiz({ kind, id }));
+    const drop = () => dispatch(cacheActionsFor(kind).removeCachedQuiz({ kind, id }));
     const keep = (rows: Row[]) => {
-      dispatch(QuizCacheActions.cacheQuiz({ kind, id, rows }));
+      dispatch(cacheActionsFor(kind).cacheQuiz({ kind, id, rows }));
       // The pictures too, quietly (online: a fetch just answered).
       void prefetchQuestionPictures(rows);
     };
