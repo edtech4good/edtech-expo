@@ -10,6 +10,7 @@ import {
 import { Lesson, Level, LevelDescription } from '@/models';
 import { createSlice } from '@reduxjs/toolkit';
 import { RootState } from '../Store';
+import { clearAllData } from '../CommonAction';
 
 interface Props {
   lessons: Lesson[];
@@ -49,6 +50,10 @@ export const levelSlice = createSlice({
       state.loadedLevelId = action.payload;
     },
     clear: () => initialState,
+  },
+  extraReducers: builder => {
+    // A logout must not leave this learner's list for the next learner.
+    builder.addCase(clearAllData, () => initialState);
   },
 });
 

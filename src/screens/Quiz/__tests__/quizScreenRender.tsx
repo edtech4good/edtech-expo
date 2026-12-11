@@ -496,6 +496,7 @@ async function main() {
       assert.equal(back.props.label, 'button.back');
       act(() => back.props.onPress());
       assert.equal(world.back, 1, 'the body button goes back');
+      assert.equal(r.root.findAll(n => n.props?.testID === 'quiz-unavailable-retry').length, 0, 'the quiz has no retry button');
       r.unmount();
     }
     state.isCorporate = true;

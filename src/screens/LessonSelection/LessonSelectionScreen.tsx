@@ -14,6 +14,8 @@ import {
   useNavigation,
 } from 'expo-router';
 import { useEffect, useMemo } from 'react';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
+import { goBackOrHome } from '@/screens/goBackOrHome';
 import { ScrollView, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import LessonItem from './components/LessonItem';
@@ -65,7 +67,8 @@ export default function LessonSelectionScreen() {
     (typeof params.lessonid === 'string' && params.lessonid) ||
     selectedLesson?.lessonid ||
     '';
-  const { fetch, clear, selectModule, lesson } = useLesson(lessonId);
+  const { fetch, clear, selectModule, lesson, unavailable } =
+    useLesson(lessonId);
   // Keep this lesson's quizzes on the device while online, so they still
   // open if the connection drops (quietly, once per focus).
   useQuizPrefetch(
@@ -274,6 +277,15 @@ export default function LessonSelectionScreen() {
   };
 
   if (!lessonId) return <Redirect href="/home/subjects" />;
+
+  if (_.isEmpty(lesson) && unavailable)
+    return (
+      <ContentUnavailable
+        reason={unavailable}
+        onBack={() => goBackOrHome(navigation)}
+        onRetry={() => fetch()}
+      />
+    );
 
   if (_.isEmpty(lesson))
     return isCorporate ? (

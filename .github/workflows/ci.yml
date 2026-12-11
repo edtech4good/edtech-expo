@@ -145,6 +145,9 @@ jobs:
       - name: Quizzes open offline (question cache, offline states, prefetch)
         run: yarn test:offlinequiz
 
+      - name: Home and the lists open offline (list cache, hooks, timeouts, message)
+        run: yarn test:offlinelists
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

@@ -3,6 +3,7 @@ import { memoList, overlayCourse, overlayRows } from '@/transforms/Content';
 import { Course } from '@/models';
 import { createSlice } from '@reduxjs/toolkit';
 import { RootState } from '../Store';
+import { clearAllData } from '../CommonAction';
 
 interface Props {
   courses: Course[];
@@ -25,6 +26,10 @@ export const courseSlice = createSlice({
       return state;
     },
     clear: () => initialState,
+  },
+  extraReducers: builder => {
+    // A logout must not leave this learner's list for the next learner.
+    builder.addCase(clearAllData, () => initialState);
   },
 });
 

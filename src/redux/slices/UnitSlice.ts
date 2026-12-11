@@ -3,6 +3,7 @@ import { memoList, overlayRows, overlayUnit } from '@/transforms/Content';
 import { Unit } from '@/models';
 import { createSlice } from '@reduxjs/toolkit';
 import { RootState } from '../Store';
+import { clearAllData } from '../CommonAction';
 import _ from 'lodash';
 
 interface Props {
@@ -26,6 +27,10 @@ export const unitSlice = createSlice({
       return state;
     },
     clear: () => initialState,
+  },
+  extraReducers: builder => {
+    // A logout must not leave this learner's list for the next learner.
+    builder.addCase(clearAllData, () => initialState);
   },
 });
 

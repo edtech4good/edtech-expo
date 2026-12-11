@@ -63,7 +63,7 @@ import { useTranslation } from 'react-i18next';
 import type { AnswerV1 } from '@/utils/answerV1';
 import type { SubmitOptions } from '../Practice/Corporate/types';
 import { AnnouncerProvider } from '@/components/kit/Announcer';
-import QuizUnavailable from './QuizUnavailable';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
 
 // Corporate header side slots (handoff §4, v2.1) — see PracticeScreen.tsx
 // for the full rationale; kept identical here so both screens' headers
@@ -381,7 +381,14 @@ export default function QuizScreen() {
 
   if (_.isEmpty(currentQuestion)) {
     if (status === 'needsConnection' || status === 'unavailable') {
-      return <QuizUnavailable reason={status} onBack={handleGoBack} />;
+      return (
+        <ContentUnavailable
+          reason={status}
+          messagePrefix="screen.quiz"
+          testIDPrefix="quiz-unavailable"
+          onBack={handleGoBack}
+        />
+      );
     }
     if (isCorporate) {
       return (

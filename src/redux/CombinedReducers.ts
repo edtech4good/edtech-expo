@@ -16,6 +16,7 @@ import { pendingResultSlice } from './slices/PendingResultSlice';
 import { activityProgressSlice } from './slices/ActivityProgressSlice';
 import { lessonCacheSlice } from './slices/LessonCacheSlice';
 import { quizCacheSlice } from './slices/QuizCacheSlice';
+import { listCacheSlice } from './slices/ListCacheSlice';
 import { levelStepsSlice } from './slices/LevelStepsSlice';
 import { progressSlice } from './slices/ProgressSlice';
 import { awardsSlice } from './slices/AwardsSlice';
@@ -23,12 +24,15 @@ import { awardSheetSlice } from './slices/AwardSheetSlice';
 import { certificatesSlice } from './slices/CertificatesSlice';
 
 /**
- * The root reducer. `quizCacheReducer` is the plain slice reducer unless the
- * store hands in one wrapped to persist under its own key (Store.ts).
+ * The root reducer. `quizCacheReducer` and `listCacheReducer` are the plain
+ * slice reducers unless the store hands in ones wrapped to persist under their
+ * own keys (rootPersist.ts).
  */
 export const buildReducers = (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   quizCacheReducer: Reducer<any, any> = quizCacheSlice.reducer,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  listCacheReducer: Reducer<any, any> = listCacheSlice.reducer,
 ) =>
   combineReducers({
     [authenticationSlice.name]: authenticationSlice.reducer,
@@ -36,6 +40,7 @@ export const buildReducers = (
     [lessonSlice.name]: lessonSlice.reducer,
     [lessonCacheSlice.name]: lessonCacheSlice.reducer,
     [quizCacheSlice.name]: quizCacheReducer,
+    [listCacheSlice.name]: listCacheReducer,
     [levelSlice.name]: levelSlice.reducer,
     [settingSlice.name]: settingSlice.reducer,
     [subjectSlice.name]: subjectSlice.reducer,

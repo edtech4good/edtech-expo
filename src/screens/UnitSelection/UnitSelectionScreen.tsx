@@ -6,6 +6,8 @@ import {
   SizedBox,
 } from '@/components';
 import { useEffect } from 'react';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
+import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
 import { UnitCardColors } from '@/constants';
 import { FlatList, useWindowDimensions } from 'react-native';
@@ -72,7 +74,7 @@ export default function UnitSelectionScreen() {
     (typeof params.gradeid === 'string' && params.gradeid) ||
     selectedCourse?.gradeid ||
     '';
-  const { fetch, units, selectUnit, clear } = useUnit(gradeId);
+  const { fetch, units, selectUnit, clear, unavailable } = useUnit(gradeId);
 
   const { width } = useWindowDimensions();
   const numOfColumn = useBreakpoint({
@@ -105,6 +107,15 @@ export default function UnitSelectionScreen() {
   };
 
   if (!gradeId) return <Redirect href="/home/subjects" />;
+
+  if (unavailable)
+    return (
+      <ContentUnavailable
+        reason={unavailable}
+        onBack={() => goBackOrHome(navigation)}
+        onRetry={() => fetch()}
+      />
+    );
 
   if (isCorporate) {
     return (

@@ -55,6 +55,7 @@
     "test:a11ystrings": "tsx src/locales/__tests__/a11yStrings.ts",
     "test:modulequiz": "tsx src/transforms/__tests__/levelQuiz.ts && tsx src/screens/LevelSelection/__tests__/moduleQuiz.ts && tsx src/screens/LevelSelection/__tests__/moduleQuizRender.tsx && tsx src/screens/Practice/Corporate/__tests__/scoreAtEndRender.tsx && tsx src/screens/Result/__tests__/resultMeta.ts && tsx src/screens/Quiz/__tests__/quizScreenRender.tsx && tsx src/screens/Result/__tests__/resultScreenRender.tsx && tsx src/services/hooks/__tests__/useQuizKind.tsx && tsx src/services/hooks/__tests__/useLevelStepsModuleQuiz.tsx && tsx src/services/__tests__/pendingResultsFlush.ts && tsx src/services/api/__tests__/levelQuizRoutes.ts && tsx src/services/hooks/__tests__/useLevelLoaded.tsx",
     "test:offlinequiz": "tsx src/redux/__tests__/quizCache.ts && tsx src/services/hooks/__tests__/useQuizOffline.tsx && tsx src/services/__tests__/quizPrefetch.tsx && tsx src/screens/LessonSelection/__tests__/quizPrefetchWiring.tsx",
+    "test:offlinelists": "tsx src/redux/__tests__/listCache.ts && tsx src/services/hooks/__tests__/useListsOffline.tsx && tsx src/services/api/__tests__/listTimeouts.ts && tsx src/components/ui/__tests__/contentUnavailableRender.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {
