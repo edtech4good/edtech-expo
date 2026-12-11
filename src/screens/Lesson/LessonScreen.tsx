@@ -52,6 +52,7 @@ import {
   classifyLoadError,
   hasLoadedMedia,
   mayPostNoMediaCompletion,
+  STALL_MS,
 } from './noMediaCompletion';
 import useFullScreenCleanup from './useFullScreenCleanup';
 import { planUnmountSave } from './unmountSave';
@@ -179,6 +180,46 @@ export default function LessonScreen() {
   // trigger (empty source, or the <Video> failing to load) could otherwise
   // fire more than once. See rpi-api#42.
   const completionPostedRef = React.useRef<boolean>(false);
+  // What the player may be told about, read from the latest render: an error
+  // is only the current item's when the record has loaded and its source is
+  // the one the erroring player was drawn for.
+  const latestRef = React.useRef({
+    loaded: false,
+    source: '',
+    item: lessonLearningId,
+    isOffline,
+  });
+  latestRef.current = { loaded, source, item: lessonLearningId, isOffline };
+  // The one-shot completion, sent only when a save really goes out: the record
+  // must have loaded (saveProgress does nothing before that), and a second
+  // call after one that sent is a no-op. A refused call leaves the one-shot
+  // untouched.
+  const sendCompletionOnce = () => {
+    if (!latestRef.current.loaded || completionPostedRef.current) return;
+    completionPostedRef.current = true;
+    saveProgress(0, true, 0);
+  };
+  // The player exists only for a real source of the current, loaded item.
+  const playerReady =
+    !!selectedModule &&
+    !unsupportedItem &&
+    loaded &&
+    source !== '' &&
+    learningResource?.lessonlearningid === lessonLearningId;
+  // The message in place of the screen: the record's own failure, or a load
+  // failure the player reported (or the stall watchdog below).
+  const failedReason =
+    status === 'needsConnection' || status === 'unavailable'
+      ? status
+      : loadFailure;
+  // The 30 s window for a mounted player to report loaded media.
+  const stallTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
+  const clearStallTimer = () => {
+    if (stallTimerRef.current !== null) clearTimeout(stallTimerRef.current);
+    stallTimerRef.current = null;
+  };
   // True once this learning item's player has really loaded media (a duration
   // arrived). The "no playable media" completion in onError is for an item
   // that never loaded: a reload that fails after a load (the full-screen
@@ -274,9 +315,27 @@ export default function LessonScreen() {
       completionPostedRef.current
     )
       return;
-    completionPostedRef.current = true;
-    saveProgress(0, true, 0);
+    sendCompletionOnce();
   }, [loaded, source, learningResource, lessonLearningId]);
+
+  // A player that was given a real source but never reports loaded media (a
+  // file host that accepts the connection and then says nothing raises no
+  // error at all) must not leave a spinner for ever: after STALL_MS the player
+  // is dropped for the message, with Retry, and nothing is credited. The
+  // window starts when the player is mounted for this source and item, and
+  // ends on a load, an error (the message replaces the player), an item
+  // change and unmount. A stall after the media has loaded is not watched.
+  React.useEffect(() => {
+    if (!playerReady || failedReason) return;
+    stallTimerRef.current = setTimeout(() => {
+      stallTimerRef.current = null;
+      if (everLoadedRef.current) return;
+      setLoadFailure(
+        latestRef.current.isOffline ? 'needsConnection' : 'unavailable',
+      );
+    }, STALL_MS);
+    return clearStallTimer;
+  }, [playerReady, failedReason, source, lessonLearningId]);
 
   const handleResumeProgress = () => {
     if (
@@ -431,6 +490,7 @@ export default function LessonScreen() {
     if (hasLoadedMedia(status)) {
       handoffPendingRef.current = false;
       everLoadedRef.current = true;
+      clearStallTimer();
       lastGoodDurationRef.current = (status as AVPlaybackStatusSuccess)
         .durationMillis as number;
     }
@@ -526,10 +586,6 @@ export default function LessonScreen() {
   // is nothing to play, so say so, with the way back and a way to ask again.
   // A video item with no file at all still lands on the player (status
   // 'ready', empty source) and completes on open, as before.
-  const failedReason =
-    status === 'needsConnection' || status === 'unavailable'
-      ? status
-      : loadFailure;
   if (failedReason) {
     return (
       <ContentUnavailable
@@ -563,7 +619,22 @@ export default function LessonScreen() {
     width: number;
     height: number;
     marginTop: number;
-  }) => (
+  }) => {
+    // No player until the record has loaded and gave a real source for this
+    // item: an empty-source player errors on its own (a "file not found") and
+    // that error would be read as this item's. The box keeps its place.
+    if (!playerReady)
+      return (
+        <View
+          style={{
+            width: box.width,
+            height: box.height,
+            marginTop: box.marginTop,
+          }}
+        />
+      );
+    const drawnFor = { source, item: lessonLearningId };
+    return (
     <Video
       key={source}
       ref={video}
@@ -593,6 +664,17 @@ export default function LessonScreen() {
       progressUpdateIntervalMillis={1000}
       onError={e => {
         console.log('Video Error: ', e);
+        // Only the current, loaded source's own error counts: one raised
+        // while the source was still empty, before the record arrived, or by
+        // a previous source or item, is ignored and consumes nothing.
+        const now = latestRef.current;
+        if (
+          !now.loaded ||
+          now.source === '' ||
+          now.source !== drawnFor.source ||
+          now.item !== drawnFor.item
+        )
+          return;
         // Load failure is the other "no playable media" signal (a
         // non-empty source that 404s/fails to decode) — same one-shot
         // completion as the empty-source effect above.
@@ -605,11 +687,10 @@ export default function LessonScreen() {
           // Credit only a file that is missing or undecodable and only while
           // online; a dropped connection or unreachable host earns nothing
           // and says so (see classifyLoadError).
-          if (classifyLoadError({ error: e, isOffline }) === 'missing') {
-            completionPostedRef.current = true;
-            saveProgress(0, true, 0);
+          if (classifyLoadError({ error: e, isOffline: now.isOffline }) === 'missing') {
+            sendCompletionOnce();
           } else {
-            setLoadFailure(isOffline ? 'needsConnection' : 'unavailable');
+            setLoadFailure(now.isOffline ? 'needsConnection' : 'unavailable');
           }
         }
       }}
@@ -620,7 +701,8 @@ export default function LessonScreen() {
         console.log('Loading: ', status.isLoaded);
       }}
     />
-  );
+    );
+  };
 
   // The bar stacks directly under the video instead of floating at the foot of
   // the screen in portrait and beside a permanent nav (a desktop or a tablet).

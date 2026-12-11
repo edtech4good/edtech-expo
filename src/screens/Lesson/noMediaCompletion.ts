@@ -71,3 +71,11 @@ export function classifyLoadError(state: {
     ? 'missing'
     : 'network';
 }
+
+/**
+ * How long a mounted player with a real source may go without reporting loaded
+ * media before the screen gives up and says the video is unavailable. A file
+ * host that accepts the connection and then never answers raises no player
+ * error at all.
+ */
+export const STALL_MS = 30_000;

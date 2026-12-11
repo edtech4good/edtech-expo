@@ -6,7 +6,13 @@
  *  - the lesson is flagged mounted while open and the full-screen flag is
  *    cleared on unmount (useFullScreenCleanup is called);
  *  - after the full-screen switch a "loaded, no duration" status is ignored,
- *    and leaving saves the last good position with a numeric duration.
+ *    and leaving saves the last good position with a numeric duration;
+ *  - no player until the record has loaded with a real source for the item; a
+ *    player error from an empty source, an unloaded record or a previous
+ *    source or item is ignored and spends nothing of the one-shot completion;
+ *  - a player with a real source that never reports loaded media within 30 s
+ *    gives way to the message (no credit); Retry starts a new window; a load,
+ *    an error, an item change and unmount all end the window.
  * Plain script run by `tsx` (package.json `test:fullscreen`).
  */
 import '../../../components/practices/__tests__/nativeStubs';
@@ -25,12 +31,36 @@ let videoMounts = 0;
 const saves: unknown[][] = [];
 let offline = false;
 // What useLearning says about the item's record (the player-error checks leave it 'ready').
-let learned: { source: string; loaded: boolean } = { source: 'http://media.test/clip.mp4', loaded: true };
+let learned: { source: string; loaded: boolean; item: string } = { source: 'http://media.test/clip.mp4', loaded: true, item: 'L1' };
+let videoLive = 0;
+// A clock for the 30 s stall window only: other timers are the real ones.
+const STALL = 30000;
+type FakeTimer = { fn: () => void; due: number; cleared: boolean; fired: boolean };
+let fakeNow = 0;
+let fakeTimers: FakeTimer[] = [];
+const realSetTimeout = global.setTimeout;
+const realClearTimeout = global.clearTimeout;
+(global as any).setTimeout = (fn: () => void, ms?: number, ...rest: unknown[]) => {
+  if (ms !== STALL) return (realSetTimeout as any)(fn, ms, ...rest);
+  const t: FakeTimer = { fn, due: fakeNow + STALL, cleared: false, fired: false };
+  fakeTimers.push(t);
+  return t;
+};
+(global as any).clearTimeout = (h: any) => {
+  if (h && typeof h === 'object' && 'due' in h) { h.cleared = true; return; }
+  return (realClearTimeout as any)(h);
+};
+const pending = () => fakeTimers.filter(t => !t.cleared && !t.fired);
+const advance = async (ms: number) => {
+  fakeNow += ms;
+  for (const t of pending()) if (t.due <= fakeNow) { t.fired = true; await act(async () => { t.fn(); }); }
+};
+const resetClock = () => { fakeNow = 0; fakeTimers = []; };
 let liveStatus: any = { isLoaded: true, positionMillis: 7000, durationMillis: 20000, isPlaying: false };
 
 const Video = React.forwardRef((props: any, ref: any) => {
   videoProps = props;
-  React.useEffect(() => { videoMounts += 1; }, []);
+  React.useEffect(() => { videoMounts += 1; videoLive += 1; return () => { videoLive -= 1; }; }, []);
   React.useImperativeHandle(ref, () => ({
     getStatusAsync: async () => liveStatus,
     setPositionAsync: async () => liveStatus,
@@ -75,8 +105,9 @@ const extra: Record<string, unknown> = {
       fetch: () => undefined,
       source: learned.source,
       progress: 0,
-      saveProgress: async (...a: unknown[]) => { saves.push(a); },
-      learningResource: { lessonlearningid: 'L1' },
+      // Like the real one, a save before the record has loaded goes nowhere.
+      saveProgress: async (...a: unknown[]) => { if (learned.loaded) saves.push(a); },
+      learningResource: { lessonlearningid: learned.item },
       loaded: learned.loaded,
       status: 'ready',
       clear: async () => undefined,
@@ -129,6 +160,11 @@ const ANDROID_404 = 'com.google.android.exoplayer2.upstream.HttpDataSource$Inval
 const ANDROID_UNREACHABLE = 'com.google.android.exoplayer2.upstream.HttpDataSource$HttpDataSourceException: Unable to connect to http://files.test/clip.mp4';
 const ANDROID_FORMAT = 'com.google.android.exoplayer2.source.UnrecognizedInputFormatException: None of the available extractors';
 const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n.type === ('unavailable' as any));
+
+const REAL = { source: 'http://media.test/clip.mp4', loaded: true, item: 'L1' };
+const ENOENT = 'java.io.FileNotFoundException: /clip.mp4: open failed: ENOENT (No such file or directory)';
+const CONNECT = 'java.io.IOException: java.util.concurrent.ExecutionException: java.net.ConnectException: Failed to connect to localhost/127.0.0.1:3171';
+const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { learned = next; return act(async () => { r.update(h(LessonScreen)); }); };
 
 (async () => {
   await check('a load error while offline: no credit, the needs-connection message with Back and Retry', async () => {
@@ -185,10 +221,12 @@ const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n
     await act(async () => { videoProps.onError(ANDROID_UNREACHABLE); });
     assert.equal(unavailable(r).length, 1);
     selected = { lessonlearningid: 'L2', lessonlearningname: 'Another video' };
+    learned = { ...learned, item: 'L2' };
     await act(async () => { r.update(h(LessonScreen)); });
     assert.equal(unavailable(r).length, 0, 'no message carried over');
     await act(async () => { r.unmount(); });
     selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
+    learned = { ...learned, item: 'L1' };
   });
 
   await check('an online not-found load error: credited once, as today, and no message', async () => {
@@ -200,12 +238,12 @@ const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n
   });
 
   await check('a record with no file at all still completes on open, with no message', async () => {
-    learned = { source: '', loaded: true };
+    learned = { source: '', loaded: true, item: 'L1' };
     const r = await mount();
     assert.deepEqual(saves, [[0, true, 0]]);
     assert.equal(unavailable(r).length, 0);
     await act(async () => { r.unmount(); });
-    learned = { source: 'http://media.test/clip.mp4', loaded: true };
+    learned = { ...REAL };
   });
 
   await check('an item that never loaded: onError posts the one-shot no-media completion', async () => {
@@ -312,6 +350,205 @@ const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n
     assert.equal(flat(videoProps.style).height, 390);
     assert.equal(barProps.placement, 'overlay');
     assert.equal(layoutProps.justifyContent, 'flex-start');
+  });
+
+  // The player waits for the record; an early error spends nothing.
+  await check('no player until the record has loaded with a source; an empty-source "not found" is ignored, then the real 404 credits exactly once', async () => {
+    resetClock();
+    learned = { source: '', loaded: false, item: 'L1' };
+    const r = await mount();
+    assert.equal(videoLive, 0, 'no player yet');
+    assert.equal(unavailable(r).length, 0, 'no message either');
+    // a player drawn for an empty source, as the old screen did
+    await rerender(r, { ...REAL });
+    const early = videoProps;
+    await rerender(r, { source: '', loaded: false, item: 'L1' });
+    assert.equal(videoLive, 0, 'the player is gone while the record is not loaded');
+    await act(async () => { early.onError(ENOENT); });
+    assert.deepEqual(saves, [], 'no credit');
+    assert.equal(unavailable(r).length, 0, 'no message');
+    await rerender(r, { ...REAL });
+    assert.equal(videoLive, 1, 'the player is drawn for the real source');
+    await act(async () => { videoProps.onError(ANDROID_404); videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [[0, true, 0]], 'credited once: the early error spent nothing');
+    assert.equal(unavailable(r).length, 0);
+    await act(async () => { r.unmount(); });
+    learned = { ...REAL };
+  });
+
+  await check('an empty-source error, then the real ConnectException: the message, no credit', async () => {
+    learned = { ...REAL };
+    const r = await mount();
+    const early = videoProps;
+    await rerender(r, { source: '', loaded: false, item: 'L1' });
+    await act(async () => { early.onError(ENOENT); });
+    assert.equal(unavailable(r).length, 0);
+    await rerender(r, { ...REAL });
+    await act(async () => { videoProps.onError(CONNECT); });
+    assert.deepEqual(saves, []);
+    assert.equal(unavailable(r)[0].props.reason, 'unavailable');
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('an early error does not spend the one-shot: a record with no file still completes once', async () => {
+    learned = { ...REAL };
+    const r = await mount();
+    const early = videoProps;
+    await rerender(r, { source: '', loaded: false, item: 'L1' });
+    await act(async () => { early.onError(ENOENT); });
+    await rerender(r, { source: '', loaded: true, item: 'L1' });
+    assert.deepEqual(saves, [[0, true, 0]]);
+    await act(async () => { r.unmount(); });
+    learned = { ...REAL };
+  });
+
+  await check('an error while the record is being fetched again (same source, not loaded) is ignored and spends nothing', async () => {
+    learned = { ...REAL };
+    const r = await mount();
+    const old = videoProps;
+    await rerender(r, { ...REAL, loaded: false });
+    assert.equal(videoLive, 0, 'no player while the record is not loaded');
+    await act(async () => { old.onError(ANDROID_404); });
+    assert.deepEqual(saves, []);
+    await rerender(r, { ...REAL });
+    await act(async () => { videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [[0, true, 0]], 'the one-shot was still there');
+    await act(async () => { r.unmount(); });
+    learned = { ...REAL };
+  });
+
+  await check('an error from a previous source is ignored; the new source credits its own 404', async () => {
+    learned = { ...REAL };
+    const r = await mount();
+    const old = videoProps;
+    await rerender(r, { ...REAL, source: 'http://media.test/other.mp4' });
+    await act(async () => { old.onError(ANDROID_404); });
+    assert.deepEqual(saves, []);
+    await act(async () => { videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [[0, true, 0]]);
+    await act(async () => { r.unmount(); });
+    learned = { ...REAL };
+  });
+
+  await check('an error from a previous item (same file name) is ignored', async () => {
+    learned = { ...REAL };
+    const r = await mount();
+    const old = videoProps;
+    selected = { lessonlearningid: 'L2', lessonlearningname: 'Another video' };
+    await rerender(r, { ...REAL, item: 'L2' });
+    await act(async () => { old.onError(CONNECT); });
+    assert.equal(unavailable(r).length, 0, 'no message from the old item');
+    await act(async () => { old.onError(ANDROID_404); });
+    assert.deepEqual(saves, [], 'no credit from the old item');
+    await act(async () => { r.unmount(); });
+    selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
+    learned = { ...REAL };
+  });
+
+  // The stall watchdog.
+  await check('no load within 30 s: the unavailable message, no credit', async () => {
+    resetClock();
+    const r = await mount();
+    assert.equal(pending().length, 1, 'one window started');
+    await advance(29999);
+    assert.equal(unavailable(r).length, 0);
+    await advance(1);
+    assert.equal(unavailable(r).length, 1);
+    assert.equal(unavailable(r)[0].props.reason, 'unavailable');
+    assert.equal(videoLive, 0, 'the player is unmounted');
+    assert.deepEqual(saves, []);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('no load within 30 s while offline: the needs-connection message', async () => {
+    resetClock();
+    offline = true;
+    const r = await mount();
+    await advance(30000);
+    assert.equal(unavailable(r)[0].props.reason, 'needsConnection');
+    assert.deepEqual(saves, []);
+    await act(async () => { r.unmount(); });
+    offline = false;
+  });
+
+  await check('loaded at 29 s: no message, and nothing left to fire', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(29000);
+    await status({ isLoaded: true, positionMillis: 0, durationMillis: 20000, isPlaying: false });
+    assert.equal(pending().length, 0, 'the window is closed');
+    await advance(60000);
+    assert.equal(unavailable(r).length, 0);
+    assert.equal(videoLive, 1);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('a stall after the media loaded is not watched: nothing starts or fires mid-play', async () => {
+    resetClock();
+    const r = await mount();
+    await status({ isLoaded: true, positionMillis: 0, durationMillis: 20000, isPlaying: true });
+    await status({ isLoaded: true, positionMillis: 5000, durationMillis: 20000, isPlaying: false, isBuffering: true });
+    await advance(120000);
+    assert.equal(unavailable(r).length, 0);
+    assert.deepEqual(saves, []);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('Retry after a stall mounts the player and starts a fresh 30 s window', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(30000);
+    assert.equal(unavailable(r).length, 1);
+    assert.equal(pending().length, 0);
+    await act(async () => { unavailable(r)[0].props.onRetry(); });
+    assert.equal(unavailable(r).length, 0);
+    assert.equal(videoLive, 1, 'the player is back');
+    assert.equal(pending().length, 1, 'a new window');
+    await advance(29999);
+    assert.equal(unavailable(r).length, 0, 'the old window is not reused');
+    await advance(1);
+    assert.equal(unavailable(r).length, 1);
+    assert.deepEqual(saves, []);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('an error ends the window; unmount ends it', async () => {
+    resetClock();
+    let r = await mount();
+    await act(async () => { videoProps.onError(CONNECT); });
+    assert.equal(pending().length, 0);
+    await act(async () => { r.unmount(); });
+    resetClock();
+    r = await mount();
+    assert.equal(pending().length, 1);
+    await act(async () => { r.unmount(); });
+    assert.equal(pending().length, 0, 'cleared on unmount');
+  });
+
+  await check('an item change ends the old window and starts a new one', async () => {
+    resetClock();
+    const r = await mount();
+    const first = pending()[0];
+    selected = { lessonlearningid: 'L2', lessonlearningname: 'Another video' };
+    await rerender(r, { ...REAL, source: 'http://media.test/two.mp4', item: 'L2' });
+    assert.equal(first.cleared, true, 'the old window is cleared');
+    assert.equal(pending().length, 1, 'a new one');
+    await advance(29999);
+    assert.equal(unavailable(r).length, 0);
+    await advance(1);
+    assert.equal(unavailable(r).length, 1);
+    await act(async () => { r.unmount(); });
+    selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
+    learned = { ...REAL };
+  });
+
+  await check('a record with no file starts no window', async () => {
+    resetClock();
+    learned = { source: '', loaded: true, item: 'L1' };
+    const r = await mount();
+    assert.equal(pending().length, 0);
+    await act(async () => { r.unmount(); });
+    learned = { ...REAL };
   });
 
   console.log(`${passed} checks passed`);

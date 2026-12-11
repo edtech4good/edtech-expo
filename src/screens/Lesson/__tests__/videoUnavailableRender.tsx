@@ -5,8 +5,8 @@
  *  - 'needsConnection' and 'unavailable' each draw the message with the
  *    `screen.offline.<reason>` string, and no player;
  *  - Back leaves the screen on the first tap; Retry fetches again;
- *  - while loading, and once ready, the player shows and the message does not
- *    (a video item with no file still lands on the player).
+ *  - while loading there is neither the message nor a player; once the record
+ *    has a real source the player shows and the message does not.
  * Plain script run by `tsx` (package.json `test:offlinepolish`).
  */
 import '../../../components/practices/__tests__/nativeStubs';
@@ -18,7 +18,7 @@ const h = React.createElement;
 const RN = require('react-native-web');
 const Pass = (p: any) => h(RN.View, null, p.children);
 
-const world = { status: 'loading' as string, fetches: 0, backs: 0 };
+const world = { status: 'loading' as string, fetches: 0, backs: 0, record: false };
 let videoDrawn = 0;
 const Video = React.forwardRef((_props: any, _ref: any) => {
   videoDrawn += 1;
@@ -62,11 +62,11 @@ const extra: Record<string, unknown> = {
     OfflineBannerHeightContext: React.createContext(0),
     useLearning: () => ({
       fetch: () => { world.fetches += 1; },
-      source: '',
+      source: world.record ? 'http://media.test/clip.mp4' : '',
       progress: 0,
       saveProgress: async () => undefined,
-      learningResource: undefined,
-      loaded: false,
+      learningResource: world.record ? { lessonlearningid: 'L1' } : undefined,
+      loaded: world.record,
       status: world.status,
       clear: async () => undefined,
     }),
@@ -108,6 +108,7 @@ async function check(name: string, fn: () => Promise<void>) {
 }
 const mount = async (status: string) => {
   world.status = status;
+  world.record = status === 'ready';
   world.fetches = 0;
   world.backs = 0;
   videoDrawn = 0;
@@ -150,14 +151,19 @@ const textOf = (n: any): string => (n.children as any[]).map(c => (typeof c === 
     await act(async () => { r.unmount(); });
   });
 
-  for (const ok of ['loading', 'ready']) {
-    await check(`${ok}: the player is drawn and the message is not`, async () => {
-      const r = await mount(ok);
-      assert.equal(find(r, 'video-unavailable').length, 0);
-      assert.equal(videoDrawn > 0, true);
-      await act(async () => { r.unmount(); });
-    });
-  }
+  await check('loading: no message and no player yet (the player waits for the record)', async () => {
+    const r = await mount('loading');
+    assert.equal(find(r, 'video-unavailable').length, 0);
+    assert.equal(videoDrawn, 0);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('ready with a real source: the player is drawn and the message is not', async () => {
+    const r = await mount('ready');
+    assert.equal(find(r, 'video-unavailable').length, 0);
+    assert.equal(videoDrawn > 0, true);
+    await act(async () => { r.unmount(); });
+  });
 
   console.log(`\nvideoUnavailableRender: ${passed} checks passed`);
   process.exit(0);
