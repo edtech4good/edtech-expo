@@ -7,6 +7,7 @@ export * from './LevelSlice';
 export * from './LessonSlice';
 export * from './LessonCacheSlice';
 export * from './QuizCacheSlice';
+export * from './ListCacheSlice';
 export * from './LevelStepsSlice';
 export * from './ResultSlice';
 export * from './SelectionSlice';

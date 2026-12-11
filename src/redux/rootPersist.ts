@@ -4,11 +4,14 @@ import { buildReducers } from './CombinedReducers';
 import { persistWhitelist } from './persistWhitelist';
 import { quizCachePersistConfig } from './quizCachePersist';
 import { quizCacheSlice } from './slices/QuizCacheSlice';
+import { listCachePersistConfig } from './listCachePersist';
+import { listCacheSlice } from './slices/ListCacheSlice';
 
 /**
  * The store's reducer: the root persisted blob (the whitelisted slices) with
- * the quiz cache nested under its OWN persist key (quizCachePersist.ts), so
- * the bulky cache can never grow or break the root blob that holds the
+ * the quiz cache and the list cache nested under their OWN persist keys
+ * (quizCachePersist.ts, listCachePersist.ts), so the bulky caches can never
+ * grow or break the root blob that holds the
  * session and the unsent results. Free of native imports so a test can build
  * it over an in-memory storage; Store.ts supplies AsyncStorage and the auth
  * transform.
@@ -36,5 +39,6 @@ export const buildRootReducer = (
     },
     buildReducers(
       persistReducer(quizCachePersistConfig(storage), quizCacheSlice.reducer),
+      persistReducer(listCachePersistConfig(storage), listCacheSlice.reducer),
     ) as any,
   );
