@@ -41,9 +41,11 @@ const scenario: {
   };
   /** The levelid whose lessons are held (the hook's lessonsLoadedFor); `level` is null throughout, as for a level with no quiz row. */
   loadedFor: string | undefined;
+  /** The lessons whose lesson quiz is done with its result still queued (the hook's lessonQuizUnsyncedFor). */
+  unsyncedLessons: string[];
   navigated: unknown[];
   translate: (key: string, o?: Record<string, unknown>) => string;
-} = { lessons: [], moduleQuiz: null, loadedFor: 'L1', navigated: [], translate: keyT };
+} = { lessons: [], moduleQuiz: null, loadedFor: 'L1', unsyncedLessons: [], navigated: [], translate: keyT };
 
 const lesson = (n: number, completed: boolean) => ({
   lessonid: `ls${n}`,
@@ -62,6 +64,7 @@ services.useLevel = () => ({
 });
 services.useLevelSteps = () => ({
   stepsFor: () => undefined,
+  lessonQuizUnsyncedFor: (lessonid: string) => scenario.unsyncedLessons.includes(lessonid),
   moduleQuiz: scenario.moduleQuiz,
 });
 // The router records navigations; everything else keeps the harness's stand-in.
@@ -124,6 +127,7 @@ const reset = () => {
   scenario.lessons = [lesson(1, true), lesson(2, false)];
   scenario.moduleQuiz = quiz();
   scenario.loadedFor = 'L1';
+  scenario.unsyncedLessons = [];
   scenario.navigated = [];
   scenario.translate = keyT;
   state.isCorporate = true;
@@ -317,6 +321,34 @@ check('a synced pass shows no amber badge', () => {
   scenario.moduleQuiz = quiz({ status: 'done', bestPercentage: 85, unsynced: false });
   const r = draw();
   assert.equal(byTestId(r, 'unsynced-badge').length, 0);
+});
+
+check('a done lesson whose lesson quiz is queued: the amber badge on that row, and not on another', () => {
+  reset();
+  scenario.lessons = [lesson(1, true), lesson(2, true)];
+  scenario.moduleQuiz = null;
+  scenario.unsyncedLessons = ['ls1'];
+  const r = draw();
+  const badgesIn = (id: string) => byTestId(r, id)[0].findAll(n => n.props?.['data-testid'] === 'unsynced-badge').length;
+  assert.equal(badgesIn('lesson-row-ls1'), 1);
+  assert.equal(badgesIn('lesson-row-ls2'), 0);
+  assert.equal(byTestId(r, 'unsynced-badge').length, 1);
+});
+
+check('the badge is gone once the result has synced', () => {
+  reset();
+  scenario.lessons = [lesson(1, true)];
+  scenario.moduleQuiz = null;
+  scenario.unsyncedLessons = [];
+  assert.equal(byTestId(draw(), 'unsynced-badge').length, 0);
+});
+
+check('a lesson not done shows no badge even with a result queued (as the module quiz row)', () => {
+  reset();
+  scenario.lessons = [lesson(1, false)];
+  scenario.moduleQuiz = null;
+  scenario.unsyncedLessons = ['ls1'];
+  assert.equal(byTestId(draw(), 'unsynced-badge').length, 0);
 });
 
 check('Khmer: long status, count and footer strings are drawn whole, wrapping, with no fixed height or letter spacing', () => {

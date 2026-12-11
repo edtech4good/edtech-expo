@@ -39,7 +39,7 @@ services.useActivityProgress = () => ({
   questionCountFor: () => 0,
   unsyncedFor: () => false,
 });
-services.useLevelSteps = () => ({ stepsFor: () => undefined, moduleQuiz: scenario.moduleQuiz });
+services.useLevelSteps = () => ({ stepsFor: () => undefined, lessonQuizUnsyncedFor: () => false, moduleQuiz: scenario.moduleQuiz });
 const baseRouter = extra['expo-router'] as any;
 extra['expo-router'] = {
   ...baseRouter,

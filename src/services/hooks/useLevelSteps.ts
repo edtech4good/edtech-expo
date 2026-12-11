@@ -14,6 +14,7 @@ import {
 import type { LessonStepDotsProps, StepInfo } from '@/components/ui';
 import {
   hasQueuedModuleQuiz,
+  isLessonQuizUnsynced,
   isModuleQuizUnsynced,
   moduleQuizDisplay,
   type ModuleQuizState,
@@ -123,6 +124,22 @@ export default function useLevelSteps(levelId: string) {
     [structure, entries],
   );
 
+  // A lesson whose quiz is done on this device, its result still queued for
+  // this learner (the module screen's amber "saved, not sent" badge).
+  const lessonQuizUnsyncedFor = useCallback(
+    (lessonid: string): boolean => {
+      const quizIds = structure?.lessons[lessonid]?.quizIds;
+      if (!quizIds || quizIds.length === 0) return false;
+      return isLessonQuizUnsynced(
+        pendingResults,
+        quizIds,
+        userId,
+        quizId => entries[quizId]?.status,
+      );
+    },
+    [structure, entries, pendingResults, userId],
+  );
+
   const levelQuizEntry = levelId ? entries[levelId] : undefined;
   const shown = moduleQuizDisplay(
     levelQuizEntry,
@@ -145,6 +162,7 @@ export default function useLevelSteps(levelId: string) {
   return {
     fetchLevelSteps,
     stepsFor,
+    lessonQuizUnsyncedFor,
     moduleQuiz,
   };
 }

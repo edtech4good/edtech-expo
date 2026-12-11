@@ -179,6 +179,33 @@ export function isModuleQuizUnsynced(
   );
 }
 
+/**
+ * Whether a lesson's quiz is done on this device with its result still in the
+ * offline queue: the same rule as the module quiz's and a lesson step's. The
+ * queue keys a lesson quiz result (kind 'quiz') by the lessonquizid, so a
+ * lesson is matched to its queued result through the quiz ids of its cached
+ * structure, never through the lesson's own id. `statusOf` is the merged
+ * server and on-device status of a quiz (activityProgress); a failed attempt
+ * is not done, so it never shows the badge.
+ */
+export function isLessonQuizUnsynced(
+  pending: ReadonlyArray<{ kind: string; lessonId: string; ownerId: string | null }>,
+  quizIds: readonly string[],
+  userId: string | null,
+  statusOf: (quizId: string) => ActivityStatus | undefined,
+): boolean {
+  return quizIds.some(
+    quizId =>
+      statusOf(quizId) === 'done' &&
+      pending.some(
+        item =>
+          item.kind === 'quiz' &&
+          item.lessonId === quizId &&
+          item.ownerId === userId,
+      ),
+  );
+}
+
 /** What a finished attempt writes on the device before the server confirms it. */
 export function localAttemptStatus(percentage: number): {
   status: ActivityStatus;

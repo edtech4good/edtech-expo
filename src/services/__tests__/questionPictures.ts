@@ -41,8 +41,17 @@ process.on('unhandledRejection', e => {
   process.exit(1);
 });
 
+// A prefetch that never settles must fail the run, not end it quietly (node
+// exits 0 when nothing is left to run).
+let running = '(none yet)';
+setTimeout(() => {
+  console.error(`TIMEOUT: a check never settled: ${running}`);
+  process.exit(1);
+}, 60000);
+
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
+  running = name;
   try {
     await fn();
     passed += 1;
@@ -258,6 +267,39 @@ async function main() {
       await new Promise(r => setTimeout(r, 0));
       settled = true;
     };
+  });
+
+  await check('a screen that never settles: the pictures are asked for after the wait, not left until a relaunch', async () => {
+    fresh();
+    const wait = pictures.pictureTiming.interactionWaitMs;
+    assert.equal(wait, 2000, 'about 2 s by default');
+    pictures.pictureTiming.interactionWaitMs = 30;
+    pictures.pictureDeps.afterInteractions = () => new Promise<void>(() => undefined); // never resolves
+    const started = Date.now();
+    const run = pictures.prefetchQuestionPictures([imageChoice]);
+    await new Promise(r => setTimeout(r, 5));
+    assert.equal(asked.length, 0, 'not before the wait is up');
+    settled = true;
+    await run;
+    assert.equal(asked.length, 2, 'asked for both pictures');
+    assert.ok(Date.now() - started >= 25, 'only after the wait');
+    // A later visit does not ask again: they were asked for this time.
+    await pictures.prefetchQuestionPictures([imageChoice]);
+    assert.equal(asked.length, 2);
+    pictures.pictureTiming.interactionWaitMs = wait;
+    pictures.pictureDeps.afterInteractions = async () => {
+      await new Promise(r => setTimeout(r, 0));
+      settled = true;
+    };
+  });
+  await check('a screen that settles first does not wait out the timer', async () => {
+    fresh();
+    pictures.pictureTiming.interactionWaitMs = 5000;
+    const started = Date.now();
+    await pictures.prefetchQuestionPictures([imageChoice]);
+    assert.ok(Date.now() - started < 1000, 'returned long before 5 s');
+    assert.equal(asked.length, 2);
+    pictures.pictureTiming.interactionWaitMs = 2000;
   });
 
   const dropped: unknown[] = [];
