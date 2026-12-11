@@ -85,6 +85,28 @@ export const pictureDeps = {
     }),
 };
 
+/**
+ * How long the prefetch waits for the screen to settle before asking anyway.
+ * An interaction handle that never clears (an animation left running) would
+ * otherwise keep the pictures from ever being asked for, and their URLs are
+ * already marked done, so they would stay un-fetched until a relaunch. A plain
+ * object so a test can shorten it.
+ */
+export const pictureTiming = { interactionWaitMs: 2000 };
+
+/** Settles when the screen has, or after `interactionWaitMs`, whichever is first. */
+async function settledOrTimedOut(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gaveUp = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, pictureTiming.interactionWaitMs);
+  });
+  try {
+    await Promise.race([pictureDeps.afterInteractions(), gaveUp]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 // URLs already fetched this session, so each online focus does not re-ask for
 // the same pictures. A failed one is forgotten and tried again next time.
 const done = new Set<string>();
@@ -103,7 +125,7 @@ export async function prefetchQuestionPictures(
     const urls = pictureUrlsOf(rows).filter(u => !done.has(u));
     if (urls.length === 0) return;
     urls.forEach(u => done.add(u));
-    await pictureDeps.afterInteractions();
+    await settledOrTimedOut();
     await Promise.all(
       urls.map(url =>
         Promise.resolve()
