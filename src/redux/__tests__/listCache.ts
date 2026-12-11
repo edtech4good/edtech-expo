@@ -180,6 +180,31 @@ check('a missing owner, parent or non-list payload is never stored', () => {
   assert.equal(s, before);
 });
 
+check('forgetting a list drops that one entry, its place in the order and its size; nothing else', () => {
+  let s = cc(undefined, 'A', 'cur1', courses(2));
+  s = cc(s, 'A', 'cur2', courses(1));
+  s = cu(s, 'A', 'g1', units(2));
+  s = cl(s, 'A', 'lv1', levelPayload(2));
+  s = cl(s, 'A', 'lv2', levelPayload(1));
+  s = cc(s, 'B', 'cur1', courses(3));
+  s = reduce(s, ListCacheActions.forgetCourses({ ownerId: 'A', curriculumId: 'cur1' }));
+  s = reduce(s, ListCacheActions.forgetUnits({ ownerId: 'A', courseId: 'g1' }));
+  s = reduce(s, ListCacheActions.forgetLevel({ ownerId: 'A', unitId: 'lv1' }));
+  assert.equal(getCachedCourses('A', 'cur1')(root(s)), undefined);
+  assert.equal(getCachedUnits('A', 'g1')(root(s)), undefined);
+  assert.equal(getCachedLevel('A', 'lv1')(root(s)), undefined);
+  assert.ok(getCachedCourses('A', 'cur2')(root(s)), 'a sibling stays');
+  assert.ok(getCachedLevel('A', 'lv2')(root(s)), 'a sibling module stays');
+  assert.equal(getCachedCourses('B', 'cur1')(root(s))?.length, 3, 'another learner\'s copy stays');
+  assert.deepEqual(s.byUser.A.order.courses, ['cur2']);
+  assert.deepEqual(s.byUser.A.order.levels, ['lv2']);
+  assert.deepEqual(Object.keys(s.byUser.A.levelSizes), ['lv2'], 'its size is forgotten too');
+  // Forgetting what is not there changes nothing.
+  const same = reduce(s, ListCacheActions.forgetLevel({ ownerId: 'A', unitId: 'nope' }));
+  assert.equal(same, s);
+  assert.equal(reduce(s, ListCacheActions.forgetCourses({ ownerId: 'Z', curriculumId: 'cur1' })), s);
+});
+
 check('the cache survives a logout (clearAllData), as the library does', () => {
   let s = cs(undefined, 'A', subjects(2));
   s = cl(s, 'A', 'lv1');
