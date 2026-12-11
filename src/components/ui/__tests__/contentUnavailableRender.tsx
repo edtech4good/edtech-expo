@@ -73,6 +73,8 @@ services.useLesson = () => ({
 services.useActivityProgress = () => ({ statusFor: () => 'todo', questionCountFor: () => 0, unsyncedFor: () => false });
 services.useLevelSteps = () => ({ stepsFor: () => undefined, moduleQuiz: null });
 
+const focusListeners = new Set<() => void>();
+const fireFocus = () => act(() => focusListeners.forEach(f => f()));
 const base = extra['expo-router'] as any;
 extra['expo-router'] = {
   ...base,
@@ -83,11 +85,20 @@ extra['expo-router'] = {
     },
     replace: (to: unknown) => world.replaced.push(to),
   },
-  // Runs the callback once on mount, as the router does when the screen is focused.
+  // Runs the callback on mount (the first focus) and again whenever the test calls
+  // `fireFocus()` (the screen regaining focus), as the router does.
   useFocusEffect: (cb: () => unknown) => {
     React.useEffect(() => {
-      const off = cb();
-      return typeof off === 'function' ? (off as () => void) : undefined;
+      let off = cb();
+      const again = () => {
+        if (typeof off === 'function') (off as () => void)();
+        off = cb();
+      };
+      focusListeners.add(again);
+      return () => {
+        focusListeners.delete(again);
+        if (typeof off === 'function') (off as () => void)();
+      };
     }, []);
   },
   useLocalSearchParams: () => ({ lessonid: 'ls1', levelid: 'L1', curriculumid: 'c1', gradeid: 'g1' }),
@@ -208,8 +219,14 @@ for (const [label, path, hasBack] of SCREENS) {
 check('Home fetches when it is focused', () => {
   reset(null, true);
   const r = render(h(require('../../../screens/SubjectSelection/SubjectSelectionScreen').default));
-  assert.ok(world.fetched >= 1, 'a fetch on focus');
+  assert.equal(world.fetched, 1, 'a curricula fetch on the first focus');
+  fireFocus();
+  assert.equal(world.fetched, 2, 'and another each time Home regains focus');
+  fireFocus();
+  assert.equal(world.fetched, 3);
   r.unmount();
+  fireFocus();
+  assert.equal(world.fetched, 3, 'nothing once it is gone');
 });
 
 check('the reason strings exist in English and in Khmer (placeholder), and the quiz strings are untouched', () => {

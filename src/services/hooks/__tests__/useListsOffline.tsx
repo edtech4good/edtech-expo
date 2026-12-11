@@ -504,13 +504,27 @@ async function main() {
         world.answer = () => failure('NETWORK_ERROR');
         const b = variant === 'screen left' ? mount(k.hook, k.arg) : a;
         if (variant !== 'screen left') a.rerender();
+        if (variant !== 'screen left') {
+          // The same screen, now B's: A's answer lands BEFORE B's own fetch, so nothing
+          // but the same-learner check stands between A's rows and B's screen.
+          await act(async () => {
+            world.pending[0].resolve(k.answerWith(k.rows(3, 'a')));
+            await new Promise(r => setTimeout(r, 0));
+          });
+          b.rerender();
+          assert.equal(k.live(), 0, `${variant}: A's early late answer does not fill the live list`);
+          assert.equal(k.shown(b.box.current), 0, `${variant}: nor B's screen`);
+          assert.equal(k.saved('B'), undefined, `${variant}: nor B's saved copy`);
+        }
         await fetchOnce(b);
         assert.equal(k.shown(b.box.current), 0, `${variant}: B starts with nothing`);
-        // A's answer arrives late.
-        await act(async () => {
-          world.pending[0].resolve(k.answerWith(k.rows(3, 'a')));
-          await new Promise(r => setTimeout(r, 0));
-        });
+        // A's answer arrives late (for the same-screen variant it already did).
+        if (variant === 'screen left') {
+          await act(async () => {
+            world.pending[0].resolve(k.answerWith(k.rows(3, 'a')));
+            await new Promise(r => setTimeout(r, 0));
+          });
+        }
         b.rerender();
         assert.equal(k.live(), 0, `${variant}: the live list is not filled with A's rows`);
         assert.equal(k.shown(b.box.current), 0, `${variant}: B's screen shows none`);
