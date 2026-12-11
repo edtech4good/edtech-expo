@@ -224,7 +224,7 @@ check('Home fetches when it is focused', () => {
   assert.equal(world.fetched, 2, 'and another each time Home regains focus');
   fireFocus();
   assert.equal(world.fetched, 3);
-  r.unmount();
+  act(() => r.unmount());
   fireFocus();
   assert.equal(world.fetched, 3, 'nothing once it is gone');
 });
