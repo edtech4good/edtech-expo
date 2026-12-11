@@ -75,6 +75,14 @@ export default function LessonScreen() {
   const [loadFailure, setLoadFailure] = React.useState<
     null | 'needsConnection' | 'unavailable'
   >(null);
+  // Set by the stall watchdog: the message shows OVER a player that is still
+  // mounted and still loading (a slow line may yet deliver it). A load takes
+  // the message away; Retry remounts the player (`attempt`) and starts a new
+  // window.
+  const [stalled, setStalled] = React.useState<
+    null | 'needsConnection' | 'unavailable'
+  >(null);
+  const [attempt, setAttempt] = React.useState(0);
   const controllerOpacity = React.useMemo(() => new Animated.Value(1), []);
   // The custom bar (VideoControl) is rendered on Android and web; iOS keeps
   // its native controls, so it gets neither the inline bar nor our button.
@@ -285,6 +293,7 @@ export default function LessonScreen() {
     completionPostedRef.current = false;
     // The previous item's load-failure message must not greet the new item.
     setLoadFailure(null);
+    setStalled(null);
     everLoadedRef.current = false;
     lastGoodDurationRef.current = null;
     fetch();
@@ -296,7 +305,10 @@ export default function LessonScreen() {
 
   React.useEffect(() => {
     handleResumeProgress();
-  }, [learningResource, video.current]);
+    // playerReady: the player mounts one render after the record lands, and
+    // `video.current` is still null while that render is made; the effect
+    // must run again after the commit that attaches the ref.
+  }, [learningResource, video.current, playerReady]);
 
   React.useEffect(() => {
     // `loaded` (useLearning) only flips true after THIS lessonLearningId's
@@ -320,22 +332,26 @@ export default function LessonScreen() {
 
   // A player that was given a real source but never reports loaded media (a
   // file host that accepts the connection and then says nothing raises no
-  // error at all) must not leave a spinner for ever: after STALL_MS the player
-  // is dropped for the message, with Retry, and nothing is credited. The
-  // window starts when the player is mounted for this source and item, and
-  // ends on a load, an error (the message replaces the player), an item
+  // error at all) must not leave a spinner for ever: after STALL_MS the
+  // message shows over the player, with Back and Retry, and nothing is
+  // credited. The player stays mounted and loading underneath: on a slow line
+  // it may still arrive, and then the message goes and playback carries on.
+  // The window starts when the player is mounted for this source and item,
+  // and ends on a load, an error (the message replaces the player), an item
   // change and unmount. A stall after the media has loaded is not watched.
+  // Limit: "loaded" means a finite duration (hasLoadedMedia), so a web stream
+  // of unknown (infinite) duration would trip this; today's content is MP4.
   React.useEffect(() => {
     if (!playerReady || failedReason) return;
     stallTimerRef.current = setTimeout(() => {
       stallTimerRef.current = null;
       if (everLoadedRef.current) return;
-      setLoadFailure(
+      setStalled(
         latestRef.current.isOffline ? 'needsConnection' : 'unavailable',
       );
     }, STALL_MS);
     return clearStallTimer;
-  }, [playerReady, failedReason, source, lessonLearningId]);
+  }, [playerReady, failedReason, source, lessonLearningId, attempt]);
 
   const handleResumeProgress = () => {
     if (
@@ -491,6 +507,7 @@ export default function LessonScreen() {
       handoffPendingRef.current = false;
       everLoadedRef.current = true;
       clearStallTimer();
+      setStalled(null);
       lastGoodDurationRef.current = (status as AVPlaybackStatusSuccess)
         .durationMillis as number;
     }
@@ -595,6 +612,7 @@ export default function LessonScreen() {
         onRetry={() => {
           // The player is mounted afresh once the message is gone.
           setLoadFailure(null);
+          setStalled(null);
           if (status !== 'ready' && status !== 'loading') void fetch();
         }}
       />
@@ -636,7 +654,7 @@ export default function LessonScreen() {
     const drawnFor = { source, item: lessonLearningId };
     return (
     <Video
-      key={source}
+      key={`${source}#${attempt}`}
       ref={video}
       style={{
         width: box.width,
@@ -689,6 +707,7 @@ export default function LessonScreen() {
           // and says so (see classifyLoadError).
           if (classifyLoadError({ error: e, isOffline: now.isOffline }) === 'missing') {
             sendCompletionOnce();
+            setStalled(null);
           } else {
             setLoadFailure(now.isOffline ? 'needsConnection' : 'unavailable');
           }
@@ -717,6 +736,7 @@ export default function LessonScreen() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <LayoutScrollView
       backgroundColor={canvasColor}
       justifyContent={canvasJustify}>
@@ -783,5 +803,27 @@ export default function LessonScreen() {
       )}
       {renderResumeModal()}
     </LayoutScrollView>
+    {stalled && !fullScreen && (
+      <View
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: theme.colors.background,
+        }}>
+        <ContentUnavailable
+          reason={stalled}
+          testIDPrefix="video-unavailable"
+          onBack={handleClose}
+          onRetry={() => {
+            setStalled(null);
+            setAttempt(n => n + 1);
+          }}
+        />
+      </View>
+    )}
+    </View>
   );
 }

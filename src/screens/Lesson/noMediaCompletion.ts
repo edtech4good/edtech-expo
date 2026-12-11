@@ -74,8 +74,10 @@ export function classifyLoadError(state: {
 
 /**
  * How long a mounted player with a real source may go without reporting loaded
- * media before the screen gives up and says the video is unavailable. A file
+ * media before the screen says the video is unavailable (60 s: ExoPlayer first
+ * reports ready after the MP4 index plus a few seconds of buffer, which a 2G
+ * line can take longer than 30 s to deliver). A file
  * host that accepts the connection and then never answers raises no player
  * error at all.
  */
-export const STALL_MS = 30_000;
+export const STALL_MS = 60_000;

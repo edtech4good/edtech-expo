@@ -10,9 +10,12 @@
  *  - no player until the record has loaded with a real source for the item; a
  *    player error from an empty source, an unloaded record or a previous
  *    source or item is ignored and spends nothing of the one-shot completion;
- *  - a player with a real source that never reports loaded media within 30 s
- *    gives way to the message (no credit); Retry starts a new window; a load,
- *    an error, an item change and unmount all end the window.
+ *  - a player with a real source that never reports loaded media within 60 s
+ *    gets the message over it (no credit) while it keeps loading; a load
+ *    removes the message; Retry remounts it and starts a new window; a load,
+ *    an error, an item change and unmount all end the window;
+ *  - the resume prompt opens when the screen opens (a stable record, the real
+ *    arrival order).
  * Plain script run by `tsx` (package.json `test:fullscreen`).
  */
 import '../../../components/practices/__tests__/nativeStubs';
@@ -33,8 +36,10 @@ let offline = false;
 // What useLearning says about the item's record (the player-error checks leave it 'ready').
 let learned: { source: string; loaded: boolean; item: string } = { source: 'http://media.test/clip.mp4', loaded: true, item: 'L1' };
 let videoLive = 0;
-// A clock for the 30 s stall window only: other timers are the real ones.
-const STALL = 30000;
+let resumeProps: any = null;
+let record: any = null; // a stable record object when set
+// A clock for the 60 s stall window only: other timers are the real ones.
+const STALL = 60000;
 type FakeTimer = { fn: () => void; due: number; cleared: boolean; fired: boolean };
 let fakeNow = 0;
 let fakeTimers: FakeTimer[] = [];
@@ -88,7 +93,7 @@ const extra: Record<string, unknown> = {
     useTheme: () => ({ colors: { background: '#fff' } }),
   },
   './components/VideoControl': { __esModule: true, default: (p: any) => { barProps = p; return null; } },
-  './components/ResumeVideoModal': { __esModule: true, default: () => null },
+  './components/ResumeVideoModal': { __esModule: true, default: (p: any) => { resumeProps = p; return null; } },
   './components/UnsupportedItemNotice': { __esModule: true, default: () => null },
   // The unavailable message is proved in videoUnavailableRender.tsx.
   '@/components/ui/ContentUnavailable': { __esModule: true, default: (p: any) => h('unavailable', p) },
@@ -107,7 +112,7 @@ const extra: Record<string, unknown> = {
       progress: 0,
       // Like the real one, a save before the record has loaded goes nowhere.
       saveProgress: async (...a: unknown[]) => { if (learned.loaded) saves.push(a); },
-      learningResource: { lessonlearningid: learned.item },
+      learningResource: record ?? { lessonlearningid: learned.item },
       loaded: learned.loaded,
       status: 'ready',
       clear: async () => undefined,
@@ -446,38 +451,51 @@ const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { 
   });
 
   // The stall watchdog.
-  await check('no load within 30 s: the unavailable message, no credit', async () => {
+  await check('no load within 60 s: the message over the player, no credit', async () => {
     resetClock();
     const r = await mount();
     assert.equal(pending().length, 1, 'one window started');
-    await advance(29999);
-    assert.equal(unavailable(r).length, 0);
+    await advance(59999);
+    assert.equal(unavailable(r).length, 0, 'none at 59.999 s');
     await advance(1);
     assert.equal(unavailable(r).length, 1);
     assert.equal(unavailable(r)[0].props.reason, 'unavailable');
-    assert.equal(videoLive, 0, 'the player is unmounted');
+    assert.equal(typeof unavailable(r)[0].props.onBack, 'function');
+    assert.equal(videoLive, 1, 'the player stays mounted and loading underneath');
     assert.deepEqual(saves, []);
     await act(async () => { r.unmount(); });
   });
 
-  await check('no load within 30 s while offline: the needs-connection message', async () => {
+  await check('no load within 60 s while offline: the needs-connection message', async () => {
     resetClock();
     offline = true;
     const r = await mount();
-    await advance(30000);
+    await advance(60000);
     assert.equal(unavailable(r)[0].props.reason, 'needsConnection');
     assert.deepEqual(saves, []);
     await act(async () => { r.unmount(); });
     offline = false;
   });
 
-  await check('loaded at 29 s: no message, and nothing left to fire', async () => {
+  await check('a load after the message removes it and gives no credit', async () => {
     resetClock();
     const r = await mount();
-    await advance(29000);
+    await advance(60000);
+    assert.equal(unavailable(r).length, 1);
+    await status({ isLoaded: true, positionMillis: 0, durationMillis: 20000, isPlaying: false });
+    assert.equal(unavailable(r).length, 0, 'the message is gone');
+    assert.equal(videoLive, 1);
+    assert.deepEqual(saves, [], 'no credit until a real completion');
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('loaded at 59 s: no message, and nothing left to fire', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(59000);
     await status({ isLoaded: true, positionMillis: 0, durationMillis: 20000, isPlaying: false });
     assert.equal(pending().length, 0, 'the window is closed');
-    await advance(60000);
+    await advance(120000);
     assert.equal(unavailable(r).length, 0);
     assert.equal(videoLive, 1);
     await act(async () => { r.unmount(); });
@@ -488,23 +506,25 @@ const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { 
     const r = await mount();
     await status({ isLoaded: true, positionMillis: 0, durationMillis: 20000, isPlaying: true });
     await status({ isLoaded: true, positionMillis: 5000, durationMillis: 20000, isPlaying: false, isBuffering: true });
-    await advance(120000);
+    await advance(240000);
     assert.equal(unavailable(r).length, 0);
     assert.deepEqual(saves, []);
     await act(async () => { r.unmount(); });
   });
 
-  await check('Retry after a stall mounts the player and starts a fresh 30 s window', async () => {
+  await check('Retry after a stall remounts the player and starts a fresh 60 s window; Back leaves', async () => {
     resetClock();
     const r = await mount();
-    await advance(30000);
+    await advance(60000);
     assert.equal(unavailable(r).length, 1);
     assert.equal(pending().length, 0);
+    const mounts = videoMounts;
     await act(async () => { unavailable(r)[0].props.onRetry(); });
     assert.equal(unavailable(r).length, 0);
-    assert.equal(videoLive, 1, 'the player is back');
+    assert.equal(videoMounts, mounts + 1, 'a fresh player');
+    assert.equal(videoLive, 1);
     assert.equal(pending().length, 1, 'a new window');
-    await advance(29999);
+    await advance(59999);
     assert.equal(unavailable(r).length, 0, 'the old window is not reused');
     await advance(1);
     assert.equal(unavailable(r).length, 1);
@@ -533,7 +553,7 @@ const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { 
     await rerender(r, { ...REAL, source: 'http://media.test/two.mp4', item: 'L2' });
     assert.equal(first.cleared, true, 'the old window is cleared');
     assert.equal(pending().length, 1, 'a new one');
-    await advance(29999);
+    await advance(59999);
     assert.equal(unavailable(r).length, 0);
     await advance(1);
     assert.equal(unavailable(r).length, 1);
@@ -548,6 +568,23 @@ const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { 
     const r = await mount();
     assert.equal(pending().length, 0);
     await act(async () => { r.unmount(); });
+    learned = { ...REAL };
+  });
+
+  await check('the resume prompt opens when the screen opens (stable record, source then record then loaded)', async () => {
+    resetClock();
+    record = { lessonlearningid: 'L1', lessonlearningname: 'A video', studentlearningprogress: { progress: 10000 } };
+    learned = { source: '', loaded: false, item: 'L1' };
+    resumeProps = null;
+    const r = await mount();
+    await rerender(r, { source: 'http://media.test/clip.mp4', loaded: false, item: 'L1' });
+    await rerender(r, { source: 'http://media.test/clip.mp4', loaded: false, item: 'L1' });
+    assert.equal(resumeProps.visible, false, 'not before the player exists');
+    await rerender(r, { ...REAL });
+    assert.equal(videoLive, 1);
+    assert.equal(resumeProps.visible, true, 'the prompt is up with no further render');
+    await act(async () => { r.unmount(); });
+    record = null;
     learned = { ...REAL };
   });
 
