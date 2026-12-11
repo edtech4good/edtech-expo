@@ -229,7 +229,7 @@ check('Home fetches when it is focused', () => {
   assert.equal(world.fetched, 3, 'nothing once it is gone');
 });
 
-check('the reason strings exist in English and in Khmer (placeholder), and the quiz strings are untouched', () => {
+check('the reason strings exist in English and in Khmer, and the quiz strings are untouched', () => {
   const en = require('../../../locales/en.json');
   const km = require('../../../locales/km.json');
   for (const l of [en, km]) {
@@ -241,7 +241,12 @@ check('the reason strings exist in English and in Khmer (placeholder), and the q
     'This page needs a connection the first time you open it. Connect to the internet and try again.',
   );
   assert.equal(en.screen.offline.unavailable, "This page can't be opened right now. Please try again later.");
-  assert.equal(km.screen.offline.unavailable, en.screen.offline.unavailable, 'a placeholder until the Khmer is reviewed');
+  // The Khmer is a PM draft held for review (khmer-review-register): it must be
+  // Khmer, not the English placeholder left behind.
+  for (const k of ['needsConnection', 'unavailable'] as const) {
+    assert.notEqual(km.screen.offline[k], en.screen.offline[k], `km ${k} is not the English placeholder`);
+    assert.match(km.screen.offline[k], /[\u1780-\u17FF]/, `km ${k} is written in Khmer`);
+  }
   assert.equal(en.screen.myProgress.retry, 'Retry');
   assert.equal(typeof km.screen.myProgress.retry, 'string');
   assert.equal(en.screen.quiz.unavailable, 'This quiz could not be loaded. Go back and try again later.');
