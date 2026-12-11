@@ -158,7 +158,7 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       useLevel: () => ({ fetch: () => undefined, clear: () => undefined, selectLesson: async () => undefined, lessons: [] }),
       useAwardsOverview: () => ({ overview: null, refresh: () => undefined }),
       useLevelHeader: () => state.levelHeader,
-      useLevelSteps: () => ({ stepsFor: () => undefined, moduleQuiz: null }),
+      useLevelSteps: () => ({ stepsFor: () => undefined, lessonQuizUnsyncedFor: () => false, moduleQuiz: null }),
       useQuizPrefetch: () => undefined,
       ...services,
     };

@@ -183,7 +183,7 @@ export default function LevelSelectionScreen() {
   // per-lesson fallback to the coarse `approximateSteps` guess below when
   // that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
-  const { stepsFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
+  const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
   // Keep the module quiz on the device while online (quietly, once per
   // focus), so it still opens if the connection drops.
   useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
@@ -543,6 +543,7 @@ export default function LevelSelectionScreen() {
                   isNext={isNext}
                   ctaLabel={isNext ? upNextCtaLabel : undefined}
                   steps={steps}
+                  unsynced={lessonQuizUnsyncedFor(item.lessonid)}
                   onPress={() => handleItemPress(item)}
                   testID={`lesson-row-${item.lessonid}`}
                 />

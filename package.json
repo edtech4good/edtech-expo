@@ -58,7 +58,7 @@
     "test:offlinelists": "tsx src/redux/__tests__/listCache.ts && tsx src/services/hooks/__tests__/useListsOffline.tsx && tsx src/services/api/__tests__/listTimeouts.ts && tsx src/components/ui/__tests__/contentUnavailableRender.tsx",
     "test:offlinepractice": "tsx src/redux/__tests__/practiceCache.ts && tsx src/services/hooks/__tests__/usePracticeOffline.tsx && tsx src/services/__tests__/practicePrefetch.tsx && tsx src/services/api/__tests__/practiceTimeout.ts && tsx src/screens/Practice/__tests__/practiceUnavailableRender.tsx",
     "test:offlinepictures": "tsx src/services/__tests__/questionPictures.ts && tsx src/components/practices/__tests__/cachePolicy.tsx",
-    "test:offlinepolish": "tsx src/services/hooks/__tests__/useLearningOffline.tsx && tsx src/services/api/__tests__/learningTimeout.ts && tsx src/screens/Lesson/__tests__/videoUnavailableRender.tsx",
+    "test:offlinepolish": "tsx src/services/hooks/__tests__/useLearningOffline.tsx && tsx src/services/api/__tests__/learningTimeout.ts && tsx src/screens/Lesson/__tests__/videoUnavailableRender.tsx && tsx src/services/hooks/__tests__/useLevelStepsLessonQuiz.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {

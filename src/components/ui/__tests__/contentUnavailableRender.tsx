@@ -71,7 +71,7 @@ services.useLesson = () => ({
   unavailable: world.reason,
 });
 services.useActivityProgress = () => ({ statusFor: () => 'todo', questionCountFor: () => 0, unsyncedFor: () => false });
-services.useLevelSteps = () => ({ stepsFor: () => undefined, moduleQuiz: null });
+services.useLevelSteps = () => ({ stepsFor: () => undefined, lessonQuizUnsyncedFor: () => false, moduleQuiz: null });
 
 const focusListeners = new Set<() => void>();
 const fireFocus = () => act(() => focusListeners.forEach(f => f()));
