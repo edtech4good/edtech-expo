@@ -609,6 +609,19 @@ async function main() {
       assert.equal(m.box.current.isFetching, false);
       m.unmount();
     }
+    // A retry takes the message away while it loads.
+    reset();
+    world.answer = () => failure('TIMEOUT_ERROR');
+    const retry = mount(useLesson, 'ls1');
+    await fetchOnce(retry);
+    assert.equal(retry.box.current.unavailable, 'needsConnection');
+    world.answer = null;
+    world.hold = true;
+    act(() => {
+      void retry.box.current.fetch();
+    });
+    assert.equal(retry.box.current.unavailable, null, 'loading again: no stale message');
+    retry.unmount();
     reset();
     world.offline = true;
     world.answer = () => failure('NETWORK_ERROR');
