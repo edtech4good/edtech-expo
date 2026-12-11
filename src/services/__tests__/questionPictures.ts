@@ -41,8 +41,17 @@ process.on('unhandledRejection', e => {
   process.exit(1);
 });
 
+// A prefetch that never settles must fail the run, not end it quietly (node
+// exits 0 when nothing is left to run).
+let running = '(none yet)';
+setTimeout(() => {
+  console.error(`TIMEOUT: a check never settled: ${running}`);
+  process.exit(1);
+}, 60000);
+
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
+  running = name;
   try {
     await fn();
     passed += 1;
