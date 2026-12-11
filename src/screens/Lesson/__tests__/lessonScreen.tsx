@@ -45,7 +45,7 @@ const Video = React.forwardRef((props: any, ref: any) => {
 // The window and the nav shell the screen sits in; the checks at the end set them.
 let win = { width: 0, height: 0 };
 let nav = { isSidebar: false, isRail: false, hasPermanentNav: false };
-const selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
+let selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
 const extra: Record<string, unknown> = {
   'expo-av': { __esModule: true, Video, ResizeMode: { CONTAIN: 'contain' } },
   '@/components/kit/audio/audioManager': { audioManager: { stop: async () => undefined } },
@@ -127,6 +127,7 @@ const status = (s: any) => act(async () => { videoProps.onPlaybackStatusUpdate(s
 
 const ANDROID_404 = 'com.google.android.exoplayer2.upstream.HttpDataSource$InvalidResponseCodeException: Response code: 404';
 const ANDROID_UNREACHABLE = 'com.google.android.exoplayer2.upstream.HttpDataSource$HttpDataSourceException: Unable to connect to http://files.test/clip.mp4';
+const ANDROID_FORMAT = 'com.google.android.exoplayer2.source.UnrecognizedInputFormatException: None of the available extractors';
 const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n.type === ('unavailable' as any));
 
 (async () => {
@@ -167,6 +168,27 @@ const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n
     await act(async () => { unavailable(r)[0].props.onRetry(); });
     assert.equal(unavailable(r).length, 0);
     await act(async () => { r.unmount(); });
+  });
+
+  for (const [label, error] of [['unrecognised format', ANDROID_FORMAT], ['parser error', 'com.google.android.exoplayer2.ParserException: bad']] as const) {
+    await check(`an online ${label}: no credit (a captive portal answers 200 with HTML), the unavailable message`, async () => {
+      const r = await mount();
+      await act(async () => { videoProps.onError(error); });
+      assert.deepEqual(saves, []);
+      assert.equal(unavailable(r)[0].props.reason, 'unavailable');
+      await act(async () => { r.unmount(); });
+    });
+  }
+
+  await check('item A fails, then the selection changes to B: B opens with its player and no message', async () => {
+    const r = await mount();
+    await act(async () => { videoProps.onError(ANDROID_UNREACHABLE); });
+    assert.equal(unavailable(r).length, 1);
+    selected = { lessonlearningid: 'L2', lessonlearningname: 'Another video' };
+    await act(async () => { r.update(h(LessonScreen)); });
+    assert.equal(unavailable(r).length, 0, 'no message carried over');
+    await act(async () => { r.unmount(); });
+    selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
   });
 
   await check('an online not-found load error: credited once, as today, and no message', async () => {

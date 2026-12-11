@@ -242,6 +242,8 @@ export default function LessonScreen() {
     // media-less completion (or the old item's onError, if the <Video> is
     // still transitioning) could be silently skipped.
     completionPostedRef.current = false;
+    // The previous item's load-failure message must not greet the new item.
+    setLoadFailure(null);
     everLoadedRef.current = false;
     lastGoodDurationRef.current = null;
     fetch();

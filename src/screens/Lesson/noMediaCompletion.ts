@@ -43,9 +43,13 @@ export function mayPostNoMediaCompletion(state: {
  *  - Android: the ExoPlayer exception's `toString()` for a load failure
  *    (SimpleExoPlayerData.onLoadError / onFatalError), e.g.
  *    `...HttpDataSource$InvalidResponseCodeException: Response code: 404`,
- *    `java.io.FileNotFoundException`, `...UnrecognizedInputFormatException`,
- *    `...ParserException`. Those name a missing or undecodable file; a
- *    `...HttpDataSourceException: Unable to connect`, `UnknownHostException`
+ *    `java.io.FileNotFoundException`. Those name a missing file. An unrecognised
+ *    format or parser error is NOT taken as missing: behind a captive portal or
+ *    a filtering proxy the link is up and the host answers 200 with HTML, which
+ *    ExoPlayer reports as an unrecognised format, so it would credit a video
+ *    the learner never saw (a genuinely corrupt file shows the message
+ *    instead).
+ *    A `...HttpDataSourceException: Unable to connect`, `UnknownHostException`
  *    or `SocketTimeoutException` is a network failure.
  *  - Web: the <video> element's raw error event is passed on and expo-av reads
  *    `nativeEvent.error` off it, so the string is undefined. A missing file
@@ -56,7 +60,7 @@ export function mayPostNoMediaCompletion(state: {
 export type LoadFailure = 'missing' | 'network';
 
 const MISSING_FILE =
-  /(Response code:\s*(404|410))|FileNotFoundException|UnrecognizedInputFormatException|ParserException/i;
+  /(Response code:\s*(404|410))|FileNotFoundException/i;
 
 export function classifyLoadError(state: {
   error: unknown;
