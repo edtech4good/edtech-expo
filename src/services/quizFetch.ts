@@ -7,6 +7,7 @@ import type {
 import { levelQuizRowsFromResponse } from '@/transforms/LevelQuiz';
 import type { QuizCacheKind } from '@/redux/slices/QuizCacheSlice';
 import { isNetworkProblem } from './api/networkProblem';
+import { prefetchQuestionPictures } from './questionPictures';
 
 /**
  * How long the quiz screen waits on the server when it already holds a copy
@@ -83,8 +84,10 @@ export async function prefetchQuiz(
 ): Promise<void> {
   try {
     const rows = await fetchQuizRows(api, kind, id);
-    if (rows.length > 0) store.cache(kind, id, rows);
-    else store.drop(kind, id);
+    if (rows.length > 0) {
+      store.cache(kind, id, rows);
+      void prefetchQuestionPictures(rows);
+    } else store.drop(kind, id);
   } catch (error) {
     if (isGone(error)) store.drop(kind, id);
   }

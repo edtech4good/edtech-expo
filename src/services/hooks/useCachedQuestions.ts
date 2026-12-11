@@ -10,6 +10,7 @@ import {
 import type { QuizCacheKind, QuizCacheRow } from '@/redux/slices/QuizCacheSlice';
 import { overlayQuestionRows } from '@/transforms/Content';
 import { fetchQuizRows, isGone, isUnreachable, quizTiming } from '../quizFetch';
+import { prefetchQuestionPictures } from '../questionPictures';
 
 /**
  * Where a set of questions stands: 'loading' until the first answer;
@@ -83,6 +84,8 @@ export default function useCachedQuestions<Row extends QuizCacheRow>(
     const drop = () => dispatch(QuizCacheActions.removeCachedQuiz({ kind, id }));
     const keep = (rows: Row[]) => {
       dispatch(QuizCacheActions.cacheQuiz({ kind, id, rows }));
+      // The pictures too, quietly (online: a fetch just answered).
+      void prefetchQuestionPictures(rows);
     };
     setIsFetching(true);
     setStatus('loading');

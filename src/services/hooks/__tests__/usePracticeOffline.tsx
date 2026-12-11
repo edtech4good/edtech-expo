@@ -70,6 +70,8 @@ const extra: Record<string, unknown> = {
     },
   },
   '@/redux/slices': { __esModule: true, getSelectedLanguage: () => world.language },
+  // The picture URLs themselves are proved in questionPictures.ts.
+  '@/utils/remoteResource': { __esModule: true, getRemoteResourceUrl: (n: string) => `https://media.test/${n}` },
 };
 const anyModule = Module as any;
 const load = anyModule._load;
@@ -83,6 +85,12 @@ import TestRenderer, { act } from 'react-test-renderer';
 // eslint-disable-next-line import/first
 import { choiceQuestion, CHOICE_KM } from '../../../transforms/__tests__/contentFixtures';
 
+const pictures = require('../../questionPictures');
+const asked: string[][] = [];
+pictures.pictureDeps.prefetch = async (urls: string[]) => {
+  asked.push(urls);
+  return true;
+};
 const useQuiz = require('../usePractice').default;
 
 // A fetch that never settles must fail the run, not end it quietly.
@@ -133,6 +141,8 @@ const practiceRow = (n: number, question: unknown = choiceQuestion()) => ({
 
 const KINDS = [{ kind: 'practice' as const, id: 'P1', key: 'practice:P1', orderField: 'lessonpracticequestionid' }];
 const reset = () => {
+  asked.length = 0;
+  pictures.resetPictureMemo();
   world.language = 'en';
   world.offline = false;
   world.calls = [];
@@ -455,6 +465,43 @@ async function main() {
       unmount();
     });
   }
+
+  const withPicture = (n: number) =>
+    practiceRow(n, { questionoptions: [{ questionoptionid: `o${n}`, questionoptionfile: { filename: `pic${n}.png`, filetype: 6 } }] });
+  await check('online: the practice\'s pictures are prefetched after the fetch, once', async () => {
+    reset();
+    world.practiceAnswer = { data: [withPicture(1), withPicture(2)] };
+    const { box, unmount } = mount('P1');
+    await fetchOnce(box);
+    await sleep(5);
+    assert.deepEqual(asked.map(a => a.sort()), [['https://media.test/pic1.png', 'https://media.test/pic2.png']]);
+    await fetchOnce(box);
+    await sleep(5);
+    assert.equal(asked.length, 1, 'the same pictures are not asked for twice');
+    unmount();
+  });
+
+  await check('offline, with a copy: no picture is asked for', async () => {
+    reset();
+    world.state = { quizCache: kept('practice', 'P1', [withPicture(1)]) };
+    world.offline = true;
+    const { box, unmount } = mount('P1');
+    await fetchOnce(box);
+    await sleep(5);
+    assert.equal(asked.length, 0);
+    unmount();
+  });
+
+  await check('the fetch fails (with a copy): no picture is asked for', async () => {
+    reset();
+    world.state = { quizCache: kept('practice', 'P1', [withPicture(1)]) };
+    world.fail = { problem: 'NETWORK_ERROR' };
+    const { box, unmount } = mount('P1');
+    await fetchOnce(box);
+    await sleep(5);
+    assert.equal(asked.length, 0);
+    unmount();
+  });
 
   await check('a practice and a lesson quiz with one id keep separate copies', async () => {
     reset();
