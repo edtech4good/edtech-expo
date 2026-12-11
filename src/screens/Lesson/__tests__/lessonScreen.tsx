@@ -532,6 +532,42 @@ const rerender = (r: TestRenderer.ReactTestRenderer, next: typeof learned) => { 
     await act(async () => { r.unmount(); });
   });
 
+  await check('a 404 credit after a stall clears the message', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(60000);
+    assert.equal(unavailable(r).length, 1);
+    await act(async () => { videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [[0, true, 0]], 'credited as a missing file');
+    assert.equal(unavailable(r).length, 0, 'the message is gone');
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('the stall message stays hidden in full screen', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(60000);
+    assert.equal(unavailable(r).length, 1);
+    await act(async () => { barProps.onFullScreenPress(); await Promise.resolve(); await Promise.resolve(); });
+    assert.equal(isVideoFullScreen(), true);
+    assert.equal(unavailable(r).length, 0, 'no message over the full-screen player');
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('item A stalls, then the selection changes to B: B opens with no message', async () => {
+    resetClock();
+    const r = await mount();
+    await advance(60000);
+    assert.equal(unavailable(r).length, 1);
+    selected = { lessonlearningid: 'L2', lessonlearningname: 'Another video' };
+    await rerender(r, { ...REAL, item: 'L2' });
+    assert.equal(unavailable(r).length, 0, 'the old item\'s message is gone');
+    assert.equal(videoLive, 1);
+    await act(async () => { r.unmount(); });
+    selected = { lessonlearningid: 'L1', lessonlearningname: 'A video' };
+    learned = { ...REAL };
+  });
+
   await check('an error ends the window; unmount ends it', async () => {
     resetClock();
     let r = await mount();
