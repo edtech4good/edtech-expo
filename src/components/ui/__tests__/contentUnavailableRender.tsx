@@ -17,6 +17,7 @@
  */
 import { act, assert, check, done, extra, h, render, services, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
+import React from 'react';
 
 type Reason = null | 'needsConnection' | 'unavailable';
 const world = {
@@ -25,10 +26,16 @@ const world = {
   back: 0,
   replaced: [] as unknown[],
   rows: false,
+  fetched: 0,
 };
 
 // Every list hook: nothing to show unless `rows`, and the reason the test sets.
-const none = () => ({ fetch: () => undefined, clear: () => undefined, isFetching: false });
+const none = () => ({
+  fetch: () => {
+    world.fetched += 1;
+  },
+  clear: () => undefined, isFetching: false,
+});
 services.useSubject = () => ({
   ...none(),
   subjects: world.rows ? [{ curriculumid: 'c1', curriculumname: 'Curriculum' }] : [],
@@ -76,6 +83,13 @@ extra['expo-router'] = {
     },
     replace: (to: unknown) => world.replaced.push(to),
   },
+  // Runs the callback once on mount, as the router does when the screen is focused.
+  useFocusEffect: (cb: () => unknown) => {
+    React.useEffect(() => {
+      const off = cb();
+      return typeof off === 'function' ? (off as () => void) : undefined;
+    }, []);
+  },
   useLocalSearchParams: () => ({ lessonid: 'ls1', levelid: 'L1', curriculumid: 'c1', gradeid: 'g1' }),
   useNavigation: () => ({
     setOptions: () => undefined,
@@ -104,6 +118,8 @@ const SCREENS: Array<[string, string, boolean]> = [
 ];
 const find = (r: ReactTestRenderer, id: string) => r.root.findAll(n => n.props?.testID === id);
 // The button stand-in draws one host element that keeps every prop.
+const retryButtons = (r: ReactTestRenderer) =>
+  find(r, 'content-unavailable-retry').filter(n => n.type === ('appbutton' as any) && typeof n.props.onPress === 'function');
 const backButtons = (r: ReactTestRenderer) =>
   find(r, 'content-unavailable-back').filter(n => n.type === ('appbutton' as any) && typeof n.props.onPress === 'function');
 const textOf = (n: any): string => (n.children as any[]).map(c => (typeof c === 'string' ? c : textOf(c))).join('');
@@ -113,6 +129,7 @@ const reset = (reason: Reason, corporate: boolean) => {
   world.back = 0;
   world.replaced = [];
   world.rows = false;
+  world.fetched = 0;
   state.isCorporate = corporate;
 };
 
@@ -158,6 +175,22 @@ for (const [label, path, hasBack] of SCREENS) {
       r2.unmount();
     });
 
+    check(`${label} (${theme}): a retry button that asks again (the quiz has none)`, () => {
+      reset('unavailable', corporate);
+      const r = render(h(Screen()));
+      const retry = retryButtons(r);
+      assert.equal(retry.length, 1);
+      assert.equal(retry[0].props.label, 'screen.myProgress.retry');
+      const before = world.fetched;
+      act(() => retry[0].props.onPress());
+      assert.equal(world.fetched, before + 1, 'it fetches again');
+      r.unmount();
+      reset(null, corporate);
+      const r2 = render(h(Screen()));
+      assert.equal(retryButtons(r2).length, 0, 'no retry when nothing is wrong');
+      r2.unmount();
+    });
+
     check(`${label} (${theme}): no message while the list is loading or has rows`, () => {
       reset(null, corporate);
       const r = render(h(Screen()));
@@ -172,6 +205,13 @@ for (const [label, path, hasBack] of SCREENS) {
   }
 }
 
+check('Home fetches when it is focused', () => {
+  reset(null, true);
+  const r = render(h(require('../../../screens/SubjectSelection/SubjectSelectionScreen').default));
+  assert.ok(world.fetched >= 1, 'a fetch on focus');
+  r.unmount();
+});
+
 check('the reason strings exist in English and in Khmer (placeholder), and the quiz strings are untouched', () => {
   const en = require('../../../locales/en.json');
   const km = require('../../../locales/km.json');
@@ -185,6 +225,8 @@ check('the reason strings exist in English and in Khmer (placeholder), and the q
   );
   assert.equal(en.screen.offline.unavailable, "This page can't be opened right now. Please try again later.");
   assert.equal(km.screen.offline.unavailable, en.screen.offline.unavailable, 'a placeholder until the Khmer is reviewed');
+  assert.equal(en.screen.myProgress.retry, 'Retry');
+  assert.equal(typeof km.screen.myProgress.retry, 'string');
   assert.equal(en.screen.quiz.unavailable, 'This quiz could not be loaded. Go back and try again later.');
 });
 

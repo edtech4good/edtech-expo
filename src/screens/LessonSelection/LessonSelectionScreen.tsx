@@ -283,6 +283,7 @@ export default function LessonSelectionScreen() {
       <ContentUnavailable
         reason={unavailable}
         onBack={() => goBackOrHome(navigation)}
+        onRetry={() => fetch()}
       />
     );
 

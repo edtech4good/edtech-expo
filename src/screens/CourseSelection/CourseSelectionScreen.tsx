@@ -115,6 +115,7 @@ export default function CourseSelectionScreen() {
       <ContentUnavailable
         reason={unavailable}
         onBack={() => goBackOrHome(navigation)}
+        onRetry={() => fetch()}
       />
     );
 

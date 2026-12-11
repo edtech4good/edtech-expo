@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../api/ApiContext';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import {
@@ -23,9 +23,26 @@ export default function useSubject() {
   const saved = useAppSelector(getCachedSubjects(ownerId));
   const [isFetching, setIsFetching] = useState(false);
   const latest = useRef(0);
+  // Who is signed in now, read when an answer lands.
+  const ownerNow = useRef(ownerId);
+  ownerNow.current = ownerId;
+
+  // A request still out when the screen goes away (a sign-out, a navigation)
+  // must not write the live list afterwards.
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
 
   const fetch = async () => {
     const mine = ++latest.current;
+    // The learner this request is for, fixed now: a late answer is saved for
+    // them and no one else.
+    const owner = ownerId;
+    // This request is still the latest, for the same learner.
+    const isCurrent = () => latest.current === mine && ownerNow.current === owner;
     setFailure(null);
     // Show this learner's saved copy first. The live slice is not scoped to a
     // learner, so what it holds is replaced by this learner's copy, or
@@ -38,19 +55,24 @@ export default function useSubject() {
       const data = response?.data?.data;
       if (response?.ok === false || !Array.isArray(data)) {
         // Keep what is shown.
-        if (latest.current === mine) setFailure(failureReason(response));
+        if (isCurrent()) setFailure(failureReason(response));
         return;
       }
-      dispatch(SubjectActions.updateSubject(data));
-      if (ownerId) dispatch(ListCacheActions.cacheSubjects({ ownerId, rows: data }));
+      if (owner) dispatch(ListCacheActions.cacheSubjects({ ownerId: owner, rows: data }));
+      if (isCurrent()) dispatch(SubjectActions.updateSubject(data));
     } catch (error) {
-      if (latest.current === mine) setFailure(failureReason(error));
+      if (isCurrent()) setFailure(failureReason(error));
     } finally {
-      setIsFetching(false);
+      if (latest.current === mine) setIsFetching(false);
     }
   };
 
-  const { setFailure, unavailable } = useListState(!subjects?.length, fetch);
+  // A saved copy, even an empty one (the learner has no curricula), is
+  // something to show: the screen's own empty state, not "needs a connection".
+  const { setFailure, unavailable } = useListState(
+    !subjects?.length && !saved,
+    fetch,
+  );
 
   const fetchProgress = async (curId: string) => {
     const baselinePass = await api.fetchBaselineCurriculum({

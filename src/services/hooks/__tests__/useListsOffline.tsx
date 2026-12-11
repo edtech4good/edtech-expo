@@ -49,6 +49,8 @@ import {
   getCachedLevel,
 } from '../../../redux/slices/ListCacheSlice';
 // eslint-disable-next-line import/first
+import { clearAllData } from '../../../redux/CommonAction';
+// eslint-disable-next-line import/first
 import { courseRow, KM, lessonRow, subjectRow, unitRow } from '../../../transforms/__tests__/contentFixtures';
 
 const rootReducer = combineReducers({
@@ -228,6 +230,10 @@ interface Kind {
   saved: (owner: string) => any;
   seed: (owner: string, rows: any) => void;
   seedLive: (rows: any) => void;
+  /** How many rows the live slice holds right now. */
+  live: () => number;
+  /** The server answers 404 when the learner no longer has it (grades, modules, lessons; not the curricula list). */
+  gone: boolean;
   /** The answer the API gives for rows. */
   answerWith: (rows: any) => unknown;
 }
@@ -243,6 +249,8 @@ const KINDS: Kind[] = [
     saved: o => getCachedSubjects(o)(world.state),
     seed: (o, rows) => dispatch(ListCacheActions.cacheSubjects({ ownerId: o, rows })),
     seedLive: rows => dispatch(SubjectActions.updateSubject(rows)),
+    live: () => world.state.subject.subjects.length,
+    gone: false,
     answerWith: wrap,
   },
   {
@@ -255,6 +263,8 @@ const KINDS: Kind[] = [
     saved: o => getCachedCourses(o, 'cur1')(world.state),
     seed: (o, rows) => dispatch(ListCacheActions.cacheCourses({ ownerId: o, curriculumId: 'cur1', rows })),
     seedLive: rows => dispatch(CourseActions.updateCourse(rows)),
+    live: () => world.state.course.courses.length,
+    gone: true,
     answerWith: wrap,
   },
   {
@@ -267,6 +277,8 @@ const KINDS: Kind[] = [
     saved: o => getCachedUnits(o, 'g1')(world.state),
     seed: (o, rows) => dispatch(ListCacheActions.cacheUnits({ ownerId: o, courseId: 'g1', rows })),
     seedLive: rows => dispatch(UnitActions.updateUnit(rows)),
+    live: () => world.state.unit.units.length,
+    gone: true,
     answerWith: wrap,
   },
   {
@@ -278,6 +290,8 @@ const KINDS: Kind[] = [
     shown: x => x.lessons.length,
     saved: o => getCachedLevel(o, 'lv1')(world.state)?.lesson,
     seed: (o, rows) => dispatch(ListCacheActions.cacheLevel({ ownerId: o, unitId: 'lv1', level: rows })),
+    live: () => world.state.level.lessons.length,
+    gone: true,
     seedLive: rows => {
       dispatch(LevelActions.updateLevel(rows));
       dispatch(LevelActions.lessonsLoaded('lv1'));
@@ -341,7 +355,7 @@ async function main() {
     });
 
     await check(`${k.label}: a failed fetch with a saved copy keeps the copy (every kind of failure)`, async () => {
-      for (const err of [failure('NETWORK_ERROR'), failure('TIMEOUT_ERROR'), failure('SERVER_ERROR', 500), failure('CLIENT_ERROR', 404)]) {
+      for (const err of [failure('NETWORK_ERROR'), failure('TIMEOUT_ERROR'), failure('SERVER_ERROR', 500), failure('CLIENT_ERROR', 403)]) {
         reset();
         k.seed('A', k.rows(2));
         world.answer = () => err;
@@ -426,6 +440,93 @@ async function main() {
       assert.equal(k.shown(m.box.current), 2);
       assert.equal(m.box.current.unavailable, null);
       m.unmount();
+    });
+
+    await check(`${k.label}: a saved empty list shown offline is the normal empty state, not "needs a connection"`, async () => {
+      reset();
+      world.offline = true;
+      k.seed('A', k.rows(0));
+      world.answer = () => failure('NETWORK_ERROR');
+      const m = mount(k.hook, k.arg);
+      assert.equal(m.box.current.unavailable, null, 'before the request settles');
+      await fetchOnce(m);
+      assert.equal(k.shown(m.box.current), 0);
+      assert.equal(m.box.current.unavailable, null, 'a saved [] counts as saved');
+      m.unmount();
+      // Nothing saved at all is still the message.
+      reset();
+      world.offline = true;
+      world.answer = () => failure('NETWORK_ERROR');
+      const none = mount(k.hook, k.arg);
+      await fetchOnce(none);
+      assert.equal(none.box.current.unavailable, 'needsConnection');
+      none.unmount();
+    });
+
+    if (k.gone) {
+      await check(`${k.label}: a 404 drops that saved copy, empties the list and says it cannot be opened (other failures keep the copy)`, async () => {
+        for (const shape of ['thrown', 'returned'] as const) {
+          reset();
+          k.seed('A', k.rows(2));
+          k.seed('B', k.rows(1, 'b'));
+          world.answer = () => {
+            const e = failure('CLIENT_ERROR', 404);
+            return shape === 'thrown' ? e : { ok: false, problem: 'CLIENT_ERROR', status: 404, data: undefined };
+          };
+          const m = mount(k.hook, k.arg);
+          await fetchOnce(m);
+          assert.equal(k.shown(m.box.current), 0, `${shape}: the list is emptied`);
+          assert.equal(k.live(), 0, `${shape}: and the live slice`);
+          assert.equal(k.saved('A'), undefined, `${shape}: the saved copy is dropped`);
+          assert.ok(k.saved('B'), `${shape}: another learner's copy is not`);
+          assert.equal(m.box.current.unavailable, 'unavailable', `${shape}: the message`);
+          assert.equal(m.box.current.isFetching, false);
+          m.unmount();
+        }
+      });
+    }
+
+    await check(`${k.label}: a late answer for a learner who signed out reaches neither the next learner's screen nor their saved copy`, async () => {
+      for (const variant of ['screen left', 'same screen, learner switched'] as const) {
+        reset('A');
+        world.hold = true;
+        const a = mount(k.hook, k.arg);
+        act(() => {
+          void a.box.current.fetch();
+        });
+        assert.equal(world.pending.length, 1);
+        // A signs out: the slices are cleared, the screen goes (or stays), B signs in offline.
+        dispatch(clearAllData());
+        if (variant === 'screen left') a.unmount();
+        world.state = { ...world.state, authentication: { profile: { schooluserid: 'B' } } };
+        world.offline = true;
+        world.hold = false;
+        world.answer = () => failure('NETWORK_ERROR');
+        const b = variant === 'screen left' ? mount(k.hook, k.arg) : a;
+        if (variant !== 'screen left') a.rerender();
+        await fetchOnce(b);
+        assert.equal(k.shown(b.box.current), 0, `${variant}: B starts with nothing`);
+        // A's answer arrives late.
+        await act(async () => {
+          world.pending[0].resolve(k.answerWith(k.rows(3, 'a')));
+          await new Promise(r => setTimeout(r, 0));
+        });
+        b.rerender();
+        assert.equal(k.live(), 0, `${variant}: the live list is not filled with A's rows`);
+        assert.equal(k.shown(b.box.current), 0, `${variant}: B's screen shows none`);
+        assert.equal(b.box.current.unavailable, 'needsConnection', `${variant}: B still sees the message`);
+        assert.equal(k.saved('B'), undefined, `${variant}: B's saved copy is not written`);
+        assert.equal(k.saved('A')?.length, 3, `${variant}: A's own copy is kept for A`);
+        b.unmount();
+      }
+    });
+
+    await check(`${k.label}: a logout (clearAllData) empties the live list`, async () => {
+      reset();
+      k.seedLive(k.rows(3));
+      assert.equal(k.live(), 3);
+      dispatch(clearAllData());
+      assert.equal(k.live(), 0);
     });
 
     await check(`${k.label}: a refetch when the connection comes back, and the message goes`, async () => {

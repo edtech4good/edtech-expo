@@ -111,6 +111,14 @@ function writeParent(
   }
 }
 
+function forgetParent(state: ListCacheState, map: ListMap, ownerId: string, parentId: string) {
+  const entry = state.byUser[ownerId];
+  if (!entry || !parentId || !(parentId in entry[map])) return;
+  delete (entry[map] as Record<string, unknown>)[parentId];
+  if (map === 'levels' && entry.levelSizes) delete entry.levelSizes[parentId];
+  entry.order[map] = entry.order[map].filter(id => id !== parentId);
+}
+
 function writeLevel(state: ListCacheState, ownerId: string, unitId: string, level: Level) {
   if (!ownerId || !unitId) return;
   const before = original(state)?.byUser?.[ownerId]?.levels?.[unitId];
@@ -171,6 +179,18 @@ export const listCacheSlice = createSlice({
       const { ownerId, courseId, rows } = action.payload;
       if (!Array.isArray(rows)) return;
       writeParent(state, 'units', ownerId, courseId, rows);
+    },
+    // The server says it no longer has the list for this learner (404: a
+    // curriculum no longer assigned, a module switched off): an old copy must
+    // not be offered.
+    forgetCourses: (state, action: PayloadAction<{ ownerId: string; curriculumId: string }>) => {
+      forgetParent(state, 'courses', action.payload.ownerId, action.payload.curriculumId);
+    },
+    forgetUnits: (state, action: PayloadAction<{ ownerId: string; courseId: string }>) => {
+      forgetParent(state, 'units', action.payload.ownerId, action.payload.courseId);
+    },
+    forgetLevel: (state, action: PayloadAction<{ ownerId: string; unitId: string }>) => {
+      forgetParent(state, 'levels', action.payload.ownerId, action.payload.unitId);
     },
     cacheLevel: (
       state,

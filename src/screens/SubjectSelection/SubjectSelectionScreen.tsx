@@ -7,9 +7,9 @@ import {
   LayoutScrollView,
   SizedBox,
 } from '@/components';
-import { router, useNavigation } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DashboardCardColors } from '@/constants';
 import { useTheme } from 'styled-components/native';
 import { FlatList, Text, View, useWindowDimensions } from 'react-native';
@@ -108,9 +108,15 @@ export default function CourseSelectionScreen() {
     navigation.setOptions({ title: t('screen.subject.header') });
   }, []);
 
-  useEffect(() => {
-    fetch();
-  }, []);
+  // Fetch on mount and every time Home regains focus (as the Library does),
+  // so a failed first load is retried on return, not only after a relaunch.
+  const fetchRef = useRef(fetch);
+  fetchRef.current = fetch;
+  useFocusEffect(
+    useCallback(() => {
+      fetchRef.current();
+    }, []),
+  );
 
   const handleItemPress = async (cur: Subject) => {
     await selectSubject(cur);
@@ -124,7 +130,8 @@ export default function CourseSelectionScreen() {
 
   // Nothing saved and no way to get the list: a message, not an empty grid.
   // Home has no screen before it, so no back button.
-  if (unavailable) return <ContentUnavailable reason={unavailable} />;
+  if (unavailable)
+    return <ContentUnavailable reason={unavailable} onRetry={() => fetch()} />;
 
   if (isCorporate) {
     // Corporate Home/Curricula per the handoff (§2/§6), tablet/web-first:

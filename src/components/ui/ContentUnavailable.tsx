@@ -25,11 +25,14 @@ export default function ContentUnavailable({
   messagePrefix = 'screen.offline',
   testIDPrefix = 'content-unavailable',
   onBack,
+  onRetry,
 }: {
   reason: ContentUnavailableReason;
   messagePrefix?: string;
   testIDPrefix?: string;
   onBack?: () => void;
+  /** A way to ask again (Home has no screen to go back to). The quiz does not use it. */
+  onRetry?: () => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -52,14 +55,23 @@ export default function ContentUnavailable({
           ...body,
           color: theme.colors.onBackground,
           textAlign: 'center',
-          marginBottom: onBack ? theme.layouts.large : 0,
+          marginBottom: onBack || onRetry ? theme.layouts.large : 0,
         }}>
         {t(`${messagePrefix}.${reason}`)}
       </Text>
+      {onRetry && (
+        <AppButton
+          testID={`${testIDPrefix}-retry`}
+          variant="primary"
+          label={t('screen.myProgress.retry')}
+          onPress={onRetry}
+        />
+      )}
+      {onBack && onRetry && <View style={{ height: theme.layouts.medium }} />}
       {onBack && (
         <AppButton
           testID={`${testIDPrefix}-back`}
-          variant="primary"
+          variant={onRetry ? 'secondary' : 'primary'}
           label={t('button.back')}
           onPress={onBack}
         />

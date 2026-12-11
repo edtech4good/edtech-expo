@@ -1,6 +1,6 @@
 import { useAppDispatch, useAppSelector } from '@/redux';
 import { useApi } from '../api/ApiContext';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   getCachedLevel,
   getLevel,
@@ -11,7 +11,7 @@ import {
 } from '@/redux/slices';
 import { Lesson, Level } from '@/models';
 import _ from 'lodash';
-import { failureReason } from '../api/listFailure';
+import { failureReason, isGone } from '../api/listFailure';
 import { useListState } from './useListState';
 
 export default function useLevel(unitId: string) {
@@ -24,12 +24,27 @@ export default function useLevel(unitId: string) {
   const saved = useAppSelector(getCachedLevel(ownerId, unitId));
   const [isFetching, setIsFetching] = useState(false);
   const latest = useRef(0);
+  // Who is signed in now, read when an answer lands.
+  const ownerNow = useRef(ownerId);
+  ownerNow.current = ownerId;
   // The module whose lessons THIS screen put in the live slice.
   const loadedHere = useRef<string | null>(null);
+
+  // A request still out when the screen goes away must not write the live lessons.
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
 
   const fetch = async (isActive: () => boolean = () => true) => {
     if (!unitId) return;
     const mine = ++latest.current;
+    // The learner this request is for, fixed now (see useSubject).
+    const owner = ownerId;
+    // This request is still the latest, for the same learner.
+    const isCurrent = () => latest.current === mine && ownerNow.current === owner;
     setFailure(null);
     setIsFetching(true);
     // Saved copy first, unless this screen already loaded this module's
@@ -46,28 +61,38 @@ export default function useLevel(unitId: string) {
     }
     try {
       const response = await api.fetchLevels(unitId);
+      if (isGone(response)) throw response;
       // A network failure (e.g. offline, returning from a lesson) gives
       // apisauce `ok: false` and `data: undefined` — bail out before dispatch
       // so `updateLevel` never throws on `undefined`, and leave the on-screen
       // list as it was rather than blanking it.
       const data = response?.data?.data as Level | undefined;
       if (response?.ok === false || !data || !Array.isArray(data.lesson)) {
-        if (latest.current === mine && isActive()) setFailure(failureReason(response));
+        if (isCurrent() && isActive()) setFailure(failureReason(response));
         return;
       }
-      if (ownerId) {
-        dispatch(ListCacheActions.cacheLevel({ ownerId, unitId, level: data }));
+      if (owner) {
+        dispatch(ListCacheActions.cacheLevel({ ownerId: owner, unitId, level: data }));
       }
       // A slow response can land after the screen lost focus (`clear()` ran)
       // or after the user opened a different level — guard against
       // repopulating the slice with a stale level's lessons.
-      if (!isActive()) return;
+      if (!isActive() || !isCurrent()) return;
       await dispatch(LevelActions.updateLevel(data));
       // The lessons of this level are now known, whatever `level` says.
       await dispatch(LevelActions.lessonsLoaded(unitId));
       loadedHere.current = unitId;
     } catch (error) {
-      if (latest.current === mine && isActive()) setFailure(failureReason(error));
+      if (isGone(error)) {
+        // The module is no longer this learner's (not assigned, switched off):
+        // an old copy is no use.
+        if (owner) dispatch(ListCacheActions.forgetLevel({ ownerId: owner, unitId }));
+        if (isCurrent() && isActive()) {
+          loadedHere.current = null;
+          await dispatch(LevelActions.clear());
+        }
+      }
+      if (isCurrent() && isActive()) setFailure(failureReason(error));
     } finally {
       setIsFetching(false);
     }
@@ -75,7 +100,8 @@ export default function useLevel(unitId: string) {
 
   // The lessons of this module are known (fetched now, or saved earlier).
   const lessonsKnown = !!unitId && loadedLevelId === unitId;
-  const { setFailure, unavailable } = useListState(!lessonsKnown, fetch);
+  // A saved copy is something to show, so the lessons are not "unknown" then.
+  const { setFailure, unavailable } = useListState(!lessonsKnown && !saved, fetch);
 
   const selectLesson = async (lesson: Lesson) => {
     await dispatch(SelectionActions.selectLesson(lesson));

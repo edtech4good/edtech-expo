@@ -277,6 +277,7 @@ export default function LevelSelectionScreen() {
       <ContentUnavailable
         reason={unavailable}
         onBack={() => goBackOrHome(navigation)}
+        onRetry={() => fetch()}
       />
     );
 
