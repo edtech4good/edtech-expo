@@ -9,6 +9,8 @@ import {
   SizedBox,
 } from '@/components';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
+import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
 import { UnitCardColors } from '@/constants';
 import { FlatList, Text, View, useWindowDimensions } from 'react-native';
@@ -138,7 +140,7 @@ export default function LevelSelectionScreen() {
     (typeof params.levelid === 'string' && params.levelid) ||
     selectedUnit?.levelid ||
     '';
-  const { fetch, clear, selectLesson, lessons, lessonsLoadedFor } =
+  const { fetch, clear, selectLesson, lessons, lessonsLoadedFor, unavailable } =
     useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
   // setting. Read from the cached awards overview (fetched in the background
@@ -267,6 +269,16 @@ export default function LevelSelectionScreen() {
   };
 
   if (!levelId) return <Redirect href="/home/subjects" />;
+
+  // This module's lessons are not saved and cannot be fetched: a message
+  // instead of an empty list.
+  if (unavailable)
+    return (
+      <ContentUnavailable
+        reason={unavailable}
+        onBack={() => goBackOrHome(navigation)}
+      />
+    );
 
   if (isCorporate) {
     // Corporate Level Detail per the handoff (§3 phone / §7 tablet): hero,

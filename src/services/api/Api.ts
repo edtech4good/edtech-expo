@@ -231,6 +231,11 @@ export default class Api {
   // hanging connection (no uplink, a captive portal) gives up much sooner
   // than the default and reads as unreachable (TIMEOUT_ERROR).
   readonly QUIZ_REQUEST_TIMEOUT_LENGTH = 10000;
+  // The lists a learner drills through (curricula, grades, modules, the
+  // lessons of a module): small answers, and the learner is waiting on them
+  // with, at best, a saved copy on screen. A hanging connection gives up
+  // sooner than the default and reads as unreachable (TIMEOUT_ERROR).
+  readonly LIST_REQUEST_TIMEOUT_LENGTH = 15000;
 
   constructor() {
     this.apiSauceInstance = apisauce.create({
@@ -372,7 +377,11 @@ export default class Api {
   async fetchSubjects(): Promise<
     ApiResponse<SubjectResponse, SubjectResponse>
   > {
-    return this.apiSauceInstance.get<SubjectResponse>('curriculum/subjects');
+    return this.apiSauceInstance.get<SubjectResponse>(
+      'curriculum/subjects',
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
+    );
   }
 
   // Second fetch Course using SubjectId
@@ -381,6 +390,8 @@ export default class Api {
   ): Promise<ApiResponse<CourseResponse, CourseResponse>> {
     return this.apiSauceInstance.get<CourseResponse>(
       `grade/curriculum/${curriculumId}`,
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
     );
   }
 
@@ -421,7 +432,11 @@ export default class Api {
   async fetchUnits(
     courseId: string,
   ): Promise<ApiResponse<UnitResponse, UnitResponse>> {
-    return this.apiSauceInstance.get<UnitResponse>(`level/grade/${courseId}`);
+    return this.apiSauceInstance.get<UnitResponse>(
+      `level/grade/${courseId}`,
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
+    );
   }
 
   // Fetch every level row, unscoped by course — used to resolve a level's
@@ -452,7 +467,11 @@ export default class Api {
   async fetchLevels(
     unitId: string,
   ): Promise<ApiResponse<LevelResponse, LevelResponse>> {
-    return this.apiSauceInstance.get<LevelResponse>(`lesson/level/${unitId}`);
+    return this.apiSauceInstance.get<LevelResponse>(
+      `lesson/level/${unitId}`,
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
+    );
   }
 
   // Finally fetch Chapters using LevelId

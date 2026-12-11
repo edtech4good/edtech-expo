@@ -9,6 +9,9 @@ import {
   SelectionActions,
 } from '@/redux/slices';
 import { LessonLearning, LessonPractice, LessonQuiz } from '@/models';
+import _ from 'lodash';
+import { failureReason } from '../api/listFailure';
+import { useListState } from './useListState';
 
 export default function useLesson(lessonId: string) {
   const api = useApi();
@@ -34,6 +37,7 @@ export default function useLesson(lessonId: string) {
   const fetch = async () => {
     const requestedLessonId = lessonId;
     activeLessonIdRef.current = requestedLessonId;
+    setFailure(null);
 
     // Show cached content immediately: if the store doesn't already hold
     // THIS lesson (e.g. a cold start, navigating in from a different lesson,
@@ -48,6 +52,9 @@ export default function useLesson(lessonId: string) {
     try {
       const response = await api.fetchChapters(lessonId);
       const data = response.data?.data;
+      if (!(response.ok && data) && activeLessonIdRef.current === requestedLessonId) {
+        setFailure(failureReason(response));
+      }
       if (response.ok && data) {
         // Caching the fetched lesson is harmless even if the screen has
         // since moved on — it's keyed by lessonId, not by "current screen".
@@ -62,6 +69,9 @@ export default function useLesson(lessonId: string) {
       // CONNECTION_ERROR/CLIENT_ERROR/...) and `.status`.
       const problem = (error as { problem?: string })?.problem;
       const status = (error as { status?: number })?.status;
+      if (activeLessonIdRef.current === requestedLessonId) {
+        setFailure(failureReason(error));
+      }
       const isConnectivityProblem =
         problem === 'NETWORK_ERROR' ||
         problem === 'TIMEOUT_ERROR' ||
@@ -86,6 +96,12 @@ export default function useLesson(lessonId: string) {
     await setIsFetching(false);
   };
 
+  // Nothing on screen, nothing saved, and no way to get it: the reason to show.
+  const { setFailure, unavailable } = useListState(
+    _.isEmpty(lesson) && !cachedLesson,
+    fetch,
+  );
+
   const selectModule = async (
     mod: LessonLearning | LessonPractice | LessonQuiz,
   ) => {
@@ -97,5 +113,5 @@ export default function useLesson(lessonId: string) {
     await dispatch(LessonActions.clear());
   };
 
-  return { fetch, clear, selectModule, isFetching, lesson };
+  return { fetch, clear, selectModule, isFetching, lesson, unavailable };
 }

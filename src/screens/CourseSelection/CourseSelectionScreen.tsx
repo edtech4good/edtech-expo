@@ -12,6 +12,8 @@ import {
   useNavigation,
 } from 'expo-router';
 import { useEffect } from 'react';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
+import { goBackOrHome } from '@/screens/goBackOrHome';
 import { DashboardCardColors } from '@/constants';
 import { useTheme } from 'styled-components/native';
 import { FlatList, useWindowDimensions } from 'react-native';
@@ -72,7 +74,8 @@ export default function CourseSelectionScreen() {
     (typeof params.curriculumid === 'string' && params.curriculumid) ||
     selectedSubject?.curriculumid ||
     '';
-  const { fetch, clear, selectCourse, courses } = useCourse(curriculumId);
+  const { fetch, clear, selectCourse, courses, unavailable } =
+    useCourse(curriculumId);
 
   const { width } = useWindowDimensions();
   const numOfColumn = useBreakpoint({
@@ -106,6 +109,14 @@ export default function CourseSelectionScreen() {
   };
 
   if (!curriculumId) return <Redirect href="/home/subjects" />;
+
+  if (unavailable)
+    return (
+      <ContentUnavailable
+        reason={unavailable}
+        onBack={() => goBackOrHome(navigation)}
+      />
+    );
 
   if (isCorporate) {
     return (

@@ -285,6 +285,10 @@
       "empty": "No courses yet",
       "unavailable": "Your library will appear once you're online."
     },
+    "offline": {
+      "needsConnection": "This page needs a connection the first time you open it. Connect to the internet and try again.",
+      "unavailable": "This page can't be opened right now. Please try again later."
+    },
     "quiz": {
       "needsConnection": "This quiz needs a connection the first time you open it. Connect to the internet, then try again.",
       "unavailable": "This quiz could not be loaded. Go back and try again later."

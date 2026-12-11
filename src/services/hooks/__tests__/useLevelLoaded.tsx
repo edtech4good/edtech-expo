@@ -19,11 +19,15 @@ import React from 'react';
 import { levelSlice, LevelActions } from '../../../redux/slices/LevelSlice';
 // eslint-disable-next-line import/first
 import { settingSlice } from '../../../redux/slices/SettingSlice';
+// eslint-disable-next-line import/first
+import { listCacheSlice, ListCacheActions, getCachedLevel } from '../../../redux/slices/ListCacheSlice';
 
 const h = React.createElement;
 const rootReduce = (s: any, a: any) => ({
   level: levelSlice.reducer(s.level, a),
   setting: settingSlice.reducer(s.setting, a),
+  listCache: listCacheSlice.reducer(s.listCache, a),
+  authentication: { profile: { schooluserid: 'A' } },
 });
 let state: any = rootReduce({}, { type: '@@init' });
 const dispatch = (a: any) => {
@@ -35,13 +39,14 @@ const api = { fetchLevels: async (_id: string) => answer };
 
 const getLevel = require('../../../redux/slices/LevelSlice').getLevel;
 const extra: Record<string, unknown> = {
+  './useConnectivity': { __esModule: true, default: () => ({ isOffline: false }) },
   '../api/ApiContext': { __esModule: true, useApi: () => api },
   '@/redux': {
     __esModule: true,
     useAppSelector: (select: (s: unknown) => unknown) => select(state),
     useAppDispatch: () => dispatch,
   },
-  '@/redux/slices': { __esModule: true, getLevel, LevelActions, SelectionActions: { selectLesson: (l: unknown) => ({ type: 'x', payload: l }) } },
+  '@/redux/slices': { __esModule: true, getLevel, LevelActions, getProfile: (s: any) => s.authentication.profile, getCachedLevel, ListCacheActions, SelectionActions: { selectLesson: (l: unknown) => ({ type: 'x', payload: l }) } },
 };
 const anyModule = Module as any;
 const load = anyModule._load;

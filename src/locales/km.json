@@ -278,6 +278,10 @@
       "empty": "មិនទាន់មានវគ្គសិក្សានៅឡើយ",
       "unavailable": "បណ្ណាល័យរបស់អ្នកនឹងបង្ហាញនៅពេលអ្នកភ្ជាប់អ៊ីនធឺណិត។"
     },
+    "offline": {
+      "needsConnection": "This page needs a connection the first time you open it. Connect to the internet and try again.",
+      "unavailable": "This page can't be opened right now. Please try again later."
+    },
     "quiz": {
       "needsConnection": "តេស្តនេះត្រូវការអ៊ីនធឺណិតនៅពេលបើកលើកដំបូង។ សូមភ្ជាប់អ៊ីនធឺណិត រួចព្យាយាមម្តងទៀត។",
       "unavailable": "មិនអាចបើកតេស្តនេះបានទេ។ សូមត្រឡប់ក្រោយ ហើយព្យាយាមម្តងទៀតនៅពេលក្រោយ។"
