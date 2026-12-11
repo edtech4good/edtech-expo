@@ -17,8 +17,6 @@
 
 type FileLike = { filename?: unknown; filetype?: unknown; fileext?: unknown } | null | undefined;
 
-const FILETYPE_AUDIO = 1;
-const FILETYPE_VIDEO = 2;
 const FILETYPE_IMAGE = 6;
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg)$/i;
 
@@ -27,7 +25,7 @@ export function isPictureFile(file: FileLike): file is { filename: string } {
   if (!file || typeof file.filename !== 'string' || file.filename === '') return false;
   const type = file.filetype;
   if (type === FILETYPE_IMAGE) return true;
-  if (type === FILETYPE_AUDIO || type === FILETYPE_VIDEO) return false;
+  // Any other known type (audio 1, video 2, ...) is not a picture whatever its name.
   if (typeof type === 'number' && type !== 0) return false;
   return IMAGE_EXT.test(file.filename);
 }

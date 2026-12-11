@@ -108,6 +108,10 @@ async function main() {
     const r = row({ questionoptions: [opt('a', { filename: 'x.PNG' }), opt('b', { filename: 'x.mp3' }), opt('c', { filename: 'x', filetype: 0 })] });
     assert.deepEqual(pictures.pictureNamesOf([r]), ['x.PNG']);
   });
+  await check('a typed non-picture file is never a picture, whatever its name', () => {
+    const r = row({ questionoptions: [opt('a', { filename: 'odd.png', filetype: 1 }), opt('b', { filename: 'odd2.jpg', filetype: 2 })] });
+    assert.deepEqual(pictures.pictureNamesOf([r]), []);
+  });
   await check('many rows: each picture once', () => {
     const names = pictures.pictureNamesOf([imageChoice, imageChoice, questionPicture, questionPicture]).sort();
     assert.deepEqual(names, ['cat.png', 'dog.png', 'stem.png']);
