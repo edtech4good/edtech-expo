@@ -236,6 +236,10 @@ export default class Api {
   // with, at best, a saved copy on screen. A hanging connection gives up
   // sooner than the default and reads as unreachable (TIMEOUT_ERROR).
   readonly LIST_REQUEST_TIMEOUT_LENGTH = 15000;
+  // A learning item's own record (the video screen): small, and the learner
+  // waits at a blank screen, so a hanging connection gives up in 15 s and
+  // reads as unreachable (TIMEOUT_ERROR). The video itself is not fetched here.
+  readonly LEARNING_REQUEST_TIMEOUT_LENGTH = 15000;
 
   constructor() {
     this.apiSauceInstance = apisauce.create({
@@ -513,6 +517,8 @@ export default class Api {
   ): Promise<ApiResponse<LessonLearningResponse, LessonLearningResponse>> {
     return this.apiSauceInstance.get<LessonLearningResponse>(
       `lesson/learning/${lessonLearningId}`,
+      {},
+      { timeout: this.LEARNING_REQUEST_TIMEOUT_LENGTH },
     );
   }
 

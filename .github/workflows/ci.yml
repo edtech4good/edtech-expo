@@ -154,6 +154,9 @@ jobs:
       - name: Question pictures are kept on the device (prefetch, disk cache policy)
         run: yarn test:offlinepictures
 
+      - name: Offline polish (video screen, queued lesson quiz badge, picture prefetch fallback)
+        run: yarn test:offlinepolish
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

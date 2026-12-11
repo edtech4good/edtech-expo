@@ -14,6 +14,20 @@ import {
 import useSetting from './useSetting';
 import useResource from './useResource';
 import { queueLearningProgress } from '../pendingResults';
+import { isNetworkProblem } from '../api/networkProblem';
+
+/**
+ * Where a learning item's record stands: 'loading' until the first answer;
+ * 'ready' once it has landed; 'needsConnection' when the server cannot be
+ * reached (offline, or it gave up after 15 s); 'unavailable' when it answered
+ * with nothing (a 404, an empty answer) or failed some other way. Videos are
+ * not kept on the device, so there is no saved copy to fall back on.
+ */
+export type LearningLoadStatus =
+  | 'loading'
+  | 'ready'
+  | 'needsConnection'
+  | 'unavailable';
 
 export default function useLearning(lessonLearningId: string) {
   const dispatch = useAppDispatch();
@@ -39,12 +53,32 @@ export default function useLearning(lessonLearningId: string) {
   // fire against the still-default source='' before the real response comes
   // back — see rpi-api#42 review round 1.
   const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<LearningLoadStatus>('loading');
 
+  // Never throws: a failure becomes `status`, so the screen can say so.
   const fetch = async () => {
     setLoaded(false);
+    setStatus('loading');
+    try {
+      await load();
+    } catch (error) {
+      // A 404 carries no network problem, so it lands on 'unavailable' with
+      // every other failure that did get an answer.
+      setStatus(
+        isNetworkProblem((error as { problem?: string } | null)?.problem)
+          ? 'needsConnection'
+          : 'unavailable',
+      );
+    }
+  };
+
+  const load = async () => {
     // await retrieveFile('sample.mp4')
     const response = await api.fetchVideoPath(lessonLearningId);
-    if (!_.isEmpty(response.data)) {
+    if (_.isEmpty(response.data)) {
+      // An answer with nothing in it: nothing to play or to wait for.
+      setStatus('unavailable');
+    } else {
       // let source: string = '';
       // if (
       //   Platform.OS === 'web' ||
@@ -103,6 +137,7 @@ export default function useLearning(lessonLearningId: string) {
       });
       dispatch(SelectionActions.updateModuleResource(lessonInfo));
       setLoaded(true);
+      setStatus('ready');
     }
   };
 
@@ -163,6 +198,7 @@ export default function useLearning(lessonLearningId: string) {
     progress,
     learningResource,
     loaded,
+    status,
     saveProgress,
     clear,
   };

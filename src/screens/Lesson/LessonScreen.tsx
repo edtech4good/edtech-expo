@@ -36,6 +36,7 @@ import { NAV_SIDEBAR_WIDTH } from '@/components/ui/NavSidebar';
 import { LessonLearning } from '@/models';
 import ResumeVideoModal from './components/ResumeVideoModal';
 import UnsupportedItemNotice from './components/UnsupportedItemNotice';
+import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { isLearningItemSupported } from '@/constants/LearningItems';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -155,6 +156,7 @@ export default function LessonScreen() {
     saveProgress,
     learningResource,
     loaded,
+    status,
     clear,
   } = useLearning(lessonLearningId);
   // const {retrieveFile}  = useSetting();
@@ -507,6 +509,21 @@ export default function LessonScreen() {
           onClose={handleClose}
         />
       </LayoutScrollView>
+    );
+  }
+
+  // The item's record could not be fetched (offline, timed out, gone): there
+  // is nothing to play, so say so, with the way back and a way to ask again.
+  // A video item with no file at all still lands on the player (status
+  // 'ready', empty source) and completes on open, as before.
+  if (status === 'needsConnection' || status === 'unavailable') {
+    return (
+      <ContentUnavailable
+        reason={status}
+        testIDPrefix="video-unavailable"
+        onBack={handleClose}
+        onRetry={() => void fetch()}
+      />
     );
   }
 
