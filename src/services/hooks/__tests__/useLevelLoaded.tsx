@@ -151,7 +151,11 @@ async function main() {
       await other.box.current.clear();
     });
     other.unmount();
-    assert.equal(hook('L1').box.current.lessonsLoadedFor, undefined);
+    assert.equal(state.level.loadedLevelId, undefined, 'the live slice forgot it');
+    // This learner's saved copy of L1 (kept by the fetch above) counts as known on the first render;
+    // a level with no saved copy does not.
+    assert.equal(hook('L1').box.current.lessonsLoadedFor, 'L1');
+    assert.equal(hook('L3').box.current.lessonsLoadedFor, undefined);
   });
 
   console.log(`\nuseLevelLoaded: ${passed} checks passed`);
