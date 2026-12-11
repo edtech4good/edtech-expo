@@ -23,6 +23,9 @@ let barProps: any = null;
 let layoutProps: any = null;
 let videoMounts = 0;
 const saves: unknown[][] = [];
+let offline = false;
+// What useLearning says about the item's record (the player-error checks leave it 'ready').
+let learned: { source: string; loaded: boolean } = { source: 'http://media.test/clip.mp4', loaded: true };
 let liveStatus: any = { isLoaded: true, positionMillis: 7000, durationMillis: 20000, isPlaying: false };
 
 const Video = React.forwardRef((props: any, ref: any) => {
@@ -58,7 +61,7 @@ const extra: Record<string, unknown> = {
   './components/ResumeVideoModal': { __esModule: true, default: () => null },
   './components/UnsupportedItemNotice': { __esModule: true, default: () => null },
   // The unavailable message is proved in videoUnavailableRender.tsx.
-  '@/components/ui/ContentUnavailable': { __esModule: true, default: () => null },
+  '@/components/ui/ContentUnavailable': { __esModule: true, default: (p: any) => h('unavailable', p) },
   'expo-router': { __esModule: true, router: { back: () => undefined }, useNavigation: () => ({ setOptions: () => undefined }) },
   '@/redux': { __esModule: true, useAppSelector: (sel: any) => sel({}) },
   '@/redux/slices': { __esModule: true, getSelectedModule: () => selected },
@@ -70,14 +73,16 @@ const extra: Record<string, unknown> = {
     OfflineBannerHeightContext: React.createContext(0),
     useLearning: () => ({
       fetch: () => undefined,
-      source: 'http://media.test/clip.mp4',
+      source: learned.source,
       progress: 0,
       saveProgress: async (...a: unknown[]) => { saves.push(a); },
       learningResource: { lessonlearningid: 'L1' },
-      loaded: true,
+      loaded: learned.loaded,
+      status: 'ready',
       clear: async () => undefined,
     }),
     useSetting: () => ({}),
+    useConnectivity: () => ({ isOffline: offline }),
     useDesign: () => ({ isCorporate: false }),
     useNavShell: () => nav,
     setVideoFullScreen: (v: boolean) => require('../../../services/videoFullScreen').setVideoFullScreen(v),
@@ -120,10 +125,70 @@ const mount = async () => {
 };
 const status = (s: any) => act(async () => { videoProps.onPlaybackStatusUpdate(s); });
 
+const ANDROID_404 = 'com.google.android.exoplayer2.upstream.HttpDataSource$InvalidResponseCodeException: Response code: 404';
+const ANDROID_UNREACHABLE = 'com.google.android.exoplayer2.upstream.HttpDataSource$HttpDataSourceException: Unable to connect to http://files.test/clip.mp4';
+const unavailable = (r: TestRenderer.ReactTestRenderer) => r.root.findAll(n => n.type === ('unavailable' as any));
+
 (async () => {
+  await check('a load error while offline: no credit, the needs-connection message with Back and Retry', async () => {
+    offline = true;
+    const r = await mount();
+    await act(async () => { videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [], 'nothing recorded');
+    const m = unavailable(r);
+    assert.equal(m.length, 1);
+    assert.equal(m[0].props.reason, 'needsConnection');
+    assert.equal(typeof m[0].props.onBack, 'function');
+    assert.equal(typeof m[0].props.onRetry, 'function');
+    await act(async () => { r.unmount(); });
+    offline = false;
+  });
+
+  await check('an online network-type load error: no credit, the unavailable message', async () => {
+    const r = await mount();
+    await act(async () => { videoProps.onError(ANDROID_UNREACHABLE); });
+    assert.deepEqual(saves, []);
+    assert.equal(unavailable(r)[0].props.reason, 'unavailable');
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('a load error with no text (the web) is treated as a network failure: no credit', async () => {
+    const r = await mount();
+    await act(async () => { videoProps.onError(undefined); });
+    assert.deepEqual(saves, []);
+    assert.equal(unavailable(r).length, 1);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('Retry on a load error brings the player back', async () => {
+    const r = await mount();
+    await act(async () => { videoProps.onError(ANDROID_UNREACHABLE); });
+    assert.equal(unavailable(r).length, 1);
+    await act(async () => { unavailable(r)[0].props.onRetry(); });
+    assert.equal(unavailable(r).length, 0);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('an online not-found load error: credited once, as today, and no message', async () => {
+    const r = await mount();
+    await act(async () => { videoProps.onError(ANDROID_404); });
+    assert.deepEqual(saves, [[0, true, 0]]);
+    assert.equal(unavailable(r).length, 0);
+    await act(async () => { r.unmount(); });
+  });
+
+  await check('a record with no file at all still completes on open, with no message', async () => {
+    learned = { source: '', loaded: true };
+    const r = await mount();
+    assert.deepEqual(saves, [[0, true, 0]]);
+    assert.equal(unavailable(r).length, 0);
+    await act(async () => { r.unmount(); });
+    learned = { source: 'http://media.test/clip.mp4', loaded: true };
+  });
+
   await check('an item that never loaded: onError posts the one-shot no-media completion', async () => {
     const r = await mount();
-    await act(async () => { videoProps.onError('boom'); videoProps.onError('boom'); });
+    await act(async () => { videoProps.onError(ANDROID_404); videoProps.onError(ANDROID_404); });
     assert.deepEqual(saves, [[0, true, 0]]);
     await act(async () => { r.unmount(); });
   });
@@ -139,7 +204,7 @@ const status = (s: any) => act(async () => { videoProps.onPlaybackStatusUpdate(s
   await check('a "loaded" status with no duration (the web before any data) does not count as loaded', async () => {
     const r = await mount();
     await status({ isLoaded: true, positionMillis: 0, durationMillis: NaN, isPlaying: false });
-    await act(async () => { videoProps.onError('boom'); });
+    await act(async () => { videoProps.onError(ANDROID_404); });
     assert.deepEqual(saves, [[0, true, 0]]);
     await act(async () => { r.unmount(); });
   });

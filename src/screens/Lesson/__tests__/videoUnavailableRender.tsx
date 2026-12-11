@@ -71,6 +71,7 @@ const extra: Record<string, unknown> = {
       clear: async () => undefined,
     }),
     useSetting: () => ({}),
+    useConnectivity: () => ({ isOffline: false }),
     useDesign: () => ({ isCorporate: false }),
     useNavShell: () => nav,
     useTypeRole: () => ({ fontFamily: 'NotoSansKhmer', fontSize: 20, lineHeight: 26 }),

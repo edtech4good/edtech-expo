@@ -25,10 +25,18 @@ const world = {
   answer: undefined as any,
   fail: null as null | { problem?: string; status?: number },
   dispatched: [] as unknown[],
+  /** Requests for these ids hang until the test answers them. */
+  holds: {} as Record<string, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>,
+  answers: {} as Record<string, unknown>,
 };
 const api = {
   fetchVideoPath: async (id: string) => {
     world.calls.push(id);
+    if (id in world.answers) {
+      return new Promise((resolve, reject) => {
+        world.holds[id] = { resolve, reject };
+      });
+    }
     if (world.fail) {
       const e: any = new Error('x');
       e.problem = world.fail.problem;
@@ -122,6 +130,9 @@ const reset = () => {
     },
   };
 };
+const record = (name: string) => ({
+  data: { lessonlearningid: name, lessonlearningfileobject: { filename: `${name}.mp4` }, studentlearningprogress: { progress: 1 } },
+});
 const resourceUpdates = () => world.dispatched.filter((a: any) => a.type === 'update');
 
 async function main() {
@@ -215,6 +226,91 @@ async function main() {
     assert.equal(box.current.loaded, true);
     assert.equal(box.current.source, '');
     unmount();
+  });
+
+  // Two items on one mounted hook (the selection changed without a remount).
+  function mountSwitching(first: string) {
+    const box: { current: any } = { current: null };
+    let id = first;
+    const Probe = () => {
+      box.current = useLearning(id);
+      return null;
+    };
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(h(Probe));
+    });
+    return {
+      box,
+      switchTo: (next: string) => {
+        id = next;
+        act(() => r.update(h(Probe)));
+      },
+      unmount: () => act(() => r.unmount()),
+    };
+  }
+  const settleHeld = async (id: string, how: 'resolve' | 'reject', value: unknown) => {
+    await act(async () => {
+      world.holds[id][how](value);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  };
+
+  await check('item A\'s late answer does not change item B\'s source or status', async () => {
+    reset();
+    world.answers = { A: 1 };
+    const { box, switchTo, unmount } = mountSwitching('A');
+    const fetchA = box.current.fetch;
+    let pendingA!: Promise<void>;
+    await act(async () => { pendingA = fetchA(); await Promise.resolve(); });
+    switchTo('B');
+    world.answer = record('B');
+    await fetchOnce(box);
+    assert.equal(box.current.source, 'https://media.test/B.mp4');
+    assert.equal(box.current.status, 'ready');
+    const updatesBefore = resourceUpdates().length;
+    await settleHeld('A', 'resolve', { ok: true, data: record('A') });
+    await pendingA;
+    assert.equal(box.current.source, 'https://media.test/B.mp4', 'B keeps its source');
+    assert.equal(box.current.status, 'ready');
+    assert.equal(box.current.loaded, true);
+    assert.equal(resourceUpdates().length, updatesBefore, 'A wrote no record');
+    unmount();
+    world.answers = {};
+  });
+
+  await check('item A\'s late failure does not change item B\'s status', async () => {
+    reset();
+    world.answers = { A: 1 };
+    const { box, switchTo, unmount } = mountSwitching('A');
+    const fetchA = box.current.fetch;
+    let pendingA!: Promise<void>;
+    await act(async () => { pendingA = fetchA(); await Promise.resolve(); });
+    switchTo('B');
+    world.answer = record('B');
+    await fetchOnce(box);
+    assert.equal(box.current.status, 'ready');
+    await settleHeld('A', 'reject', Object.assign(new Error('x'), { problem: 'NETWORK_ERROR' }));
+    await pendingA;
+    assert.equal(box.current.status, 'ready', 'B is not told it needs a connection');
+    assert.equal(box.current.loaded, true);
+    unmount();
+    world.answers = {};
+  });
+
+  await check('an answer that lands after unmount writes nothing', async () => {
+    reset();
+    world.answers = { A: 1 };
+    const { box, unmount } = mountSwitching('A');
+    let pendingA!: Promise<void>;
+    await act(async () => { pendingA = box.current.fetch(); await Promise.resolve(); });
+    unmount();
+    const before = world.dispatched.length;
+    await world.holds.A.resolve({ ok: true, data: record('A') });
+    await pendingA;
+    assert.equal(world.dispatched.length, before, 'no record written after unmount');
+    world.answers = {};
   });
 
   console.log(`\nuseLearningOffline: ${passed} checks passed`);

@@ -28,6 +28,7 @@ import {
   useLearning,
   useSetting,
   useDesign,
+  useConnectivity,
   useNavShell,
   setVideoFullScreen,
 } from '@/services';
@@ -48,6 +49,7 @@ import {
   inlinePlayerLayout,
 } from './inlinePlayerLayout';
 import {
+  classifyLoadError,
   hasLoadedMedia,
   mayPostNoMediaCompletion,
 } from './noMediaCompletion';
@@ -66,6 +68,12 @@ export default function LessonScreen() {
   const offlineBannerHeight = React.useContext(OfflineBannerHeightContext);
   const theme = useTheme();
   const { isCorporate } = useDesign();
+  const { isOffline } = useConnectivity();
+  // Set when the player could not load a file that exists as far as we can
+  // tell (offline, an unreachable file host): nothing to play, and no credit.
+  const [loadFailure, setLoadFailure] = React.useState<
+    null | 'needsConnection' | 'unavailable'
+  >(null);
   const controllerOpacity = React.useMemo(() => new Animated.Value(1), []);
   // The custom bar (VideoControl) is rendered on Android and web; iOS keeps
   // its native controls, so it gets neither the inline bar nor our button.
@@ -516,13 +524,21 @@ export default function LessonScreen() {
   // is nothing to play, so say so, with the way back and a way to ask again.
   // A video item with no file at all still lands on the player (status
   // 'ready', empty source) and completes on open, as before.
-  if (status === 'needsConnection' || status === 'unavailable') {
+  const failedReason =
+    status === 'needsConnection' || status === 'unavailable'
+      ? status
+      : loadFailure;
+  if (failedReason) {
     return (
       <ContentUnavailable
-        reason={status}
+        reason={failedReason}
         testIDPrefix="video-unavailable"
         onBack={handleClose}
-        onRetry={() => void fetch()}
+        onRetry={() => {
+          // The player is mounted afresh once the message is gone.
+          setLoadFailure(null);
+          if (status !== 'ready' && status !== 'loading') void fetch();
+        }}
       />
     );
   }
@@ -584,8 +600,15 @@ export default function LessonScreen() {
             alreadyPosted: completionPostedRef.current,
           })
         ) {
-          completionPostedRef.current = true;
-          saveProgress(0, true, 0);
+          // Credit only a file that is missing or undecodable and only while
+          // online; a dropped connection or unreachable host earns nothing
+          // and says so (see classifyLoadError).
+          if (classifyLoadError({ error: e, isOffline }) === 'missing') {
+            completionPostedRef.current = true;
+            saveProgress(0, true, 0);
+          } else {
+            setLoadFailure(isOffline ? 'needsConnection' : 'unavailable');
+          }
         }
       }}
       onLoadStart={() => {

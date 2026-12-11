@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../api/ApiContext';
 import _ from 'lodash';
 import { VideoProgressPayload } from '@/models';
@@ -55,13 +55,28 @@ export default function useLearning(lessonLearningId: string) {
   const [loaded, setLoaded] = useState(false);
   const [status, setStatus] = useState<LearningLoadStatus>('loading');
 
+  // The newest fetch() is the one that may write: an answer or a failure from
+  // an earlier item (the selection changed without a remount) must not land on
+  // the new one, nor anything after unmount.
+  const latest = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   // Never throws: a failure becomes `status`, so the screen can say so.
   const fetch = async () => {
+    const mine = ++latest.current;
+    const current = () => mounted.current && latest.current === mine;
     setLoaded(false);
     setStatus('loading');
     try {
-      await load();
+      await load(current);
     } catch (error) {
+      if (!current()) return;
       // A 404 carries no network problem, so it lands on 'unavailable' with
       // every other failure that did get an answer.
       setStatus(
@@ -72,9 +87,10 @@ export default function useLearning(lessonLearningId: string) {
     }
   };
 
-  const load = async () => {
+  const load = async (current: () => boolean) => {
     // await retrieveFile('sample.mp4')
     const response = await api.fetchVideoPath(lessonLearningId);
+    if (!current()) return;
     if (_.isEmpty(response.data)) {
       // An answer with nothing in it: nothing to play or to wait for.
       setStatus('unavailable');
