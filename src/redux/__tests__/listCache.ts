@@ -201,7 +201,7 @@ check('forgetting a list drops that one entry, its place in the order and its si
   assert.ok(getCachedUnits('B', 'g1')(root(s)) && getCachedLevel('B', 'lv1')(root(s)), 'and their modules and lessons');
   assert.deepEqual(s.byUser.A.order.courses, ['cur2']);
   assert.deepEqual(s.byUser.A.order.levels, ['lv2']);
-  assert.deepEqual(Object.keys(s.byUser.A.levelSizes), ['lv2'], 'its size is forgotten too');
+  assert.deepEqual(Object.keys(s.byUser.A.levelSizes ?? {}), ['lv2'], 'its size is forgotten too');
   // Forgetting what is not there changes nothing.
   const same = reduce(s, ListCacheActions.forgetLevel({ ownerId: 'A', unitId: 'nope' }));
   assert.equal(same, s);
