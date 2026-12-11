@@ -533,6 +533,8 @@ export default class Api {
   ): Promise<ApiResponse<LessonPracticeResponse, LessonPracticeResponse>> {
     return this.apiSauceInstance.get<LessonPracticeResponse>(
       `question/practice/${lessonPracticeId}`,
+      {},
+      { timeout: this.QUIZ_REQUEST_TIMEOUT_LENGTH },
     );
   }
 

@@ -29,6 +29,8 @@ const world = {
   /** A request that hangs until the test answers it. */
   hold: false,
   pending: null as null | { resolve: (v: unknown) => void; reject: (e: unknown) => void },
+  /** Every request still hanging, oldest first. */
+  pendings: [] as Array<{ resolve: (v: unknown) => void; reject: (e: unknown) => void }>,
   state: {} as any,
 };
 const throwApi = () => {
@@ -40,6 +42,7 @@ const throwApi = () => {
 const hang = () =>
   new Promise((resolve, reject) => {
     world.pending = { resolve, reject };
+    world.pendings.push(world.pending);
   });
 const api = {
   fetchLevelQuiz: async (id: string) => {
@@ -153,6 +156,7 @@ const reset = () => {
   world.fail = null;
   world.hold = false;
   world.pending = null;
+  world.pendings = [];
   quizTiming.copyRaceMs = 5000;
   world.state = { quizCache: quizCacheSlice.reducer(undefined, { type: '@@init' }) };
   world.levelAnswer = { data: { levelquizquestions: [levelRow(2), levelRow(1)] } };
@@ -480,6 +484,38 @@ async function main() {
     assert.deepEqual(Object.keys(world.state.quizCache.byKey).sort(), ['lesson:SAME', 'level:SAME']);
     a.unmount();
     b.unmount();
+  });
+
+  await check('lesson quiz: an answer for an earlier id that lands after a fetch for another id has started never shows', async () => {
+    reset();
+    world.hold = true;
+    const box: { current: any } = { current: null };
+    const Probe = ({ id }: { id: string }) => {
+      box.current = useQuiz(id, 'lesson');
+      return null;
+    };
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(h(Probe, { id: 'LQA' }));
+    });
+    const first = box.current.fetch();
+    act(() => r.update(h(Probe, { id: 'LQB' })));
+    const second = box.current.fetch();
+    await sleep(5);
+    assert.equal(world.pendings.length, 2, 'both requests are out');
+    // The old id answers while the new one is still pending.
+    await act(async () => {
+      world.pendings[0].resolve({ ok: true, data: { data: [lessonRow(7)] } });
+      await first;
+    });
+    assert.deepEqual(box.current.questions, [], 'the earlier id\'s rows are not shown');
+    assert.equal(box.current.status, 'loading');
+    await act(async () => {
+      world.pendings[1].resolve({ ok: true, data: { data: [lessonRow(9)] } });
+      await second;
+    });
+    assert.deepEqual(box.current.questions.map((q: any) => q.lessonquizquestionid), ['lessonqq9'], 'the current id\'s rows are');
+    act(() => r.unmount());
   });
 
   console.log(`\nuseQuizOffline: ${passed} checks passed`);

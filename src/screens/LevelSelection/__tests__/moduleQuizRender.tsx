@@ -238,18 +238,30 @@ check('a todo up-next row speaks chip, count and status line only (the status li
   assert.equal(byTestId(r, 'cta-pill').length, 1, 'the pill still shows');
 });
 
-check('lessons still loading (empty list, level not loaded): the quiz is not next and there is no footer', () => {
+check('lessons still loading (empty list, level not loaded): no module quiz row, no "0 of 0 lessons", a spinner, and no footer', () => {
   reset();
   scenario.lessons = [];
   scenario.loadedFor = undefined;
   for (const status of ['todo', 'inProgress'] as const) {
     scenario.moduleQuiz = quiz({ status, bestPercentage: status === 'inProgress' ? 50 : undefined });
     const r = draw();
-    assert.equal(byTestId(r, 'module-quiz-row').length, 1, 'the row itself still shows');
+    assert.equal(byTestId(r, 'module-quiz-row').length, 0, `${status}: the row waits for the lessons`);
+    assert.equal(byTestId(r, 'level-lessons-loading').length, 1, `${status}: the loading state shows`);
+    assert.ok(!JSON.stringify(r.toJSON()).includes('lessonsProgress'), `${status}: no "N of M lessons" count`);
     assert.equal(byTestId(r, 'cta-pill').length, 0, `${status}: no up-next pill`);
     assert.equal(buttons(r).length, 0, `${status}: no Start module quiz footer`);
-    assert.ok(!/status\.next/.test(byTestId(r, 'module-quiz-row')[0].props['aria-label']));
   }
+});
+
+check('lessons known (even none): the count and the module quiz row show, no spinner', () => {
+  reset();
+  scenario.lessons = [];
+  scenario.loadedFor = 'L1';
+  scenario.moduleQuiz = quiz({ status: 'todo' });
+  const r = draw();
+  assert.equal(byTestId(r, 'level-lessons-loading').length, 0);
+  assert.ok(JSON.stringify(r.toJSON()).includes('lessonsProgress'), 'the count is drawn');
+  assert.equal(byTestId(r, 'module-quiz-row').length, 1);
 });
 
 check('another level\'s lessons are held, not this one\'s: still unknown, the quiz is not next', () => {

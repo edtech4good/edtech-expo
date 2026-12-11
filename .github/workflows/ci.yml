@@ -148,6 +148,12 @@ jobs:
       - name: Home and the lists open offline (list cache, hooks, timeouts, message)
         run: yarn test:offlinelists
 
+      - name: Practice opens offline (practice cache, hook, prefetch, timeout, message)
+        run: yarn test:offlinepractice
+
+      - name: Question pictures are kept on the device (prefetch, disk cache policy)
+        run: yarn test:offlinepictures
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

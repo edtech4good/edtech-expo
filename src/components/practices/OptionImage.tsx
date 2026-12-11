@@ -104,6 +104,9 @@ export default function OptionImage({
         source={s.source}
         focusable={focusable}
         contentFit={contentFit}
+        // Kept on the disk across a relaunch, so a picture seen (or prefetched
+        // with its questions) still draws offline.
+        cachePolicy="disk"
         onError={s.onError}
         style={style as ImageProps['style']}
         testID={testID}

@@ -2,14 +2,14 @@ import { persistReducer } from 'redux-persist';
 import type { Transform } from 'redux-persist';
 import { buildReducers } from './CombinedReducers';
 import { persistWhitelist } from './persistWhitelist';
-import { quizCachePersistConfig } from './quizCachePersist';
-import { quizCacheSlice } from './slices/QuizCacheSlice';
+import { practiceCachePersistConfig, quizCachePersistConfig } from './quizCachePersist';
+import { practiceCacheSlice, quizCacheSlice } from './slices/QuizCacheSlice';
 import { listCachePersistConfig } from './listCachePersist';
 import { listCacheSlice } from './slices/ListCacheSlice';
 
 /**
  * The store's reducer: the root persisted blob (the whitelisted slices) with
- * the quiz cache and the list cache nested under their OWN persist keys
+ * the quiz cache, the practice cache and the list cache nested under their OWN persist keys
  * (quizCachePersist.ts, listCachePersist.ts), so the bulky caches can never
  * grow or break the root blob that holds the
  * session and the unsent results. Free of native imports so a test can build
@@ -40,5 +40,6 @@ export const buildRootReducer = (
     buildReducers(
       persistReducer(quizCachePersistConfig(storage), quizCacheSlice.reducer),
       persistReducer(listCachePersistConfig(storage), listCacheSlice.reducer),
+      persistReducer(practiceCachePersistConfig(storage), practiceCacheSlice.reducer),
     ) as any,
   );
