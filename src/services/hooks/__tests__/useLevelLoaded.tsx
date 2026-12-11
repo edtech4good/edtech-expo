@@ -46,7 +46,7 @@ const extra: Record<string, unknown> = {
     useAppSelector: (select: (s: unknown) => unknown) => select(state),
     useAppDispatch: () => dispatch,
   },
-  '@/redux/slices': { __esModule: true, getLevel, LevelActions, getProfile: (s: any) => s.authentication.profile, getCachedLevel, ListCacheActions, SelectionActions: { selectLesson: (l: unknown) => ({ type: 'x', payload: l }) } },
+  '@/redux/slices': { __esModule: true, getLevel, LevelActions, getProfile: (s: any) => s.authentication.profile, getSelectedLanguage: (s: any) => s.setting?.language ?? 'en', getCachedLevel, ListCacheActions, SelectionActions: { selectLesson: (l: unknown) => ({ type: 'x', payload: l }) } },
 };
 const anyModule = Module as any;
 const load = anyModule._load;

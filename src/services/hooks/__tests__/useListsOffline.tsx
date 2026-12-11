@@ -127,6 +127,7 @@ const extra: Record<string, unknown> = {
   '@/redux/slices': {
     __esModule: true,
     getProfile: (s: any) => s.authentication.profile,
+    getSelectedLanguage: (s: any) => s.setting.language,
     getSubjects,
     getCourses,
     getUnits,
@@ -632,6 +633,23 @@ async function main() {
     saved.unmount();
   });
 
+  await check('lessons of a module: this learner\'s saved copy is on the very first render, before any fetch runs', async () => {
+    reset('A', 'km');
+    world.offline = true;
+    dispatch(ListCacheActions.cacheLevel({ ownerId: 'A', unitId: 'lv1', level: levelPayload(2) as any }));
+    const m = mount(useLevel, 'lv1'); // no fetch called: the first render only
+    assert.equal(m.box.current.lessons.length, 2, 'the saved lessons are drawn');
+    assert.equal(m.box.current.lessonsLoadedFor, 'lv1', 'and count as known');
+    m.unmount();
+    // Another learner on the same phone has no copy: nothing is drawn for them.
+    reset('B');
+    dispatch(ListCacheActions.cacheLevel({ ownerId: 'A', unitId: 'lv1', level: levelPayload(2) as any }));
+    const other = mount(useLevel, 'lv1');
+    assert.equal(other.box.current.lessons.length, 0);
+    assert.equal(other.box.current.lessonsLoadedFor, undefined);
+    other.unmount();
+  });
+
   await check('lessons of a module: a screen that lost focus mid-request is not repopulated, but the answer is still saved', async () => {
     reset();
     world.hold = true;
@@ -645,7 +663,8 @@ async function main() {
       world.pending[0].resolve(wrap(levelPayload(2)));
       await new Promise(r => setTimeout(r, 0));
     });
-    assert.equal(m.box.current.lessons.length, 0, 'the screen is not repopulated');
+    assert.equal(world.state.level.lessons.length, 0, 'the live slice is not repopulated');
+    assert.equal(world.state.level.loadedLevelId, undefined);
     assert.equal(getCachedLevel('A', 'lv1')(world.state)?.lesson.length, 2, 'but the answer is kept');
     assert.equal(m.box.current.isFetching, false);
     m.unmount();

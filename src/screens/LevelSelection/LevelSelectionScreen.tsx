@@ -13,7 +13,13 @@ import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
 import { UnitCardColors } from '@/constants';
-import { FlatList, Text, View, useWindowDimensions } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import {
@@ -432,40 +438,51 @@ export default function LevelSelectionScreen() {
           }}
         />
         <View style={{ height: 14 }} />
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            marginBottom: 8,
-          }}>
-          <Text
-            style={{
-              fontFamily: bodyFontSemi,
-              fontSize: microFontSize,
-              lineHeight: microLineHeight,
-              color: theme.colors.onSurface,
-            }}>
-            {t(
-              certificateOnLevel(awardsOverview, { levelId })
-                ? 'screen.level.progressWithCertificate'
-                : 'screen.library.lessonsProgress',
-              {
-                done: doneCount,
-                total: sortedLessons.length,
-              },
-            )}
-          </Text>
-          <Text
-            style={{
-              fontFamily: bodyFontSemi,
-              fontSize: microFontSize,
-              lineHeight: microLineHeight,
-              color: theme.colors.onSurface,
-            }}>
-            {`${levelProgress}%`}
-          </Text>
-        </View>
-        <ProgressBar progress={levelProgress / 100} height={6} />
+        {lessonsKnown ? (
+          <>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                marginBottom: 8,
+              }}>
+              <Text
+                style={{
+                  fontFamily: bodyFontSemi,
+                  fontSize: microFontSize,
+                  lineHeight: microLineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {t(
+                  certificateOnLevel(awardsOverview, { levelId })
+                    ? 'screen.level.progressWithCertificate'
+                    : 'screen.library.lessonsProgress',
+                  {
+                    done: doneCount,
+                    total: sortedLessons.length,
+                  },
+                )}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: bodyFontSemi,
+                  fontSize: microFontSize,
+                  lineHeight: microLineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {`${levelProgress}%`}
+              </Text>
+            </View>
+            <ProgressBar progress={levelProgress / 100} height={6} />
+          </>
+        ) : (
+          // The lessons are not known yet (first open, still loading): no
+          // "0 of 0 lessons" and no empty bar, the spinner the other screens
+          // use while they wait.
+          <View testID="level-lessons-loading" style={{ paddingVertical: 8 }}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          </View>
+        )}
       </View>
     );
 
@@ -482,7 +499,7 @@ export default function LevelSelectionScreen() {
             data={statusedLessons}
             ListHeaderComponent={detailHeader}
             ListFooterComponent={
-              quizRow ? (
+              quizRow && lessonsKnown ? (
                 <View
                   style={{ paddingTop: statusedLessons.length > 0 ? 10 : 0 }}>
                   <LessonRow

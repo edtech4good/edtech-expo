@@ -1,10 +1,11 @@
 import { useAppDispatch, useAppSelector } from '@/redux';
 import { useApi } from '../api/ApiContext';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   getCachedLevel,
   getLevel,
   getProfile,
+  getSelectedLanguage,
   LevelActions,
   ListCacheActions,
   SelectionActions,
@@ -13,6 +14,7 @@ import { Lesson, Level } from '@/models';
 import _ from 'lodash';
 import { failureReason, isGone } from '../api/listFailure';
 import { useListState } from './useListState';
+import { overlayLesson, overlayOne, overlayUnit } from '@/transforms/Content';
 
 export default function useLevel(unitId: string) {
   const api = useApi();
@@ -22,6 +24,20 @@ export default function useLevel(unitId: string) {
   // This learner's saved copy of this module's lessons (raw rows, with the
   // lesson status as last seen).
   const saved = useAppSelector(getCachedLevel(ownerId, unitId));
+  const language = useAppSelector(getSelectedLanguage);
+  // Until this module's lessons are in the live slice, this learner's saved
+  // copy is what the screen reads, so it draws on its very first render (the
+  // fetch below puts the same copy in the slice from an effect, one render
+  // too late to keep the screen from flashing "0 of 0 lessons").
+  const fromSaved = saved && loadedLevelId !== unitId ? saved : undefined;
+  const savedLessons = useMemo(
+    () => (fromSaved ? (fromSaved.lesson ?? []).map(l => overlayLesson(l, language)) : undefined),
+    [fromSaved, language],
+  );
+  const savedLevel = useMemo(
+    () => (fromSaved ? overlayOne(overlayUnit, fromSaved.level, language) : undefined),
+    [fromSaved, language],
+  );
   const [isFetching, setIsFetching] = useState(false);
   const latest = useRef(0);
   // Who is signed in now, read when an answer lands.
@@ -118,10 +134,10 @@ export default function useLevel(unitId: string) {
     clear,
     selectLesson,
     isFetching,
-    level,
-    /** The levelid the held lessons belong to (undefined until a fetch lands). */
-    lessonsLoadedFor: loadedLevelId,
-    lessons: _.sortBy(lessons, 'lessonorder'),
+    level: fromSaved ? savedLevel : level,
+    /** The levelid the held lessons belong to (undefined until a fetch lands; a saved copy counts). */
+    lessonsLoadedFor: fromSaved ? unitId : loadedLevelId,
+    lessons: _.sortBy(fromSaved ? savedLessons : lessons, 'lessonorder'),
     /** Set when the module's lessons are unknown and cannot be had: the reason to show. */
     unavailable,
   };
