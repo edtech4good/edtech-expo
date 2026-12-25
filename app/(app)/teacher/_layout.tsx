@@ -25,6 +25,7 @@ export default function Home() {
           color: theme.colors.customHeaderTitle,
         },
         drawerPosition: 'right',
+        overlayAccessibilityLabel: t('button.close'),
         headerLeft: () => null,
         headerRight: () => <DrawerButton />,
       }}>

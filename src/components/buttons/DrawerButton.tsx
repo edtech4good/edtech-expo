@@ -42,6 +42,10 @@ export default function DrawerButton() {
           ? undefined
           : { expanded: drawerStatus === 'open' }
       }
+      aria-expanded={
+        drawerStatus === undefined ? undefined : drawerStatus === 'open'
+      }
+      testID="menu-button"
       hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
     />
   );

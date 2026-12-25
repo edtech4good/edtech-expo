@@ -16,7 +16,9 @@
 // there is no state to strand: whenever the browser next paints, the drawer is
 // exactly open or exactly closed, and the overlay's derived progress is
 // exactly 1 or 0. A right-hand menu that is not permanent is also anchored to
-// the right edge. Everything else is identical to upstream.
+// the right edge. The overlay (and its close button) is drawn only while the
+// menu is open: there is no fade on the web, and an invisible button would still
+// take a Tab stop. Everything else is identical to upstream.
 //
 // If @react-navigation/drawer is upgraded, metro.config.js throws until this
 // file is re-diffed against the new upstream Drawer.js.
@@ -225,7 +227,7 @@ export default function Drawer(_ref) {
     accessibilityElementsHidden: isOpen && drawerType !== 'permanent',
     importantForAccessibility: isOpen && drawerType !== 'permanent' ? 'no-hide-descendants' : 'auto',
     style: styles.content
-  }, renderSceneContent()), drawerType !== 'permanent' ? /*#__PURE__*/React.createElement(Overlay, {
+  }, renderSceneContent()), drawerType !== 'permanent' && isOpen ? /*#__PURE__*/React.createElement(Overlay, {
     progress: progress,
     onPress: () => toggleDrawer({
       open: false,

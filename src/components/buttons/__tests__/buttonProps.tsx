@@ -80,5 +80,14 @@ check('DrawerButton: says whether the drawer is open, and nothing outside a draw
   assert.equal(inside('closed').expanded, false);
   assert.equal('expanded' in pressed(render(h(DrawerButton))).accessibilityState, false);
 });
+check('DrawerButton: the web is told whether the menu is open, and the button can be found', () => {
+  const told = (element: React.ReactElement) =>
+    render(element).root.findAll(n => typeof n.type === 'string' && n.props['aria-expanded'] !== undefined).map(n => n.props['aria-expanded']);
+  const inside = (status: string) => h(DrawerStatusContext.Provider, { value: status }, h(DrawerButton));
+  assert.deepEqual(told(inside('open')), [true]);
+  assert.deepEqual(told(inside('closed')), [false]);
+  assert.deepEqual(told(h(DrawerButton)), []);
+  assert.equal(pressed(render(h(DrawerButton))).testID, 'menu-button');
+});
 
 done();

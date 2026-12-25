@@ -59,6 +59,9 @@ interface Props extends ButtonProps {
   accessibilityHint?: string;
   accessibilityRole?: AccessibilityRole;
   accessibilityState?: AccessibilityState;
+  // The web does not read accessibilityState; a button that opens something
+  // says so with this.
+  'aria-expanded'?: boolean;
   testID?: string;
 
   // Forwarded to the underlying Pressable untouched — lets a caller (e.g.
@@ -87,6 +90,7 @@ export default function IconButton({
   accessibilityHint,
   accessibilityRole = 'button',
   accessibilityState,
+  'aria-expanded': ariaExpanded,
   testID,
   hitSlop,
   onPress = () => undefined,
@@ -106,6 +110,7 @@ export default function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ ...accessibilityState, disabled }}
+      aria-expanded={ariaExpanded}
       testID={testID}
       hitSlop={hitSlop}
       accessibilityRole={accessibilityRole}>

@@ -60,7 +60,7 @@
     "test:offlinepictures": "tsx src/services/__tests__/questionPictures.ts && tsx src/components/practices/__tests__/cachePolicy.tsx",
     "test:offlinepolish": "tsx src/services/hooks/__tests__/useLearningOffline.tsx && tsx src/services/api/__tests__/learningTimeout.ts && tsx src/screens/Lesson/__tests__/videoUnavailableRender.tsx && tsx src/services/hooks/__tests__/useLevelStepsLessonQuiz.tsx",
     "test:kidsfoundations": "tsx src/components/__tests__/kidsGrid.ts && tsx src/components/__tests__/kidsCards.tsx && tsx src/components/buttons/__tests__/buttonProps.tsx && tsx src/components/ui/__tests__/appButtonShape.tsx && tsx src/services/__tests__/tabletType.tsx && tsx src/components/ui/__tests__/progressBar.tsx",
-    "test:kidsaccount": "tsx src/screens/Login/__tests__/kidsLoginRender.tsx && tsx src/components/__tests__/kidsMenuProfile.tsx",
+    "test:kidsaccount": "tsx src/screens/Login/__tests__/kidsLoginRender.tsx && tsx src/components/__tests__/kidsMenuProfile.tsx && tsx src/vendor/react-navigation-drawer/__tests__/drawerWeb.tsx",
     "test:locales": "node scripts/check-locales.mjs --self-test && node scripts/check-locales.mjs"
   },
   "dependencies": {
