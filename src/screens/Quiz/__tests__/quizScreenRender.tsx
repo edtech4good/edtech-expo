@@ -260,13 +260,13 @@ services.useTypeRole = (role: string) => ({
   fontFamily: 'NotoSansKhmer',
   ...(role === 'eyebrow' ? EYEBROW : { fontSize: 20, lineHeight: 26 }),
 });
-/** The size, line height and right margin the header's counter is drawn with. */
+/** The size, line height, right margin and letter spacing the header's counter is drawn with. */
 function counterStyle() {
   const r = render(world.navOptions.headerRight());
   const node = r.root.findAll((n: any) => n.type === require('react-native-web').Text)[0];
   const style = require('react-native-web').StyleSheet.flatten(node.props.style);
   r.unmount();
-  return [style.fontSize, style.lineHeight, style.marginRight];
+  return [style.fontSize, style.lineHeight, style.marginRight, Math.round(style.letterSpacing * 10) / 10];
 }
 const reset = (params: Record<string, string>) => {
   world.params = params;
@@ -567,17 +567,18 @@ async function main() {
   });
 
   await check2('the counter: kids take the eyebrow role\'s size, corporate keeps its own', async () => {
-    for (const [language, corporate] of [['en', [12, undefined]], ['km', [13, 20]]] as const) {
+    // [size, line height, margin, spacing]; Latin spacing follows the size.
+    for (const [language, corporate, kidsSpacing] of [['en', [12, undefined, 20, 1.2], 1.4], ['km', [13, 20, 20, 0], 0]] as const) {
       reset({});
       world.language = language;
       const r = render(h(Screen));
-      assert.deepEqual(counterStyle(), [...corporate, 20], `corporate ${language}`);
+      assert.deepEqual(counterStyle(), [...corporate], `corporate ${language}`);
       r.unmount();
       reset({});
       world.language = language;
       state.isCorporate = false;
       const kids = render(h(Screen));
-      assert.deepEqual(counterStyle(), [14, 24, 20], `kids ${language}`);
+      assert.deepEqual(counterStyle(), [14, 24, 20, kidsSpacing], `kids ${language}`);
       kids.unmount();
       state.isCorporate = true;
     }
