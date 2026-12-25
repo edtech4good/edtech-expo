@@ -917,10 +917,14 @@ function ReorderableListInner<T extends ReorderItem>({
       left: stableDrag.originX.value + stableDrag.tx.value,
       top: stableDrag.originY.value + stableDrag.ty.value,
       // A grid card keeps its width; a word tile may grow a hair (its
-      // border is 0.5pt thicker when lifted) rather than wrap.
+      // border is 0.5pt thicker when lifted) rather than wrap. No more than
+      // that: a wrapped word stays wrapped under the finger.
       ...(layout === 'grid'
         ? { width: stableDrag.originW.value }
-        : { minWidth: stableDrag.originW.value }),
+        : {
+            minWidth: stableDrag.originW.value,
+            maxWidth: stableDrag.originW.value + 2,
+          }),
     };
   });
 
@@ -988,7 +992,14 @@ function ReorderableListInner<T extends ReorderItem>({
                 collapsable={false}
                 onLayout={e => onItemLayout(id, e)}
                 {...webListItemRole}
-                style={itemWidth !== undefined ? { width: itemWidth } : null}>
+                // A word tile is never wider than the row: long words wrap.
+                style={
+                  itemWidth !== undefined
+                    ? { width: itemWidth }
+                    : layout === 'inline'
+                      ? styles.inlineItem
+                      : null
+                }>
                 <Tile
                   id={id}
                   index={index}
@@ -1102,6 +1113,7 @@ const styles = StyleSheet.create({
     alignContent: 'flex-start',
     position: 'relative',
   },
+  inlineItem: { maxWidth: '100%' },
   inlineContent: {
     flexDirection: 'row',
     alignItems: 'center',

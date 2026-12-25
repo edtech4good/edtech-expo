@@ -16,7 +16,13 @@ import assert from 'node:assert/strict';
 import React from 'react';
 
 const h = React.createElement;
-const drag: { opts: any; draggables: Record<string, boolean> } = { opts: null, draggables: {} };
+const drag: {
+  opts: any;
+  draggables: Record<string, boolean>;
+  /** The style each drag primitive was last given, by its id. */
+  styles: Record<string, any>;
+  renderLifted: (id: string) => any;
+} = { opts: null, draggables: {}, styles: {}, renderLifted: () => null };
 const fileProps: any[] = [];
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key);
 const extra: Record<string, unknown> = {
@@ -30,10 +36,17 @@ const extra: Record<string, unknown> = {
       drag.opts = opts;
       return { active: null, guardPress: (fn: any) => fn, _: {} };
     },
-    DragStage: (p: any) => h('div', null, p.children),
-    DropTarget: (p: any) => h('div', null, p.children),
+    DragStage: (p: any) => {
+      drag.renderLifted = p.renderLifted;
+      return h('div', null, p.children);
+    },
+    DropTarget: (p: any) => {
+      drag.styles[`target ${p.id}`] = p.style;
+      return h('div', null, p.children);
+    },
     Draggable: (p: any) => {
       drag.draggables[p.id] = !!(p.enabled ?? true);
+      drag.styles[`drag ${p.id}`] = p.style;
       return h('div', null, p.children);
     },
   },
@@ -179,6 +192,37 @@ function main() {
     });
     assert.ok(fileProps.length > 0, 'PracticeFile is drawn for a question with an audio file');
     assert.equal(fileProps[fileProps.length - 1].accessibilityLabel, 'kit.audio.listenAttachmentA11y');
+    act(() => r.unmount());
+  });
+
+  check('a long word: its tile and blank may shrink; its ghost and lifted copy keep the shape the tile had', () => {
+    const r = render();
+    const flat = require('react-native-web').StyleSheet.flatten;
+    const View = require('react-native-web').View;
+    const laidOut = (width: number, height: number) => {
+      const wrapper = r.root
+        .findAll(n => n.type === View && typeof n.props.onLayout === 'function' && n.findAll(c => c.props?.testID === 'fill-tile-in').length > 0)
+        .pop()!;
+      act(() => wrapper.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }));
+    };
+    const ghostHeight = () => {
+      const [ghost] = r.root.findAll(n => n.type === View && n.props.testID === 'fill-tile-in');
+      return flat(ghost.props.style).minHeight;
+    };
+    assert.equal(flat(drag.styles['drag bank:in']).flexShrink, 1);
+    assert.equal(flat(drag.styles['target blank:0']).flexShrink, 1);
+    assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, undefined, 'not laid out yet');
+    // One line: the ghost is the 48 it always was.
+    laidOut(120, 48);
+    assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, 122);
+    tap(r, 'fill-tile-in');
+    assert.equal(ghostHeight(), 48);
+    assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
+    // Wrapped onto three lines: the ghost is that tall.
+    tap(r, 'fill-blank-0');
+    laidOut(320, 112);
+    tap(r, 'fill-tile-in');
+    assert.equal(ghostHeight(), 112);
     act(() => r.unmount());
   });
 

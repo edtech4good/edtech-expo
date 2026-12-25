@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
@@ -112,6 +112,10 @@ export default function FillBlankBody({
 
   const locked = disabled || resultState !== 'answering';
 
+  // Each bank word's size as last laid out. A long word wraps in its tile;
+  // once placed, its ghost and the copy under the finger keep that shape.
+  const tileSizes = useRef(new Map<string, TileSize>()).current;
+
   // ---- Drag. Draggable ids: `bank:<tile>` and `blank:<index>`; target ids:
   // `blank:<index>` and `bank`.
   const onDrop = useCallback((dragId: string, target: string | null) => {
@@ -178,7 +182,7 @@ export default function FillBlankBody({
           : (view.filled[Number(id.slice(6))] ?? '');
         const tile = tileById.get(tileId);
         return tile ? (
-          <View style={{ transform: [{ rotate: '-3deg' }] }}>
+          <View style={{ maxWidth: liftedWidth(tileSizes.get(tileId)), transform: [{ rotate: '-3deg' }] }}>
             <MovableTile label={tile.questionoptiontext} state="dragging" />
           </View>
         ) : null;
@@ -232,7 +236,8 @@ export default function FillBlankBody({
                 style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
                 {group.map((piece, p) =>
                   piece.kind === 'text' ? (
-                    <Text key={p} style={[sentenceStyle, { flexShrink: 1 }]}>
+                    // Punctuation glued to a blank never gives way to it.
+                    <Text key={p} style={[sentenceStyle, { flexShrink: group.length > 1 ? 0 : 1 }]}>
                       {piece.text}
                     </Text>
                   ) : (
@@ -297,6 +302,8 @@ export default function FillBlankBody({
                 draggable={canDrag && !used}
                 locked={locked}
                 ghost={ghost}
+                size={tileSizes.get(tile.questionoptionid)}
+                onSize={size => tileSizes.set(tile.questionoptionid, size)}
                 onPress={dnd.guardPress(() => setState(s => fillActive(s, tile.questionoptionid)))}
               />
             );
@@ -305,6 +312,16 @@ export default function FillBlankBody({
       )}
     </DragStage>
   );
+}
+
+interface TileSize {
+  width: number;
+  height: number;
+}
+
+/** The widest the copy under the finger may be: its bank tile, plus the thicker border's rounding. */
+function liftedWidth(size: TileSize | undefined): number | undefined {
+  return size ? size.width + 2 : undefined;
 }
 
 function parseTarget(target: string | null): BlankDropTo {
@@ -341,7 +358,7 @@ function BlankSlot({
   // under the pointer mid-drag would lose the pointer on the web.
   const ghost = slotFrame(theme.colors, hover ? 'hover' : 'empty');
   return (
-    <DropTarget id={`blank:${index}`}>
+    <DropTarget id={`blank:${index}`} style={styles.shrink}>
       {/* A placed word can be dragged out. Draggable adds no element a
           screen reader or the keyboard reaches: the Slot stays the control. */}
       <Draggable id={`blank:${index}`} enabled={draggable}>
@@ -381,6 +398,8 @@ function BankTile({
   draggable,
   locked,
   ghost,
+  size,
+  onSize,
   onPress,
 }: {
   tile: QuestionOption;
@@ -390,6 +409,8 @@ function BankTile({
   draggable: boolean;
   locked: boolean;
   ghost: ReturnType<typeof slotFrame>;
+  size: TileSize | undefined;
+  onSize: (size: TileSize) => void;
   onPress: () => void;
 }) {
   const small = useSmallText();
@@ -400,7 +421,7 @@ function BankTile({
     [tile.questionoptionid],
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, maxWidth: '100%' }}>
       {used ? (
         // A word in a blank leaves a dashed ghost, so the bank does not jump.
         <View
@@ -408,7 +429,9 @@ function BankTile({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={{
-            minHeight: px(48),
+            flexShrink: 1,
+            // As tall as the word was, when it took more than one line.
+            minHeight: size && size.height > px(48) + 1 ? size.height : px(48),
             minWidth: px(48),
             borderRadius: 12,
             borderWidth: ghost.borderWidth,
@@ -423,8 +446,10 @@ function BankTile({
           </Text>
         </View>
       ) : (
-        <Draggable id={`bank:${tile.questionoptionid}`} enabled={draggable}>
-          <View style={lifted ? { opacity: 0 } : undefined}>
+        <Draggable id={`bank:${tile.questionoptionid}`} enabled={draggable} style={styles.shrink}>
+          <View
+            style={lifted ? { opacity: 0 } : undefined}
+            onLayout={e => onSize(e.nativeEvent.layout)}>
             <MovableTile
               testID={`fill-tile-${tile.questionoptionid}`}
               label={tile.questionoptiontext}
@@ -464,6 +489,7 @@ function BankTile({
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
+  shrink: { flexShrink: 1 },
   bank: {
     flexDirection: 'row',
     flexWrap: 'wrap',

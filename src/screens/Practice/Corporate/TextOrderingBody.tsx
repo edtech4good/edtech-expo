@@ -160,12 +160,14 @@ export default function TextOrderingBody({
             // so the circle sits inside the border).
             // Every tile gets the audio tile's height when any word has audio,
             // so the words on a row share a baseline.
+            // It shrinks, so a long word wraps beside the grip.
             <View
-              style={
+              style={[
+                { flexShrink: 1 },
                 tileMinHeight != null
                   ? { minHeight: tileMinHeight, justifyContent: 'center' }
-                  : null
-              }>
+                  : null,
+              ]}>
               <MovableTile
                 inList
                 reserveAudio={hasAudio(item.option)}
