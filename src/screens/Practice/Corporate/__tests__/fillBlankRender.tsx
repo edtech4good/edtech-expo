@@ -235,6 +235,8 @@ function main() {
     assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, 122);
     // On the web it takes its natural width inside that limit, at any edge.
     assert.equal(drag.renderLifted('bank:in').props.style.width, 'max-content');
+    // And fills the frame it is carried in, which is as wide as a blank.
+    assert.equal(drag.renderLifted('bank:in').props.style.minWidth, '100%');
     tap(r, 'fill-tile-in');
     assert.equal(ghostHeight(), 48);
     assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
@@ -270,6 +272,7 @@ function main() {
       });
       const style = drag.renderLifted('bank:in').props.style;
       assert.equal(style.width, undefined);
+      assert.equal(style.minWidth, undefined);
       assert.equal(style.transform.length, 1, 'still the copy');
       act(() => r.unmount());
     } finally {

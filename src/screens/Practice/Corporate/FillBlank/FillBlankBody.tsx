@@ -36,6 +36,10 @@ import {
 import type { QuestionBodyProps } from '../types';
 import { useReportAnswer } from '../useReportAnswer';
 
+// The copy's natural width on the web, but never narrower than the frame it is
+// carried in: a copy dragged out of a blank stays as wide as the blank.
+const LIFTED_WIDTH = NATURAL_WIDTH && ({ ...NATURAL_WIDTH, minWidth: '100%' } as const);
+
 /**
  * Fill in the blank (template 8), for CorporateQuestionShell. Behaviour is
  * today's PracticeFillBlank (the bank holds the options and the distractors,
@@ -186,7 +190,7 @@ export default function FillBlankBody({
         const tile = tileById.get(tileId);
         const blankWidth = id.startsWith('blank:') ? blankWidths.get(Number(id.slice(6))) : undefined;
         return tile ? (
-          <View style={{ ...NATURAL_WIDTH, maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
+          <View style={{ ...LIFTED_WIDTH, maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
             <MovableTile label={tile.questionoptiontext} state="dragging" />
           </View>
         ) : null;
