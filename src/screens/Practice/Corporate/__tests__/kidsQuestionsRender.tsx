@@ -283,10 +283,13 @@ check('picture ordering: the caption row grows with the scale, and the rows stil
   assert.equal(captionRowHeight(1), 44);
   const args = { availableWidth: 350, availableHeight: 600, gridTop: 80, count: 6, compact: false };
   assert.deepEqual(imageOrderingLayout({ ...args, scale: 1 }), imageOrderingLayout(args));
-  for (const scale of [1.2, 1.35]) {
+  // Beyond its picture a tile is 20 of frame and gap, plus the caption row
+  // as drawn: written out here, so the sum is not checked against itself.
+  for (const [scale, chrome] of [[1.2, 73], [1.35, 80]]) {
+    assert.equal(tileChrome(scale), chrome);
     const plan = imageOrderingLayout({ ...args, scale });
     const rows = Math.ceil(args.count / plan.columns);
-    const used = rows * (plan.imageHeight + tileChrome(scale)) + (rows - 1) * plan.gap;
+    const used = rows * (plan.imageHeight + chrome) + (rows - 1) * plan.gap;
     assert.ok(used <= args.availableHeight - args.gridTop, `at ${scale}: ${used}`);
     assert.ok(captionRowHeight(scale) >= 2 * Math.round(22 * scale), 'two Khmer lines');
   }
@@ -297,9 +300,13 @@ check('picture choice: the caption row grows with the scale, and the grid still 
   const layout = { availableWidth: 350, availableHeight: 380, compact: false };
   const args = { count: 4, breakpointSize: 150, layout };
   assert.deepEqual(planImageGrid({ ...args, scale: 1 }), planImageGrid(args));
-  for (const scale of [1.2, 1.35]) {
-    const used = planHeight(planImageGrid({ ...args, scale }), 4, scale);
+  // The gap above the caption row (6) and the row itself (48, scaled).
+  for (const [scale, caption] of [[1.2, 64], [1.35, 71]]) {
+    assert.equal(cardCaption(scale), caption);
+    const plan = planImageGrid({ ...args, scale });
+    const used = 2 * (plan.side + 2 * plan.frame + caption) + plan.gap;
     assert.ok(used <= layout.availableHeight, `at ${scale}: ${used}`);
+    assert.equal(planHeight(plan, 4, scale), used);
   }
 });
 
