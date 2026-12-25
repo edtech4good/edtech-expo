@@ -224,6 +224,17 @@ function SkeletonBlock({
   );
 }
 
+/**
+ * The height of a progress bar here: corporate's own number for each place; in
+ * kids the theme's, so that the edge leaves the colour as much room as on the
+ * cards.
+ */
+export function useBarHeight(): (corporate: number) => number {
+  const theme = useTheme();
+  const { isCorporate } = useDesign();
+  return corporate => (isCorporate ? corporate : theme.progressBar.height);
+}
+
 function StatBlock({
   label,
   done,
@@ -238,6 +249,7 @@ function StatBlock({
   /** Desktop: 16 label, Space Grotesk 700 34 count. */
   large?: boolean;
 }) {
+  const barHeight = useBarHeight();
   const { t } = useTranslation();
   const { text, theme } = useMpText();
   return (
@@ -299,7 +311,7 @@ function StatBlock({
         </Text>
       </View>
       <View style={{ marginTop: large ? 12 : 8 }}>
-        <ProgressBar progress={percent / 100} height={6} />
+        <ProgressBar progress={percent / 100} height={barHeight(6)} />
       </View>
     </View>
   );
@@ -312,6 +324,7 @@ function CurriculumRow({
   row: CurriculumProgressRow;
   style?: StyleProp<ViewStyle>;
 }) {
+  const barHeight = useBarHeight();
   const { t } = useTranslation();
   const { text, theme } = useMpText();
   const level = row.currentLevel;
@@ -391,7 +404,7 @@ function CurriculumRow({
         {meta}
       </View>
       <View style={{ marginTop: 10 }}>
-        <ProgressBar progress={percent / 100} height={5} />
+        <ProgressBar progress={percent / 100} height={barHeight(5)} />
       </View>
     </Card>
   );

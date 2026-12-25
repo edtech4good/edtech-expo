@@ -135,10 +135,11 @@ extra['@/constants'] = {
 };
 extra['@/assets_edtech'] = { __esModule: true, Icons: { Bush: () => null } };
 extra['@/transforms/Content'] = { __esModule: true, carryContent: () => ({}) };
+const Bar = () => null;
 extra['@/components/ui'] = {
   __esModule: true,
   AppButton: (p: any) => h('button', { onClick: p.onPress }, p.label),
-  ProgressBar: () => null,
+  ProgressBar: Bar,
   EyebrowText: Pass,
   CorporateCardGrid: () => null,
   AppTextField: () => null,
@@ -489,12 +490,34 @@ async function main() {
     });
   }
 
+  // ---------------------------------------------------------------- bar heights
+  for (const design of ['kids', 'corporate'] as const) {
+    reset();
+    setDesign(design);
+    // An unusual height, so only the theme can have supplied it.
+    Object.assign(THEME, { progressBar: { ...THEME.progressBar, height: 11 } });
+    const heights = (r: ReactTestRenderer) => r.root.findAllByType(Bar as any).map(n => n.props.height);
+    const overall = render(
+      h(MyProgressSection, { summary: summaryWith(0), loading: false, error: false, isStale: false, onRetry: () => undefined, studentName: 'Ann', variant: 'phone' }),
+    );
+    const earnable = render(h(AwardsSection, { seenAwardIds: [], loading: false, error: false, isStale: false, onRetry: () => undefined, overview: awards }));
+    check(`${design}: ${design === 'kids' ? 'every bar is the theme\'s height' : 'the bars keep their heights of 6, 6 and 5'}`, () => {
+      assert.deepEqual(heights(overall), design === 'kids' ? [11, 11, 11] : [6, 6, 5]);
+      assert.ok(heights(earnable).length > 0);
+      assert.deepEqual([...new Set(heights(earnable))], [design === 'kids' ? 11 : 6]);
+    });
+  }
+
   // ---------------------------------------------------------------- 80% mark
   for (const design of ['kids', 'corporate'] as const) {
     reset();
     setDesign(design);
     const r = render(h(AwardsSection, { ...failed, error: false, overview: awards }));
     const mark = flat(byTestId(r, 'award-progress-L2-mark')[0].props.style);
+    check(`${design} 80% mark: its middle is at 80%, to the pixel`, () => {
+      assert.equal(mark.left, '80%');
+      assert.equal(parseFloat(mark.marginLeft), -parseFloat(mark.width) / 2);
+    });
     if (design === 'kids') {
       check('kids 80% mark: ink between two white edges, one of which shows on either part of the bar', () => {
         assert.equal(mark.width, '4px');
@@ -522,6 +545,18 @@ async function main() {
     return null;
   };
   render(h(Colors));
+  const kidsColors = [...colors];
+  setDesign('corporate');
+  render(h(Colors));
+  check('corporate: the fifth ring colour stays the secondary', () => {
+    assert.notEqual(corporateTokens.colors.secondary, corporateTokens.colors.warningText);
+    assert.equal(colors[4], corporateTokens.colors.secondary);
+  });
+  setDesign('kids');
+  colors.splice(0, 5, ...kidsColors);
+  check('kids: the fifth ring colour is the warning brown', () => {
+    assert.equal(colors[4], kidsTokens.colors.warningText);
+  });
   check('kids: the five ring colours are all different', () => {
     assert.equal(new Set(colors).size, 5, colors.join(' '));
   });
@@ -570,48 +605,75 @@ async function main() {
     gradeid: 'G1', gradename: KHMER_MODULE, gradedescription: KHMER_DESCRIPTION, progress: 90,
     textLanguage: { gradename: 'km', gradedescription: 'km' },
   };
+  // The lists read this when they render, so a check can change what they hold.
+  const data = { units: [unit] as any[], subjects: [subject] as any[], courses: [course] as any[] };
   services.useFont = require('../../../services/hooks/useFont').default;
   services.useTypeRole = require('../../../services/hooks/useTypeRole').default;
-  services.useUnit = () => ({ fetch: () => undefined, clear: () => undefined, units: [unit], selectUnit: async () => undefined });
-  services.useSubject = () => ({ fetch: () => undefined, subjects: [subject], selectSubject: async () => undefined });
-  services.useCourse = () => ({ fetch: () => undefined, clear: () => undefined, courses: [course], selectCourse: async () => undefined });
+  services.useUnit = () => ({ fetch: () => undefined, clear: () => undefined, units: data.units, selectUnit: async () => undefined });
+  services.useSubject = () => ({ fetch: () => undefined, subjects: data.subjects, selectSubject: async () => undefined });
+  services.useCourse = () => ({ fetch: () => undefined, clear: () => undefined, courses: data.courses, selectCourse: async () => undefined });
   services.useLibrary = () => ({
-    curricula: [{ curriculumid: 'c1', curriculumname: 'P', grades: [{ gradeid: 'G1', gradename: 'G', levels: [{ ...unit, number_lessons: 5, number_completed_lessons: 0 }] }] }],
+    curricula: [{ curriculumid: 'c1', curriculumname: 'P', grades: [{ gradeid: 'G1', gradename: 'G', levels: data.units.map(u => ({ ...u, number_lessons: 5, number_completed_lessons: 0 })) }] }],
     isLoading: false, isEmpty: false, isUnavailable: false, hasEntry: true,
   });
   const LibraryScreen = require('../../Library/LibraryScreen').default;
-  // Each list, with a summary whose row for its card says 40.
+
+  /** A summary holding these rows, in the order given: [id, percent]. */
+  type Rows = [string, number][];
+  const rowsOf = {
+    curriculum: (rows: Rows) => rows.map(([curriculumId, percent]) => ({ ...summaryWith(0).curricula[0], curriculumId, percent, grades: [] })),
+    grade: (rows: Rows) => [{ ...summaryWith(0).curricula[0], grades: rows.map(([gradeId, percent]) => ({ gradeId, percent, levels: [] })) }],
+    level: (rows: Rows) => [{ ...summaryWith(0).curricula[0], grades: [{ gradeId: 'G1', percent: 0, levels: rows.map(([levelId, percent]) => ({ levelId, percent })) }] }],
+  };
+  const summaryOf = (curricula: unknown[]) => ({ ...summaryWith(0), curricula });
   const lists = [
-    ['subject', require('../../SubjectSelection/SubjectSelectionScreen').default, 'dashboard', (s: any) => { s.curricula[0].percent = 40; }],
-    ['course', require('../../CourseSelection/CourseSelectionScreen').default, 'dashboard', (s: any) => { s.curricula[0].grades[0].percent = 40; }],
-    ['module', require('../../UnitSelection/UnitSelectionScreen').default, 'progress', () => undefined],
-    ['library', LibraryScreen, 'progress', () => undefined],
+    ['subject', require('../../SubjectSelection/SubjectSelectionScreen').default, 'dashboard', 'curriculum', ['c1', 'c2']],
+    ['course', require('../../CourseSelection/CourseSelectionScreen').default, 'dashboard', 'grade', ['G1', 'G2']],
+    ['module', require('../../UnitSelection/UnitSelectionScreen').default, 'progress', 'level', ['L1', 'L2']],
+    ['library', LibraryScreen, 'progress', 'level', ['L1', 'L2']],
   ] as const;
-  for (const [name, Screen, card, set] of lists) {
+  const percents = (r: ReactTestRenderer) => texts(r).filter(s => s.includes('%'));
+  const widths = (r: ReactTestRenderer, card: string) => byTestId(r, `${card}-card-bar`).map(n => flat(n.props.style).width);
+  for (const [name, Screen, card, level, [first, second]] of lists) {
     reset();
-    set(world.summary);
-    const r = render(h(Screen));
+    world.summary = summaryOf(rowsOf[level]([[first, 40]]));
+    const one = render(h(Screen));
     check(`kids ${name} card: the summary's percent, not the server's, with its bar`, () => {
-      assert.deepEqual(texts(r).filter(s => s.includes('%')), ['screen.level.progressLabel 40%']);
-      assert.equal(flat(byTestId(r, `${card}-card-bar`)[0].props.style).width, '40%');
+      assert.deepEqual(percents(one), ['screen.level.progressLabel 40%']);
+      assert.deepEqual(widths(one, card), ['40%']);
     });
     check(`kids ${name} card: a Khmer name and description are set in the Khmer font in an English interface`, () => {
-      assert.equal(styleOf(r, KHMER_MODULE).fontFamily, 'NotoSansKhmerBold');
-      assert.equal(styleOf(r, KHMER_DESCRIPTION).fontFamily, 'NotoSansKhmerRegular');
+      assert.equal(styleOf(one, KHMER_MODULE).fontFamily, 'NotoSansKhmerBold');
+      assert.equal(styleOf(one, KHMER_DESCRIPTION).fontFamily, 'NotoSansKhmerRegular');
     });
     for (const [why, summary] of [
       ['no summary', undefined],
-      ['no row for it', { ...summaryWith(40), curricula: [] }],
+      ['an empty summary', summaryOf([])],
+      ['rows, but none for it', summaryOf(rowsOf[level]([['other', 55]]))],
     ] as const) {
       reset();
       world.summary = summary;
       const none = render(h(Screen));
       check(`kids ${name} card: ${why}, no line and no bar`, () => {
         assert.ok(texts(none).includes(KHMER_MODULE));
-        assert.equal(texts(none).filter(s => s.includes('%')).length, 0);
-        assert.equal(byTestId(none, `${card}-card-bar`).length, 0);
+        assert.deepEqual(percents(none), []);
+        assert.deepEqual(widths(none, card), []);
       });
     }
+    reset();
+    data.units = [unit, { ...unit, levelid: 'L2' }];
+    data.subjects = [subject, { ...subject, curriculumid: 'c2' }];
+    data.courses = [course, { ...course, gradeid: 'G2' }];
+    // The rows come in the opposite order to the cards.
+    world.summary = summaryOf(rowsOf[level]([[second, 70], [first, 40]]));
+    const two = render(h(Screen));
+    data.units = [unit];
+    data.subjects = [subject];
+    data.courses = [course];
+    check(`kids ${name} cards: each shows its own percent, whatever the order of the rows`, () => {
+      assert.deepEqual(percents(two), ['screen.level.progressLabel 40%', 'screen.level.progressLabel 70%']);
+      assert.deepEqual(widths(two, card), ['40%', '70%']);
+    });
   }
   for (const [width, columns] of [[390, 1], [768, 2], [1280, 3]]) {
     reset();

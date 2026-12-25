@@ -370,6 +370,21 @@ check('dashboard card: progress sits at the foot of the card, 12px or more under
   assert.equal(style.paddingTop, '12px');
 });
 
+check('dashboard card: the track\'s height, edge and rounding are the theme\'s, whatever they are', () => {
+  const own = { progressBar: THEME.progressBar, radii: THEME.radii };
+  THEME.progressBar = { ...own.progressBar, height: 11, outlineWidth: 2, outline: 'successText' };
+  THEME.radii = { ...own.radii, pill: 13 };
+  try {
+    const track = flat(byTestId(dashboardCard({ progress: 40 }), 'dashboard-card-track')[0].props.style);
+    assert.equal(track.height, '11px');
+    assert.equal(track.borderTopWidth, '2px');
+    assert.equal(hex(track.borderTopColor), kidsTokens.colors.successText);
+    assert.equal(track.borderTopLeftRadius, '13px');
+  } finally {
+    Object.assign(THEME, own);
+  }
+});
+
 // ------------------------------------------------------------ the grid on a turned phone
 const UPRIGHT = [390, 844] as const;
 const SIDEWAYS = [844, 390] as const;

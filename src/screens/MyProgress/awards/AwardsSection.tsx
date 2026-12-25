@@ -9,7 +9,10 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
-import { formatFetchedAt } from '../Components/MyProgressSection';
+import {
+  formatFetchedAt,
+  useBarHeight,
+} from '../Components/MyProgressSection';
 import AwardBadge, { useBadgeColor } from './AwardBadge';
 import {
   AWARD_THRESHOLD_PERCENT,
@@ -44,6 +47,7 @@ function useEarnedText() {
 
 function ProgressTrack({ percent, label }: { percent: number; label: string }) {
   const theme = useTheme();
+  const barHeight = useBarHeight();
   const clamped = displayPercent(percent);
   // A white track with a blue fill (kids): the mark is ink between two white
   // edges, so one or the other shows on either part of the bar.
@@ -54,7 +58,7 @@ function ProgressTrack({ percent, label }: { percent: number; label: string }) {
       importantForAccessibility="no-hide-descendants"
       aria-hidden
       style={{ marginTop: 6, justifyContent: 'center' }}>
-      <ProgressBar progress={clamped / 100} height={6} testID={label} />
+      <ProgressBar progress={clamped / 100} height={barHeight(6)} testID={label} />
       {/* The 80% line: the point where the award is earned. */}
       <View
         testID={`${label}-mark`}
