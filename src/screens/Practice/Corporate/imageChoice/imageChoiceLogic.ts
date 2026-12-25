@@ -80,7 +80,15 @@ export interface ImageGridPlan {
   /** The card's border plus padding, each side. */
   frame: number;
   gap: number;
+  /**
+   * The card's width where it is wider than its picture: set only at a larger
+   * kit scale, so a caption word has room beside the control.
+   */
+  cardWidth?: number;
 }
+
+/** The narrowest captioned card at a larger kit scale, before scaling. */
+export const CAPTIONED_CARD_WIDTH = 150;
 
 /**
  * Columns and picture side, from the space the shell measured (`layout`),
@@ -136,12 +144,22 @@ export function planImageGrid(args: {
     cell - 2 * CARD_FRAME,
     Math.max(REGULAR_MIN_TILE, heightSide),
   );
-  return { columns, side: Math.max(1, Math.floor(side)), compact: false, frame: CARD_FRAME, gap: GRID_GAP };
+  const plan: ImageGridPlan = {
+    columns,
+    side: Math.max(1, Math.floor(side)),
+    compact: false,
+    frame: CARD_FRAME,
+    gap: GRID_GAP,
+  };
+  if (scale === 1) return plan;
+  const cardWidth = Math.min(cell, scaled(CAPTIONED_CARD_WIDTH, scale));
+  return cardWidth > plan.side + 2 * CARD_FRAME ? { ...plan, cardWidth } : plan;
 }
 
 /** Width of the grid for a plan: exactly `columns` cards and their gaps. */
 export function planWidth(plan: ImageGridPlan): number {
-  return plan.columns * (plan.side + 2 * plan.frame) + (plan.columns - 1) * plan.gap;
+  const card = plan.cardWidth ?? plan.side + 2 * plan.frame;
+  return plan.columns * card + (plan.columns - 1) * plan.gap;
 }
 
 /** Height of the grid for a plan, for `count` cards, excluding captions' growth (regular: a caption row under each picture). */

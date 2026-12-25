@@ -34,6 +34,8 @@ export interface ImageChoiceCardProps {
   side: number;
   /** Border plus padding, each side (constant across states). */
   frame: number;
+  /** The card's width, when it is wider than the picture and its frame. */
+  width?: number;
   /** A phone on its side: the caption sits on the picture. */
   compact: boolean;
   state: ImageOptionState;
@@ -65,6 +67,7 @@ export default function ImageChoiceCard({
   count,
   side,
   frame,
+  width,
   compact,
   state,
   selected,
@@ -133,7 +136,7 @@ export default function ImageChoiceCard({
   return (
     <View
       style={{
-        width: side + 2 * frame,
+        width: width ?? side + 2 * frame,
         borderRadius: compact ? 12 : theme.radii.card,
         borderWidth,
         borderColor,

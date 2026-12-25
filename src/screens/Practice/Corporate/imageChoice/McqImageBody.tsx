@@ -99,6 +99,7 @@ export default function McqImageBody({
               index={index}
               count={options.length}
               side={plan.side}
+              width={plan.cardWidth}
               frame={plan.frame}
               compact={plan.compact}
               indicator={indicatorKind(mode)}

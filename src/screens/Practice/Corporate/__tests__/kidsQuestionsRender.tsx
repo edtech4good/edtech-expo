@@ -18,7 +18,7 @@ import { choiceQuestion } from '../../../../transforms/__tests__/contentFixtures
 import { KitScaleContext } from '../../../../components/kit/kitText';
 import { captionRowHeight } from '../../../../components/kit/compactTile';
 import { imageOrderingLayout, TILE_CHROME, tileChrome } from '../ImageOrdering/imageOrderingLayout';
-import { CARD_CAPTION, cardCaption, planHeight, planImageGrid } from '../imageChoice/imageChoiceLogic';
+import { CARD_CAPTION, cardCaption, planHeight, planImageGrid, planWidth } from '../imageChoice/imageChoiceLogic';
 import { bankPictureWidth } from '../matchingLogic';
 import { kitScaleFor } from '../shellLayout';
 
@@ -308,6 +308,18 @@ check('picture choice: the caption row grows with the scale, and the grid still 
     assert.ok(used <= layout.availableHeight, `at ${scale}: ${used}`);
     assert.equal(planHeight(plan, 4, scale), used);
   }
+});
+
+check('picture choice: at a larger scale a caption card is wide enough for a word, and never wider than its column', () => {
+  const layout = { availableWidth: 358, availableHeight: 300, compact: false };
+  const args = { count: 3, breakpointSize: 150, layout };
+  const corporate = planImageGrid(args);
+  assert.equal(corporate.cardWidth, undefined, 'corporate: the card is its picture and frame');
+  const kids = planImageGrid({ ...args, scale: 1.2 });
+  assert.equal(kids.cardWidth, 173, 'the column: (358 - 12) / 2');
+  assert.ok(planWidth(kids) <= layout.availableWidth);
+  const tablet = planImageGrid({ ...args, layout: { ...layout, availableWidth: 720 }, scale: 1.35 });
+  assert.equal(tablet.cardWidth, 203);
 });
 
 check('matching: a picture answer grows, but two still fit side by side', () => {
