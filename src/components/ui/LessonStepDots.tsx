@@ -8,7 +8,7 @@ import StatusIcon from './StatusIcon';
 import { toStepInfo } from './stepInfo';
 import type { StepInfo, StepInput, StepState } from './stepInfo';
 
-// Re-exported: the dots' callers import the step types and toStepInfo from here.
+// Re-exported so that '@/components/ui' goes on offering them from here.
 export { toStepInfo };
 export type { StepInfo, StepInput, StepState };
 

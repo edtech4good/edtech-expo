@@ -179,7 +179,8 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
     const rn = load.call(this, request, ...rest);
     return new Proxy(rn, {
       get: (target, k) => {
-        if (k === 'useWindowDimensions') return () => ({ width: 390, height: 800 });
+        // A test of a width rule sets state.window before it renders.
+        if (k === 'useWindowDimensions') return () => state.window ?? { width: 390, height: 800 };
         // Keep every prop on the image so a test can read what the screen reader would be told.
         if (k === 'Image') return (p: any) => h('img', p);
         // A host <modal> that keeps every prop (onRequestClose, visible) and shows its children while visible.
@@ -208,6 +209,9 @@ export { act, ReactTestInstance, ReactTestRenderer };
 export { assert };
 
 let passed = 0;
+// A run fails unless it reaches its end: if an awaited step never settles, Node
+// would otherwise stop quietly with 0 before the checks. done() exits 0.
+process.exitCode = 1;
 export function check(name: string, fn: () => void) {
   try {
     const result: unknown = fn();

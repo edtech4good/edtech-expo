@@ -157,7 +157,12 @@ export default function ProgressCard({
   const showsStatus = status !== undefined && statusText !== undefined;
   const wide = layoutWidth >= WIDE_FROM;
   const pictureSize = cardWidth >= LARGE_PICTURE_FROM ? 145 : 110;
-  const padding = wide ? theme.layouts.large : theme.layouts.medium;
+  // A card with a status keeps the narrow padding while it is narrow: long
+  // names need the room.
+  const padding =
+    wide && (!showsStatus || cardWidth >= LARGE_PICTURE_FROM)
+      ? theme.layouts.large
+      : theme.layouts.medium;
 
   const titleType = useTypeRole('cardTitle', titleLanguage);
   const descriptionType = useTypeRole('body', descriptionLanguage);
