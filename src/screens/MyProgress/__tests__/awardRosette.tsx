@@ -91,15 +91,37 @@ check('a picture only: screen readers skip it, and the number does not grow out 
   assert.ok(propsOf(r, p => p['aria-hidden'] === true && p.importantForAccessibility === 'no-hide-descendants').length > 0);
   assert.equal(numberOf(r, '7').allowFontScaling, false);
 });
-check('everything stays inside the 100 x 100 box', () => {
+/** Points along a path made of straight lines and round, clockwise arcs. */
+function pointsAlong(d: string): number[][] {
+  const points: number[][] = [];
+  let [x, y] = [0, 0];
+  for (const [, kind, values] of d.matchAll(/([MLA])([^MLAZ]+)/g)) {
+    const n = values.trim().split(/[ ,]+/).map(Number);
+    const [toX, toY] = n.slice(-2);
+    if (kind === 'A') {
+      const [r, , , large] = n;
+      const [dx, dy] = [(toX - x) / 2, (toY - y) / 2];
+      const half = Math.hypot(dx, dy);
+      const off = (Math.sqrt(Math.max(0, r * r - half * half)) / half) * (large ? -1 : 1);
+      const [cx, cy] = [x + dx - off * dy, y + dy + off * dx];
+      const from = Math.atan2(y - cy, x - cx);
+      const turn = (Math.atan2(toY - cy, toX - cx) - from + 4 * Math.PI) % (2 * Math.PI);
+      for (let i = 1; i < 24; i += 1)
+        points.push([cx + r * Math.cos(from + (turn * i) / 24), cy + r * Math.sin(from + (turn * i) / 24)]);
+    }
+    points.push([toX, toY]);
+    [x, y] = [toX, toY];
+  }
+  return points;
+}
+check('everything stays inside the 100 x 100 box, curves and line width included', () => {
   for (const props of [{ isNew: true }, { earned: false }])
     for (const p of shapes(draw(props))) {
-      const edge = (p.strokeWidth ?? 0) / 2;
-      const points: number[][] = p.d
-        ? [...p.d.matchAll(/(?:[ML]|A[\d.]+ [\d.]+ 0 \d \d )([\d.]+) ([\d.]+)/g)].map(m => [+m[1], +m[2]])
-        : [[p.cx - p.r, p.cy - p.r], [p.cx + p.r, p.cy + p.r]];
+      const line = (p.strokeWidth ?? 0) / 2;
+      const points = p.d ? pointsAlong(p.d) : [[p.cx - p.r, p.cy - p.r], [p.cx + p.r, p.cy + p.r]];
       assert.ok(points.length > 1);
-      for (const at of points) for (const n of at) assert.ok(n - edge >= 0 && n + edge <= 100, `${n} in ${p.d ?? 'a circle'}`);
+      for (const n of points.flat())
+        assert.ok(n - line >= 0 && n + line <= 100, `${n} with a line of ${2 * line}: ${p.d ?? 'a circle'}`);
     }
 });
 
