@@ -2,8 +2,16 @@ import { MaterialIcons } from '@expo/vector-icons';
 import {
   DrawerContentComponentProps,
   DrawerContentScrollView,
+  useDrawerStatus,
 } from '@react-navigation/drawer';
-import { Image, Pressable, Text, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useTheme } from 'styled-components/native';
 import BaseButton from './buttons/BaseButton';
 import SizedBox from './layouts/SizedBox';
@@ -114,6 +122,34 @@ function KidsDrawerRow({
   );
 }
 
+// The menu's closing slide takes about this long.
+const DRAWER_CLOSE_MS = 300;
+
+/**
+ * What keeps a closed menu out of reach: it is only parked off screen, so
+ * without this the keyboard (web) and the screen reader still walk into it.
+ * On the web it is hidden after the closing slide and shown at once on opening.
+ */
+function closedMenuProps(closed: boolean) {
+  if (Platform.OS === 'web')
+    return {
+      style: {
+        flex: 1,
+        visibility: closed ? 'hidden' : 'visible',
+        transitionProperty: 'visibility',
+        transitionDuration: '0s',
+        transitionDelay: closed ? `${DRAWER_CLOSE_MS}ms` : '0s',
+      } as unknown as ViewStyle,
+    };
+  return {
+    style: { flex: 1 },
+    importantForAccessibility: closed
+      ? ('no-hide-descendants' as const)
+      : ('auto' as const),
+    accessibilityElementsHidden: closed,
+  };
+}
+
 function KidsDrawer(_props: DrawerContentComponentProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -121,6 +157,7 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
   const { downloadContentFromRpi } = useSyncContent();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
   const pathname = usePathname();
+  const closed = useDrawerStatus() === 'closed';
   const nameType = useTypeRole('cardTitle');
   const idType = useTypeRole('body');
   const nameFont = useFont('bold');
@@ -137,64 +174,66 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
 
   return (
     <>
-      <DrawerContentScrollView>
-        <View
-          accessible
-          accessibilityLabel={cardLabel(name, idLine)}
-          style={{
-            backgroundColor: theme.colors.primaryLight,
-            alignItems: 'center',
-            paddingVertical: theme.layouts.xlarge,
-            paddingHorizontal: theme.layouts.large,
-            gap: theme.layouts.small,
-          }}>
-          <Image {...DECORATIVE_IMAGE} source={Images.SampleProfile} />
-          {name ? (
-            <Text
-              style={{
-                alignSelf: 'stretch',
-                textAlign: 'center',
-                fontFamily: nameFont,
-                fontSize: nameType.fontSize,
-                lineHeight: nameType.lineHeight,
-                color: theme.colors.onSurface,
-              }}>
-              {name}
-            </Text>
-          ) : null}
-          {idLine ? (
-            <Text
-              style={{
-                alignSelf: 'stretch',
-                textAlign: 'center',
-                fontFamily: idFont,
-                fontSize: idType.fontSize,
-                lineHeight: idType.lineHeight,
-                color: theme.colors.onSurfaceVariant,
-              }}>
-              {idLine}
-            </Text>
-          ) : null}
-        </View>
-        <SizedBox.Large height />
-        {items.map(item => (
+      <View testID="kids-menu" {...closedMenuProps(closed)}>
+        <DrawerContentScrollView>
+          <View
+            accessible
+            accessibilityLabel={cardLabel(name, idLine)}
+            style={{
+              backgroundColor: theme.colors.primaryLight,
+              alignItems: 'center',
+              paddingVertical: theme.layouts.xlarge,
+              paddingHorizontal: theme.layouts.large,
+              gap: theme.layouts.small,
+            }}>
+            <Image {...DECORATIVE_IMAGE} source={Images.SampleProfile} />
+            {name ? (
+              <Text
+                style={{
+                  alignSelf: 'stretch',
+                  textAlign: 'center',
+                  fontFamily: nameFont,
+                  fontSize: nameType.fontSize,
+                  lineHeight: nameType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {name}
+              </Text>
+            ) : null}
+            {idLine ? (
+              <Text
+                style={{
+                  alignSelf: 'stretch',
+                  textAlign: 'center',
+                  fontFamily: idFont,
+                  fontSize: idType.fontSize,
+                  lineHeight: idType.lineHeight,
+                  color: theme.colors.onSurfaceVariant,
+                }}>
+                {idLine}
+              </Text>
+            ) : null}
+          </View>
+          <SizedBox.Large height />
+          {items.map(item => (
+            <KidsDrawerRow
+              key={item.title}
+              item={item}
+              label={t(item.title)}
+              current={isNavItemCurrent(item, pathname)}
+              onPress={() => {
+                if (item.route.includes('downloadRpi')) downloadContentFromRpi();
+                else router.navigate(item.route);
+              }}
+            />
+          ))}
           <KidsDrawerRow
-            key={item.title}
-            item={item}
-            label={t(item.title)}
-            current={isNavItemCurrent(item, pathname)}
-            onPress={() => {
-              if (item.route.includes('downloadRpi')) downloadContentFromRpi();
-              else router.navigate(item.route);
-            }}
+            item={{ icon: 'logout' }}
+            label={t('drawer.logout')}
+            onPress={requestLogout}
           />
-        ))}
-        <KidsDrawerRow
-          item={{ icon: 'logout' }}
-          label={t('drawer.logout')}
-          onPress={requestLogout}
-        />
-      </DrawerContentScrollView>
+        </DrawerContentScrollView>
+      </View>
       {logoutDialog}
     </>
   );

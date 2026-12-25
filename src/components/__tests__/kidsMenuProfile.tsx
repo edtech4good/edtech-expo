@@ -17,6 +17,7 @@ let width = 390;
 let path = '/home/courses';
 let lang = 'en';
 let logouts = 0;
+let drawerStatus = 'open';
 let profile: Record<string, unknown> = {};
 state.isCorporate = false;
 Object.assign(THEME, kidsTokens, {
@@ -40,7 +41,11 @@ const button = (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.l
 const images = { __esModule: true, Images: new Proxy({}, { get: (_t, name) => ({ uri: String(name) }) }) };
 extra['@/assets_edtech'] = images;
 extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null, MaterialCommunityIcons: () => null };
-extra['@react-navigation/drawer'] = { __esModule: true, DrawerContentScrollView: Pass };
+extra['@react-navigation/drawer'] = {
+  __esModule: true,
+  DrawerContentScrollView: Pass,
+  useDrawerStatus: () => drawerStatus,
+};
 extra['expo-router'] = {
   __esModule: true,
   usePathname: () => path,
@@ -146,6 +151,28 @@ for (const [who, p] of [['learner', LEARNER], ['teacher', TEACHER]] as const) {
     press();
     inDialog('drawer.logout');
     assert.equal(logouts, 1);
+  });
+}
+
+const menuBox = (r: ReactTestRenderer) => r.root.findAll(n => n.props.testID === 'kids-menu' && typeof n.type !== 'string')[0];
+for (const os of ['web', 'android']) {
+  check(`${os}: a closed menu is out of reach, an open one is not`, () => {
+    profile = LEARNER;
+    state.os = os;
+    for (const status of ['closed', 'open']) {
+      drawerStatus = status;
+      const { style, importantForAccessibility, accessibilityElementsHidden } = menuBox(drawer()).props;
+      const closed = status === 'closed';
+      if (os === 'web') {
+        assert.equal(style.visibility, closed ? 'hidden' : 'visible');
+        // Hidden only once the closing slide is over; shown at once.
+        assert.equal(style.transitionDelay, closed ? '300ms' : '0s');
+      } else {
+        assert.equal(importantForAccessibility, closed ? 'no-hide-descendants' : 'auto');
+        assert.equal(accessibilityElementsHidden, closed);
+      }
+    }
+    state.os = 'web';
   });
 }
 
