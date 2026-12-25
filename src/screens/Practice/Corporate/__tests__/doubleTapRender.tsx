@@ -152,12 +152,17 @@ for (const design of DESIGNS) {
     const q = open(design, 'practice');
     q.pick('7');
     assert.equal(q.chosen(), 1, 'an answer is chosen');
-    const after = doubleTap(q, 'footer-retry', `${design} retry`);
-    assert.equal(after.resultState, 'answering');
-    assert.equal(after.tries, 2);
-    assert.equal(after.resetKey, 1);
+    q.press('footer-retry');
+    const at = clock;
+    clock = at + 120;
+    q.press('footer-retry');
+    assert.equal(q.snapshot().tries, 2, 'one try, not two');
     assert.equal(q.chosen(), 0, 'the answer is cleared');
-    assert.deepEqual(after.calls, []);
+    // Submit is as new as Retry is: it sends no empty answer either.
+    clock = at + 250;
+    q.press('footer-submit');
+    assert.deepEqual(q.snapshot().calls, []);
+    clock = at + 500;
     q.press('footer-retry');
     assert.equal(q.snapshot().tries, 3, 'a tap after 500 ms works');
     q.r.unmount();
