@@ -51,8 +51,8 @@ export interface ResultStripProps {
   canShowAnswer?: boolean;
   canRetry?: boolean;
   /**
-   * A mascot at the start of the strip, 56 high. Decoration: the words and the
-   * mark beside it carry the result. Leave it out for no picture.
+   * A square picture at the start of the strip, 72 high. Decoration: the
+   * words and the mark beside it carry the result. Leave it out for no picture.
    */
   picture?: ImageSourcePropType;
   testID?: string;
@@ -217,7 +217,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: { flex: 1, rowGap: 1 },
-  // The mascots are 169 x 127.
-  picture: { width: 75, height: 56 },
+  // Drawn over the strip's own padding, so that it is bigger and the strip is
+  // no taller: it takes up 56, as the words do.
+  picture: { width: 72, height: 72, marginVertical: -8 },
   actions: { flexDirection: 'row', columnGap: 12, alignItems: 'center' },
 });

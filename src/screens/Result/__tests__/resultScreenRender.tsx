@@ -146,7 +146,7 @@ for (const [band, result, percent] of [
 
 check('kids: a pass shows the happy picture, otherwise an animal that stays for the mount; never the sad face', () => {
   const passed = picture(kids(PASSED));
-  assert.equal(passed.props.source, 'CorrectExpression');
+  assert.equal(passed.props.source, 'WellDone');
   assert.ok(isHidden(passed), 'hidden from screen readers');
   for (const result of [CLOSE, FAR]) {
     for (let i = 0; i < 20; i += 1) {

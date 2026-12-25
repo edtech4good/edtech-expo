@@ -6,8 +6,9 @@
  * the sizes it had before it could scale; at the kids scales it grows, with
  * Khmer line height at least 1.5 times the text; a short screen draws at scale
  * 1; the layout sums leave room for the larger caption rows; only the kids
- * design gets a mascot in the result strip, hidden from screen readers; the
- * kids footer offers "Show answer" only after the third wrong answer.
+ * design gets a mascot in the result strip, hidden from screen readers, and in
+ * a browser has both mascots loaded before the first answer; the kids footer
+ * offers "Show answer" only after the third wrong answer.
  *
  * Plain script run by `tsx` (package.json `test:kidsquestions`). Exits
  * non-zero on the first failure.
@@ -28,7 +29,7 @@ extra['react-native-safe-area-context'] = { __esModule: true, useSafeAreaInsets:
 extra['@react-navigation/bottom-tabs'] = { __esModule: true, BottomTabBarHeightContext: React.createContext(undefined) };
 extra['@/assets'] = {
   __esModule: true,
-  Images: { CorrectExpression: { uri: 'mascot-correct' }, IncorrectExpression: { uri: 'mascot-incorrect' } },
+  Images: { WellDone: { uri: 'mascot-correct' }, TryAgain: { uri: 'mascot-incorrect' } },
 };
 // The drag primitives pull in gesture-handler; these only render their children.
 extra['@/components/drag'] = {
@@ -322,7 +323,9 @@ check('kids: a mascot in the result strip, hidden from screen readers', () => {
   assert.deepEqual(mascot.props.source, { uri: 'mascot-incorrect' });
   assert.equal(mascot.props['aria-hidden'], true);
   assert.equal(mascot.props.importantForAccessibility, 'no-hide-descendants');
-  assert.equal(RN.StyleSheet.flatten(mascot.props.style).height, 56);
+  const { width, height, marginVertical } = RN.StyleSheet.flatten(mascot.props.style);
+  assert.equal(width, height, 'square, as the drawings are');
+  assert.equal(height + 2 * marginVertical, 56, 'the strip is no taller for it');
   kids.press('result-tryAgain');
   // '12' is the right answer, wherever the shuffle put it.
   const right = kids.r.root.findAll(
@@ -347,6 +350,37 @@ check('no mascot for corporate, nor on a short screen', () => {
   assert.ok(kids.r.root.findAll((x: any) => x.props?.testID === 'result-strip').length > 0, 'the strip shows');
   assert.equal(kids.picture().length, 0);
   kids.r.unmount();
+});
+
+check('kids in a browser: both answer pictures are on the page from the first question on, unseen; none for corporate or the installed app', () => {
+  extra['@/screens/Practice/Corporate/registry'] = { __esModule: true, resolveQuestionModule: () => () => h('span') };
+  const PracticeContent = require('../../../../components/practices/PracticeContent').default;
+  const at = (currentQuestionIndex: number) => h(PracticeContent, { question: choiceQuestion(), currentQuestionIndex, maxQuestion: 2 });
+  // PracticeContent logs every question it shows.
+  const log = console.log;
+  console.log = () => undefined;
+  for (const [design, os, wanted] of [
+    ['kids', 'web', ['mascot-correct', 'mascot-incorrect']],
+    ['kids', 'android', []],
+    ['corporate', 'web', []],
+  ] as const) {
+    state.isCorporate = design === 'corporate';
+    state.os = os;
+    const r = render(at(1));
+    for (const index of [1, 2]) {
+      act(() => r.update(at(index)));
+      const pictures = r.root.findAll(n => n.type === 'img');
+      assert.deepEqual(pictures.map(n => n.props.source.uri), wanted, `${design} ${os}, question ${index}`);
+      for (const picture of pictures) {
+        const box = RN.StyleSheet.flatten(picture.parent!.parent!.props.style);
+        assert.equal(box.display, 'none');
+      }
+    }
+    r.unmount();
+  }
+  console.log = log;
+  state.isCorporate = false;
+  state.os = 'web';
 });
 
 check('kids: Try again after wrong 1 and 2, Show answer after wrong 3', () => {

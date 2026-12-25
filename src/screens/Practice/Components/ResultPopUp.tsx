@@ -7,6 +7,7 @@ import {
   H4,
   SizedBox,
 } from '@/components';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 import { useDesign } from '@/services';
 import { useScreenDimension } from '@/services';
 import { Image } from 'expo-image';
@@ -63,7 +64,7 @@ export default function ResultPopUp({
   );
 
   const image = useMemo(
-    () => (isCorrect ? Images.CorrectExpression : Images.IncorrectExpression),
+    () => (isCorrect ? Images.WellDone : Images.TryAgain),
     [isCorrect],
   );
 
@@ -107,6 +108,7 @@ export default function ResultPopUp({
         <>
           {/* {image()} */}
           <Image
+            {...DECORATIVE_IMAGE}
             source={image}
             style={{ width: 160, height: 160, resizeMode: 'contain' }}
           />

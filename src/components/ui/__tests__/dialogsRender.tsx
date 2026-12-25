@@ -16,11 +16,14 @@
  * Plain script run by `tsx` (package.json `test:dialogs`). Exits non-zero on
  * the first failure.
  */
-import { act, assert, check, done, extra, h, render, state } from './a11yHarness';
+import { act, assert, check, done, extra, h, isHidden, render, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
 
 // The glyph font is not needed to see which props the icon was given.
 extra['@expo/vector-icons'] = { __esModule: true, MaterialCommunityIcons: (p: any) => h('icon', p) };
+
+// Every picture under its own name.
+extra['@/assets'] = { __esModule: true, Images: new Proxy({}, { get: (_, name) => ({ uri: String(name) }) }) };
 
 // Buttons and the message text, as plain hosts (their own styling is not under test here).
 const button = (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.label);
@@ -105,6 +108,18 @@ check('Result popup: Back is the popup\'s own button function', () => {
   assert.equal(modalOf(r).props.onRequestClose, onPress);
   modalOf(r).props.onRequestClose();
   assert.deepEqual(calls, ['press']);
+});
+check('Result popup: kids see one picture for a right answer and another for having another go; corporate sees none', () => {
+  const ResultPopUp = require('../../../screens/Practice/Components/ResultPopUp').default;
+  const pictures = (isCorrect: boolean, corporate: boolean) => {
+    state.isCorporate = corporate;
+    const shown = render(h(ResultPopUp, { isCorrect })).root.findAll(n => n.type === 'img');
+    assert.ok(shown.every(isHidden), 'the words beside it say the result');
+    return shown.map(n => n.props.source.uri);
+  };
+  assert.deepEqual(pictures(true, false), ['WellDone']);
+  assert.deepEqual(pictures(false, false), ['TryAgain']);
+  assert.deepEqual([...pictures(true, true), ...pictures(false, true)], []);
 });
 
 done();

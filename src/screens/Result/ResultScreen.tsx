@@ -110,7 +110,7 @@ export default function ResultScreen() {
           <Image
             {...DECORATIVE_IMAGE}
             testID="result-picture"
-            source={hasPassed ? Images.CorrectExpression : animal}
+            source={hasPassed ? Images.WellDone : animal}
             resizeMode="contain"
             style={{ width: size, height: size }}
           />

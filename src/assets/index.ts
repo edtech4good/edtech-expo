@@ -25,6 +25,10 @@ import LessonPaintImage from './images/learning/lesson_paint.png';
 import LessonLeafImage from './images/learning/lesson_leaf.png';
 import LessonSlateImage from './images/learning/lesson_slate.png';
 
+// Learning: answers, results, empty screens and the learner
+import TryAgainImage from './images/learning/try_again.png';
+import WellDoneImage from './images/learning/well_done.png';
+
 // Video Related
 import ForwardButtonImage from './images/videos/forward_btn.png';
 import PauseButtonImage from './images/videos/pause_btn.png';
@@ -43,9 +47,7 @@ import MatchingItemBackgroundImage from './images/matching_item_background.png';
 import PoweredByImage from './images/powered_by.png';
 import LessonPreviewImage from './images/lesson_preview.png';
 import ScoreBadgeImage from './images/score_badge.png';
-import CorrectExpressionImage from './images/correct_expression.png';
 import CorporateCourseHeroImage from './images/corporate_course_hero.jpg';
-import IncorrectExpressionImage from './images/incorrect_expression.png';
 
 export const Images = {
   // Character
@@ -77,6 +79,10 @@ export const Images = {
   LessonLeaf: LessonLeafImage,
   LessonSlate: LessonSlateImage,
 
+  // Answers, results, empty screens and the learner
+  TryAgain: TryAgainImage,
+  WellDone: WellDoneImage,
+
   // Video
   ForwardButton: ForwardButtonImage,
   PauseButton: PauseButtonImage,
@@ -95,7 +101,5 @@ export const Images = {
   PoweredBy: PoweredByImage,
   LessonPreview: LessonPreviewImage,
   ScoreBadge: ScoreBadgeImage,
-  CorrectExpression: CorrectExpressionImage,
   CorporateCourseHero: CorporateCourseHeroImage,
-  IncorrectExpression: IncorrectExpressionImage,
 };
