@@ -268,8 +268,8 @@ function shell(design: 'corporate' | 'kids') {
   );
   // The shell's two measurements: the ScrollView's viewport, and the plain
   // wrapper round the question card (the innermost measured view holding it).
-  const measure = (height: number) => {
-    const layout = (h_: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: h_ } } });
+  const measure = (height: number, width = 390) => {
+    const layout = (h_: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: h_ } } });
     const [viewport] = r.root.findAll((x: any) => x.props.testID === 'question-scroll' && typeof x.props.onLayout === 'function');
     const card = r.root
       .findAll((x: any) => x.type === RN.View && typeof x.props.onLayout === 'function' && x.findAll((c: any) => c.props.testID === 'question-card').length > 0)
@@ -366,6 +366,22 @@ check('corporate: Show answer and Try again after wrong 1', () => {
   corporate.press('footer-submit');
   assert.deepEqual(corporate.offered(), ['result-showAnswer', 'result-tryAgain']);
   corporate.r.unmount();
+});
+
+check('kids at 320 wide: Retry gives its icon\'s room to Submit, and only there', () => {
+  const retryIcon = (design: 'corporate' | 'kids', width: number) => {
+    const q = shell(design);
+    q.measure(700, width);
+    const [retry] = q.r.root.findAll((x: any) => x.props?.testID === 'footer-retry' && x.props.label !== undefined);
+    const drawn = Boolean(retry.props.icon);
+    q.r.unmount();
+    return drawn;
+  };
+  assert.equal(retryIcon('kids', 320), false);
+  assert.equal(retryIcon('kids', 329), false);
+  assert.equal(retryIcon('kids', 330), true);
+  assert.equal(retryIcon('kids', 360), true);
+  assert.equal(retryIcon('corporate', 320), true);
 });
 
 // ---- the layout sums ---------------------------------------------------------

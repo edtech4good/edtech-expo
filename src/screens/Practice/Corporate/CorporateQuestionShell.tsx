@@ -62,6 +62,11 @@ import type { QuestionBody, QuestionBodyReport } from './types';
 
 /** The gap between the result strip and the buttons in the footer. */
 const FOOTER_ROW_GAP = 10;
+/**
+ * Kids on a screen narrower than this: Retry goes without its icon, so the
+ * Khmer word on Submit, in the larger kids button, stays on one line.
+ */
+const NARROW_FOOTER_BELOW = 330;
 
 export interface CorporateQuestionShellProps extends PracticeProps {
   /** The type-specific part: see types.ts and README.md. */
@@ -291,6 +296,9 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
     const safeBottomPadding =
       tabBarHeight > 0 || Platform.OS === 'ios' ? 0 : insets.bottom;
 
+    const narrowFooter =
+      !isCorporate && viewport !== null && viewport.width < NARROW_FOOTER_BELOW;
+
     const renderButton = (a: ShellAction, _i: number, all: ShellAction[]) => {
       const primary = a.emphasis === 'primary';
       // A button on its own fills the row (Show answer on the last try).
@@ -311,7 +319,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
             fullWidth={fill}
             disabled={a.disabled}
             icon={
-              a.id === 'retry' ? (
+              a.id === 'retry' && !narrowFooter ? (
                 <RefreshIcon color={theme.colors.primary} />
               ) : undefined
             }
