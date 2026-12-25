@@ -89,6 +89,13 @@ check('the cached steps decide the status over the server rule', () => {
   assert.equal(p.lessons[0].steps, steps.ls1);
 });
 
+check('a bare step state counts as one item, as the dots draw it', () => {
+  const p = plan([lesson(1)], {
+    stepsFor: () => ({ learning: 'done', practice: 'done', quiz: 'done' }),
+  });
+  assert.equal(p.lessons[0].status, 'done');
+});
+
 check('all lessons done, the quiz not passed: the quiz is next and the footer starts it', () => {
   const p = plan([done(1), done(2)]);
   assert.deepEqual(p.nextStep, { kind: 'moduleQuiz' });
