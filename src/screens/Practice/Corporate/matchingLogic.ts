@@ -1,5 +1,5 @@
-// Corporate matching (template 7): the tap state machine, readiness, grading
-// and marks. No react-native imports (tested in plain node).
+// Matching (template 7), both designs: the tap state machine, readiness,
+// grading and marks. No react-native imports (tested in plain node).
 //
 // Vocabulary. Each question option is a prompt AND the id of its slot; its
 // `questionassociate` is the answer chip that belongs on it. So a chip is

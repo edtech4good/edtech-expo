@@ -1,4 +1,4 @@
-// Corporate multiple choice, text (templates 1 and 3): grading and marks.
+// Multiple choice, text (templates 1 and 3), both designs: grading and marks.
 // No react-native imports (tested in plain node).
 //
 // Grading is today's rule (gradeMcqText, shared with the kids renderer), so

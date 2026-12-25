@@ -58,7 +58,7 @@ export interface MovableTileProps {
 }
 
 /**
- * The movable corporate tile: a raised white face, a 1.5px edge, a soft
+ * The movable tile (both designs): a raised white face, a 1.5px edge, a soft
  * shadow and a grip. See `tileFrame` for the seven states (default, picked,
  * dragging, placed, correct, incorrect, disabled) and `Slot` for the flat
  * places a tile lands in.

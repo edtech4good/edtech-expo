@@ -1,5 +1,5 @@
-// Corporate multiple choice, pictures (templates 2 and 4): grading, selection
-// and tile sizing. No react-native imports (tested in plain node:
+// Multiple choice, pictures (templates 2 and 4), both designs: grading,
+// selection and tile sizing. No react-native imports (tested in plain node:
 // `yarn test:mcqimage`).
 //
 // Grading is today's rule, shared with the kids renderer and the text half
@@ -8,7 +8,7 @@
 // kids path sends, in the same order. The re-exports below keep one rule.
 //
 // Selection follows selectionMode.ts (templates 1 and 2 single-select in
-// corporate, with the multi-correct fallback; 3 and 4 multi).
+// both designs, with the multi-correct fallback; 3 and 4 multi).
 
 import type { BodyLayout } from '../types';
 import { scaled } from '../../../../components/kit/kitScale';

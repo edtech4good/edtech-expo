@@ -1,6 +1,7 @@
 // The one place a question's template id becomes a renderer. PracticeContent
-// asks this; nothing else should. Do not edit it in steps 2 to 6: replace
-// your type's file (MCQImage.tsx, TextOrdering.tsx, ...) instead.
+// asks this; nothing else should. Both designs use it. Do not edit it in
+// steps 2 to 6: replace your type's file (MCQImage.tsx, TextOrdering.tsx, ...)
+// instead.
 import { ComponentType, ForwardRefExoticComponent, RefAttributes } from 'react';
 
 import { TemplateTypeId } from '@/constants';

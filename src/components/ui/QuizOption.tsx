@@ -23,9 +23,9 @@ export interface QuizOptionProps {
   /**
    * What the option is to assistive tech. Leave it out for today's
    * behaviour (a radio, with `selected` state). 'radio' or 'checkbox'
-   * sets that role and `aria-checked`, as those roles expect: the
-   * corporate multiple choice passes 'radio' for single-select and
-   * 'checkbox' for multi.
+   * sets that role and `aria-checked`, as those roles expect: multiple
+   * choice (both designs) passes 'radio' for single-select and 'checkbox'
+   * for multi.
    */
   selectionRole?: 'radio' | 'checkbox';
   /**
@@ -34,8 +34,8 @@ export interface QuizOptionProps {
    */
   dense?: boolean;
   /**
-   * The name a screen reader hears, when it is more than `label` (the
-   * corporate multiple choice adds "correct" or "incorrect" after Submit).
+   * The name a screen reader hears, when it is more than `label` (multiple
+   * choice adds "correct" or "incorrect" after Submit).
    * Leave it out and the label is read as today.
    */
   accessibilityLabel?: string;

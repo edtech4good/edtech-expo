@@ -1,4 +1,4 @@
-// Corporate picture ordering: how big the pictures are. No react-native
+// Picture ordering, both designs: how big the pictures are. No react-native
 // imports (tested in plain node).
 //
 // The approved design is 2 across on a phone (picture 104 high) and 4 across
