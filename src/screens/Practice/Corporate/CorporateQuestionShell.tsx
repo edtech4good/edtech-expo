@@ -130,13 +130,17 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
     // see the first tap's result (a second Submit or Next is then refused).
     const stateRef = useRef<ShellState>(INITIAL_SHELL_STATE);
     // When the footer's buttons last became new: this shell mounts per
-    // question (see the key above), and every result state has its own
-    // buttons. A tap in the first ARM_MS is the tail of a double tap on the
-    // button that stood there before (see ARM_MS).
+    // question (see the key above), every result state has its own buttons,
+    // and a new attempt (resetKey) starts them afresh. A tap in the first
+    // ARM_MS is the tail of a double tap on the button that stood there before
+    // (see ARM_MS).
     const buttonsSince = useRef(Date.now());
     const commit = (next: ShellState) => {
       if (next === stateRef.current) return;
-      if (next.resultState !== stateRef.current.resultState)
+      if (
+        next.resultState !== stateRef.current.resultState ||
+        next.resetKey !== stateRef.current.resetKey
+      )
         buttonsSince.current = Date.now();
       stateRef.current = next;
       setState(next);

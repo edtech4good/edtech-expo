@@ -37,13 +37,15 @@ export const MAX_PRACTICE_TRIES = 3;
 
 /**
  * How long new footer buttons ignore taps: those of a freshly shown question,
- * and those that replace the last ones when the result state changes (Submit,
- * Try again, Show answer). The footer does not move, so the second tap of a
- * quick double tap lands on whatever took the first button's place: a blank
- * Submit on the next question, or Next before the result was seen. Readiness
- * cannot be the guard: a body may be ready immediately. 500 ms covers a
- * double tap (OS double-tap windows are 300 to 500 ms) and is shorter than
- * anyone reads a new question or a result and acts on it.
+ * those that replace the last ones when the result state changes (Submit,
+ * Try again, Show answer), and those of a new attempt (Retry, which stays
+ * where it is). The footer does not move, so the second tap of a quick double
+ * tap lands on whatever took the first button's place: a blank Submit on the
+ * next question, Next before the result was seen, or a second Retry that
+ * costs another try. Readiness cannot be the guard: a body may be ready
+ * immediately. 500 ms covers a double tap (OS double-tap windows are 300 to
+ * 500 ms) and is shorter than anyone reads a new question or a result and
+ * acts on it.
  */
 export const ARM_MS = 500;
 

@@ -2,8 +2,9 @@
  * Double taps on the question shell's footer, rendered in both designs. The
  * footer does not move, so the second tap lands on whatever took the first
  * button's place. After every change of result state (Submit, Try again, Show
- * answer) a press inside ARM_MS changes nothing: no call to the screen, the
- * same tries, the same state. A press after it works.
+ * answer) and every new attempt (Retry) a press inside ARM_MS changes
+ * nothing: no call to the screen, the same tries, the same state. A press
+ * after it works.
  *
  * Renders the REAL CorporateQuestionShell and McqTextBody over react-native-web
  * (see src/components/ui/__tests__/a11yHarness.ts), with a clock the test
@@ -76,7 +77,10 @@ function open(design: Design, mode: Mode) {
     )[0];
     act(() => option.props.onPress());
   };
-  return { r, calls, press, pick, offered, snapshot };
+  /** How many options are chosen. */
+  const chosen = () =>
+    r.root.findAll((x: any) => /^answer-option-\d+$/.test(x.props?.testID ?? '') && x.props.state === 'selected').length;
+  return { r, calls, press, pick, offered, snapshot, chosen };
 }
 
 /**
@@ -141,6 +145,21 @@ for (const design of DESIGNS) {
     assert.deepEqual(after.calls, ['submit 1 false false']);
     q.press('footer-submit');
     assert.deepEqual(q.snapshot().calls, ['submit 1 false false', 'submit 2 false false']);
+    q.r.unmount();
+  });
+
+  check(`${design}: Retry while answering, a double tap counts one try`, () => {
+    const q = open(design, 'practice');
+    q.pick('7');
+    assert.equal(q.chosen(), 1, 'an answer is chosen');
+    const after = doubleTap(q, 'footer-retry', `${design} retry`);
+    assert.equal(after.resultState, 'answering');
+    assert.equal(after.tries, 2);
+    assert.equal(after.resetKey, 1);
+    assert.equal(q.chosen(), 0, 'the answer is cleared');
+    assert.deepEqual(after.calls, []);
+    q.press('footer-retry');
+    assert.equal(q.snapshot().tries, 3, 'a tap after 500 ms works');
     q.r.unmount();
   });
 
