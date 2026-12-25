@@ -1,11 +1,11 @@
-import { Image, ImageSourcePropType, Text, View } from 'react-native';
+import { ImageSourcePropType, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
 import { useFont, useTypeRole } from '@/services';
 import { ProgressCardColors } from '@/constants';
 import BaseButton from './buttons/BaseButton';
-import { DECORATIVE_IMAGE } from './ui/a11yHidden';
+import CardPicture from './CardPicture';
 import useKidsGrid from './useKidsGrid';
 import { cardLabel } from './cardLabel';
 import LessonStepDots, { LessonStepDotsProps } from './ui/LessonStepDots';
@@ -42,6 +42,8 @@ interface Props {
   unsynced?: boolean;
   /** The picture: from `ModulePictures` or `LessonPictures`, by position. */
   image: ImageSourcePropType;
+  /** Where the school's own picture is: it replaces `image` once loaded. */
+  uploadedImage?: string | null;
 }
 
 type CardStatusValue = 'done' | 'inProgress' | 'todo';
@@ -148,6 +150,7 @@ export default function ProgressCard({
   ctaLabel,
   unsynced,
   image,
+  uploadedImage,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -206,12 +209,11 @@ export default function ProgressCard({
         borderWidth: isNext ? NEXT_CARD_BORDER : 0,
         borderColor: theme.colors.primary,
       }}>
-      <Image
-        {...DECORATIVE_IMAGE}
-        source={image}
-        resizeMethod="resize"
-        resizeMode="contain"
-        style={{ width: pictureSize, height: pictureSize }}
+      <CardPicture
+        picture={image}
+        uploaded={uploadedImage}
+        width={pictureSize}
+        height={pictureSize}
       />
       <View style={{ flex: 1, padding }}>
         {!!eyebrow && (

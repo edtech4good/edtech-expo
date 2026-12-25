@@ -1,8 +1,9 @@
 /**
- * Which picture each kids card shows: the REAL module list, library and module
- * screens drawn over react-native-web (see
- * src/components/ui/__tests__/a11yHarness.ts) with the real lists of
- * constants/CardColor.ts, every picture standing in under its own name.
+ * Which picture each kids card shows, and which uploaded picture it asks for:
+ * the REAL lists of subjects, courses, modules and lessons and the library,
+ * drawn over react-native-web (see src/components/ui/__tests__/a11yHarness.ts)
+ * with the real lists of constants/CardColor.ts, every picture standing in
+ * under its own name.
  *
  * Plain script run by `tsx` (package.json `test:kidspictures`). Exits non-zero
  * on the first failure.
@@ -46,16 +47,28 @@ extra['@/redux/slices'] = {
   ...(extra['@/redux/slices'] as object),
   getSelectedTheme: () => 'kids',
   getSelectedCourse: () => ({ gradeid: 'G1' }),
+  getSelectedSubject: () => ({ curriculumid: 'C1' }),
   SelectionActions: {},
 };
 extra['@/utils'] = {
   ...(extra['@/utils'] as object),
   KeyExtractorHelper: (_: unknown, i: number) => String(i),
+  getRemoteResourceUrl: (name: string) => `https://media.test/${name}`,
 };
+extra['@/assets_edtech'] = { __esModule: true, Icons: { Bush: () => null } };
+// An uploaded picture, and the corporate grid as the uploaded pictures on it.
+const Uploaded = (p: any) => h('uploaded', p);
+extra['expo-image'] = { __esModule: true, Image: Uploaded };
+const CorporateCardGrid = (p: any) =>
+  p.items.map((item: any) => h(Uploaded, { key: item.key, source: item.imageSource }));
 extra['@/transforms/Content'] = { __esModule: true, carryContent: () => ({}) };
-const ProgressCard = real('../../ProgressCard');
+const CARDS: Record<string, unknown> = {
+  ProgressCard: real('../../ProgressCard'),
+  DashboardCard: real('../../DashboardCard'),
+  CorporateCardGrid,
+};
 extra['@/components'] = new Proxy(extra['@/components'] as any, {
-  get: (target, name: string) => (name === 'ProgressCard' ? ProgressCard : target[name]),
+  get: (target, name: string) => CARDS[name] ?? target[name],
 });
 const LIBRARY = {
   // Two grades: the pictures go on counting across them.
@@ -72,6 +85,17 @@ Object.assign(services, {
   useFont: require('../../services/hooks/useFont').default,
   useFontForText: () => () => 'f',
   useTypeRole: require('../../services/hooks/useTypeRole').default,
+  useSubject: () => ({
+    fetch: () => undefined,
+    subjects: cardsOf(n => ({ curriculumid: `C${n}`, curriculumname: `មុខវិជ្ជា ${n}` })),
+    selectSubject: async () => undefined,
+  }),
+  useCourse: () => ({
+    fetch: () => undefined,
+    clear: () => undefined,
+    courses: cardsOf(n => ({ gradeid: `G${n}`, gradename: `ថ្នាក់ទី ${n}` })),
+    selectCourse: async () => undefined,
+  }),
   useUnit: () => ({ fetch: () => undefined, clear: () => undefined, units: cardsOf(unit), selectUnit: async () => undefined }),
   useLibrary: () => library,
   useLevel: () => ({
@@ -95,6 +119,11 @@ const picturesOn = (path: string): string[] =>
   render(h(require(path).default))
     .root.findAll(n => n.type === 'img' && !!n.props.source?.uri)
     .map(n => n.props.source.uri);
+/** The uploaded pictures a screen asks for, in order. */
+const askedOn = (path: string): string[] =>
+  render(h(require(path).default))
+    .root.findAll(n => (n.type as string) === 'uploaded')
+    .map(n => n.props.source.uri.replace('https://media.test/', ''));
 const byPosition = (list: { uri: string }[]) => cardsOf(n => names(list)[(n - 1) % list.length]);
 
 check('the module list: each card has the module picture of its position', () => {
@@ -117,6 +146,26 @@ check('a module: each lesson has the lesson picture of its position, and the mod
   const shown = picturesOn('../../screens/LevelSelection/LevelSelectionScreen');
   assert.deepEqual(shown.slice(0, COUNT), byPosition(LessonPictures));
   assert.deepEqual(shown.slice(COUNT), ['CharacterFive']);
+});
+
+for (const [what, path, name] of [
+  ['subject', '../../screens/SubjectSelection/SubjectSelectionScreen', 'curriculum-C'],
+  ['course', '../../screens/CourseSelection/CourseSelectionScreen', 'grade-G'],
+  ['module', '../../screens/UnitSelection/UnitSelectionScreen', 'level-L'],
+]) {
+  check(`each ${what} card asks for the picture its school uploaded, the one the corporate card asks for`, () => {
+    const wanted = cardsOf(n => `${name}${n}.jpg`);
+    assert.deepEqual(askedOn(path), wanted);
+    state.isCorporate = true;
+    assert.deepEqual(askedOn(path), wanted);
+    state.isCorporate = false;
+  });
+}
+check('each card of the library asks for the picture of its module', () => {
+  assert.deepEqual(askedOn('../../screens/Library/LibraryScreen'), cardsOf(n => `level-L${n}.jpg`));
+});
+check('a module: each lesson card asks for the picture of its lesson, the module quiz for none', () => {
+  assert.deepEqual(askedOn('../../screens/LevelSelection/LevelSelectionScreen'), cardsOf(n => `lesson-ls${n}.jpg`));
 });
 
 done();

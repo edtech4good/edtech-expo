@@ -40,6 +40,7 @@ import {
 } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { carryContent } from '@/transforms/Content';
+import { getRemoteResourceUrl } from '@/utils';
 
 const GRID_GAP = 20;
 
@@ -380,6 +381,7 @@ export default function LibraryScreen() {
               <ProgressCard
                 themeIndex={index % ProgressCardColors.length}
                 image={ModulePictures[index % ModulePictures.length]}
+                uploadedImage={getRemoteResourceUrl(`level-${level.levelid}.jpg`)}
                 title={level.levelname}
                 titleLanguage={level.textLanguage?.levelname}
                 description={level.leveldescription ?? ''}

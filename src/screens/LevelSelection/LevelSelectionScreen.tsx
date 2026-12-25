@@ -585,6 +585,7 @@ export default function LevelSelectionScreen() {
             <ProgressCard
               themeIndex={index % ProgressCardColors.length}
               image={LessonPictures[index % LessonPictures.length]}
+              uploadedImage={getRemoteResourceUrl(`lesson-${item.lessonid}.jpg`)}
               eyebrow={chip}
               title={item.lessonname}
               titleLanguage={item.textLanguage?.lessonname}

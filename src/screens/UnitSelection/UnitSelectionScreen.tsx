@@ -83,6 +83,7 @@ function KidsUnitList({
       <ProgressCard
         themeIndex={index % ProgressCardColors.length}
         image={ModulePictures[index % ModulePictures.length]}
+        uploadedImage={getRemoteResourceUrl(`level-${item.levelid}.jpg`)}
         title={item.levelname}
         titleLanguage={item.textLanguage?.levelname}
         description={item.leveldescription}

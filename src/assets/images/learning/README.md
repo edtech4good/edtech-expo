@@ -50,6 +50,9 @@ The app takes them in the order of `ModulePictures` and `LessonPictures` in
 `src/constants/CardColor.ts`. The order matters: neighbours on the screen must
 not look alike.
 
+A school can upload a picture of its own for a module or a lesson. The card
+shows the drawing until that one has loaded (`src/components/CardPicture.tsx`).
+
 ## Other pictures
 
 | File | Shows | Where |
