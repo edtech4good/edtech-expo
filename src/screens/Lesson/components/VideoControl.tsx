@@ -543,6 +543,9 @@ export default function VideoControl({
       iconSize={theme.fontSizes.h3}
       paddingHorizontal={theme.layouts.small}
       paddingVertical={theme.layouts.small}
+      // A prop, not in `style`: the button's own CSS names all four corners,
+      // and on native a named corner wins over `borderRadius`.
+      borderRadius={150}
       style={{
         position: 'absolute',
         // Android draws under the status bar, so the close button has to
@@ -553,7 +556,6 @@ export default function VideoControl({
             ? insets.top + theme.layouts.large * 2
             : theme.layouts.large),
         right: theme.layouts.large,
-        borderRadius: 150,
         opacity: isAndroid || isInline || isFullScreenBar ? 1 : opacityValue,
       }}
     />
