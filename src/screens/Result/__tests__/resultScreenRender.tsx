@@ -48,7 +48,8 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
 extra['./ResultIllustration'] = {
   __esModule: true,
   default: () => h('img', { testID: 'corporate-mascot' }),
-  hasResultIllustration: () => true,
+  // Kids must not depend on corporate's mascot file, so it is absent there.
+  hasResultIllustration: () => state.isCorporate,
   MASCOT_GAP: 8,
 };
 const components = extra['@/components'] as any;
@@ -331,12 +332,72 @@ check('in a module quiz the lesson selected earlier does not decide the grade li
   data.selection = LESSON_SELECTION;
 });
 
-check('the ring on a pass is filled with the fourth card colour in kids and the second in corporate', () => {
+check('the ring on a pass is filled with the fifth card colour in kids and the second in corporate', () => {
   const fill = (r: ReactTestRenderer) => r.root.findAll(n => n.type === 'circle')[0].props.fill;
   const cards = (THEME as any).colors.cards;
   assert.notEqual(cards[4].primary, cards[1].primary);
   assert.equal(fill(kids(PASSED)), cards[4].primary);
   assert.equal(fill(corporate(PASSED)), cards[1].primary);
+});
+
+// The sizes that reach each layout: stacked, stacked and low, narrow split
+// screen, small phone sideways, wide sideways, tablet.
+const SIZES = [[390, 800], [360, 740], [360, 499], [667, 375], [844, 390], [768, 1024]] as const;
+const hostById = (r: ReactTestRenderer, id: string) =>
+  r.root.findAll(n => typeof n.type === 'string' && (n.props['data-testid'] ?? n.props.testID) === id)[0];
+const ancestors = (node: any) => {
+  const chain: any[] = [];
+  for (let n = node.parent; n; n = n.parent) chain.push(n);
+  return chain;
+};
+const holds = (node: any, id: string) =>
+  node.findAll((n: any) => typeof n.type === 'string' && (n.props['data-testid'] ?? n.props.testID) === id).length > 0;
+
+check('there is exactly one Finish button in both designs at every layout', () => {
+  for (const [width, height] of SIZES) {
+    at(width, height, () => {
+      for (const [design, show] of [['kids', kids], ['corporate', corporate]] as const) {
+        const found = show(CLOSE).root.findAll(n => n.type === 'button').length;
+        assert.equal(found, 1, `${design} at ${width}x${height}: ${found} buttons`);
+      }
+    });
+  }
+});
+
+check('on a small phone sideways Finish is under the card; when wider it is under the whole row', () => {
+  const shared = (r: ReactTestRenderer) => {
+    const card = hostById(r, 'result-card');
+    const slot = hostById(r, 'finish-slot');
+    const above = ancestors(slot);
+    const all = r.root.findAll(() => true);
+    assert.ok(all.indexOf(card) < all.indexOf(slot), 'the card comes first');
+    return ancestors(card).find(n => above.includes(n));
+  };
+  at(667, 375, () => {
+    const column = shared(kids(CLOSE));
+    assert.ok(!holds(column, 'result-picture'), 'the picture is beside the card and Finish, not above Finish');
+    assert.notEqual(flat(column).flexDirection, 'row', 'Finish is below the card, not beside it');
+  });
+  at(844, 390, () => assert.ok(holds(shared(kids(CLOSE)), 'result-picture'), 'under the whole row'));
+});
+
+check('nothing over the kids scenery is opaque except the card', () => {
+  for (const [width, height] of SIZES) {
+    at(width, height, () => {
+      const r = kids(CLOSE);
+      for (const id of ['result-card', 'finish-slot']) {
+        for (const node of ancestors(hostById(r, id))) {
+          if (holds(node, 'scenery')) break;
+          if (node.props?.testID === 'result-card') continue; // the card is meant to be white
+          const colour = flat(node).backgroundColor;
+          assert.ok(
+            colour === undefined || colour === 'transparent' || colour === 'rgba(0,0,0,0.00)',
+            `${colour} over the scenery at ${width}x${height}`,
+          );
+        }
+      }
+    });
+  }
 });
 
 check('corporate draws no card and no kids picture', () => {
