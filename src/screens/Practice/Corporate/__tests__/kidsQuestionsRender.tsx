@@ -350,6 +350,22 @@ check('picture choice: at a larger scale a caption card is wide enough for a wor
   assert.equal(tablet.cardWidth, 203);
 });
 
+check('picture choice: the screen gives its cards that width', () => {
+  const Grid = require('../imageChoice/McqImageBody').default;
+  const pictures = question([opt('a', 'ឆ្មា', { questionoptionfile: img }), opt('b', 'ឆ្កែ', { questionoptionfile: img }), opt('c', 'ត្រី', { questionoptionfile: img })]);
+  const layout = { availableWidth: 358, availableHeight: 300, compact: false };
+  const widths = (scale: number) => {
+    const r = render(h(KitScaleContext.Provider, { value: scale }, h(Grid, { ...body, layout, question: pictures })));
+    const found = r.root
+      .findAll((x: any) => x.type === RN.View)
+      .map((x: any) => RN.StyleSheet.flatten(x.props.style)?.width);
+    r.unmount();
+    return found;
+  };
+  assert.equal(widths(1.2).filter((w: unknown) => w === 173).length, 3);
+  assert.equal(widths(1).filter((w: unknown) => w === 173).length, 0);
+});
+
 check('matching: a picture answer grows, but two still fit side by side', () => {
   assert.equal(bankPictureWidth(1, 300), 150);
   assert.equal(bankPictureWidth(1.35, undefined), 150);
