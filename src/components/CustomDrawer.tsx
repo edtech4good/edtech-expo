@@ -14,10 +14,12 @@ import {
 } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import SizedBox from './layouts/SizedBox';
+import { Images as LearningImages } from '@/assets';
 import { Images } from '@/assets_edtech';
 import { router, usePathname } from 'expo-router';
 import {
   useAuth,
+  useDesign,
   useFont,
   useSyncContent,
   useTypeRole,
@@ -127,6 +129,7 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const { profile } = useAuth();
+  const { isCorporate } = useDesign();
   const { downloadContentFromRpi } = useSyncContent();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
   const pathname = usePathname();
@@ -137,10 +140,10 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
   const idFont = useFont('semi');
 
   const items = drawerNavItems(profile?.schooluserrole);
-  const idLabel =
-    profile?.schooluserrole === 4
-      ? 'screen.profile.studentIdLabel'
-      : 'screen.profile.teacherIdLabel';
+  const isLearner = profile?.schooluserrole === 4;
+  const idLabel = isLearner
+    ? 'screen.profile.studentIdLabel'
+    : 'screen.profile.teacherIdLabel';
   const name = [profile?.studentfirstname, profile?.studentlastname]
     .filter(Boolean)
     .join(' ');
@@ -162,7 +165,18 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
               paddingHorizontal: theme.layouts.large,
               gap: theme.layouts.small,
             }}>
-            <Image {...DECORATIVE_IMAGE} source={Images.SampleProfile} />
+            {/* The young deer is a kids learner. A teacher keeps the grown one,
+                and so does corporate, where this menu is mounted for a learner
+                who never opens it. */}
+            {isLearner && !isCorporate ? (
+              <Image
+                {...DECORATIVE_IMAGE}
+                source={LearningImages.Profile}
+                style={{ width: 128, height: 128 }}
+              />
+            ) : (
+              <Image {...DECORATIVE_IMAGE} source={Images.SampleProfile} />
+            )}
             {name ? (
               <Text
                 style={{

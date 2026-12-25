@@ -41,8 +41,12 @@ Module._load = function (request: string, ...rest: unknown[]) {
 
 const text = (p: any) => h('span', null, p.children);
 const button = (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.label);
-const images = { __esModule: true, Images: new Proxy({}, { get: (_t, name) => ({ uri: String(name) }) }) };
-extra['@/assets_edtech'] = images;
+const images = (from: string) => ({
+  __esModule: true,
+  Images: new Proxy({}, { get: (_t, name) => ({ uri: `${from}/${String(name)}` }) }),
+});
+extra['@/assets_edtech'] = images('assets_edtech');
+extra['@/assets'] = images('assets');
 extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null, MaterialCommunityIcons: () => null };
 extra['@react-navigation/drawer'] = {
   __esModule: true,
@@ -264,6 +268,31 @@ check('a menu with no names prints neither "undefined" nor an empty line', () =>
 const profileScreen = () => render(h(require('../../screens/StudentProfile/StudentProfileScreen').default));
 const stops = (r: ReactTestRenderer) =>
   r.root.findAll(n => typeof n.type === 'string' && typeof n.props['aria-label'] === 'string').map(n => n.props['aria-label']);
+
+const pictures = (r: ReactTestRenderer) => r.root.findAll(n => n.type === 'img').map(n => n.props);
+check('the menu and the profile show the learner as the same animal, unread by screen readers', () => {
+  profile = LEARNER;
+  for (const r of [drawer(), profileScreen()])
+    assert.deepEqual(pictures(r).map(p => [p.source.uri, p['aria-hidden']]), [['assets/Profile', true]]);
+});
+check('a teacher keeps their own picture, in the menu and on their page, in both designs', () => {
+  profile = TEACHER;
+  for (const corporate of [false, true]) {
+    state.isCorporate = corporate;
+    const [menuPicture, ...more] = pictures(drawer());
+    assert.deepEqual([menuPicture.source.uri, menuPicture.style, more.length], ['assets_edtech/SampleProfile', undefined, 0]);
+    const card = render(h(require('../TeacherProfileCard').default));
+    assert.deepEqual(pictures(card).map(p => p.source.uri), ['assets_edtech/SampleProfile']);
+  }
+  state.isCorporate = false;
+});
+
+check('corporate keeps its picture for a learner too, who never opens this menu but has it on the page', () => {
+  profile = LEARNER;
+  state.isCorporate = true;
+  assert.deepEqual(pictures(drawer()).map(p => p.source.uri), ['assets_edtech/SampleProfile']);
+  state.isCorporate = false;
+});
 
 check('profile with no names: nothing "undefined", each row says there is no answer', () => {
   profile = { schooluserrole: 4 };

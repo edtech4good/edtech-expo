@@ -538,6 +538,21 @@ async function main() {
     }
   }
 
+  // ---------------------------------------------------------------- the learner
+  for (const design of ['kids', 'corporate'] as const) {
+    reset();
+    setDesign(design);
+    const r = render(
+      h(MyProgressSection, { loading: false, error: false, isStale: false, onRetry: () => undefined, studentName: 'Sok Dara', variant: 'phone' }),
+    );
+    check(`${design}: ${design === 'kids' ? 'a picture of the learner, no initials' : 'the initials, no picture'}`, () => {
+      const picture = r.root.findAll(n => n.type === 'img' && n.props.testID === 'learner-picture');
+      assert.equal(picture.length, design === 'kids' ? 1 : 0);
+      if (picture.length) assert.equal(picture[0].props['aria-hidden'], true);
+      assert.equal(texts(r).includes('SD'), design === 'corporate');
+    });
+  }
+
   // ---------------------------------------------------------------- badge
   reset();
   const colors: string[] = [];

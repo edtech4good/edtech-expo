@@ -28,6 +28,7 @@ import LessonSlateImage from './images/learning/lesson_slate.png';
 // Learning: answers, results, empty screens and the learner
 import TryAgainImage from './images/learning/try_again.png';
 import WellDoneImage from './images/learning/well_done.png';
+import ProfileImage from './images/learning/profile.png';
 
 // Video Related
 import ForwardButtonImage from './images/videos/forward_btn.png';
@@ -82,6 +83,7 @@ export const Images = {
   // Answers, results, empty screens and the learner
   TryAgain: TryAgainImage,
   WellDone: WellDoneImage,
+  Profile: ProfileImage,
 
   // Video
   ForwardButton: ForwardButtonImage,
