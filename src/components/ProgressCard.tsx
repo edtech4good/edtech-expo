@@ -1,4 +1,4 @@
-import { Image, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
@@ -6,7 +6,7 @@ import { useFont, useTypeRole } from '@/services';
 import { ProgressCardColors } from '@/constants';
 import BaseButton from './buttons/BaseButton';
 import { DECORATIVE_IMAGE } from './ui/a11yHidden';
-import { kidsGrid } from './kidsGrid';
+import useKidsGrid from './useKidsGrid';
 import { cardLabel } from './cardLabel';
 
 interface Props {
@@ -27,8 +27,10 @@ interface Props {
 }
 
 const MIN_CARD_HEIGHT = 176;
-/** From this window width the picture and the padding are full size. */
+/** From this window width the padding is full size. */
 const WIDE_FROM = 768;
+/** The picture is full size on a card at least this wide. */
+const LARGE_PICTURE_FROM = 400;
 
 export default function ProgressCard({
   title,
@@ -45,11 +47,10 @@ export default function ProgressCard({
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { width } = useWindowDimensions();
   const gap = theme.layouts.large;
-  const { cardWidth } = kidsGrid('progress', width, gap);
-  const wide = width >= WIDE_FROM;
-  const pictureSize = wide ? 145 : 110;
+  const { cardWidth, layoutWidth } = useKidsGrid('progress');
+  const wide = layoutWidth >= WIDE_FROM;
+  const pictureSize = cardWidth >= LARGE_PICTURE_FROM ? 145 : 110;
   const padding = wide ? theme.layouts.large : theme.layouts.medium;
 
   const titleType = useTypeRole('cardTitle', titleLanguage);

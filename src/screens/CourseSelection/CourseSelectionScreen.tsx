@@ -5,7 +5,7 @@ import {
   LayoutScrollView,
   SizedBox,
 } from '@/components';
-import { kidsGrid } from '@/components/kidsGrid';
+import useKidsGrid from '@/components/useKidsGrid';
 import {
   Redirect,
   router,
@@ -17,7 +17,7 @@ import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { DashboardCardColors } from '@/constants';
 import { useTheme } from 'styled-components/native';
-import { FlatList, useWindowDimensions } from 'react-native';
+import { FlatList } from 'react-native';
 import { useDesign, useProgressSummary } from '@/services';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import { useCourse } from '@/services';
@@ -78,8 +78,7 @@ export default function CourseSelectionScreen() {
   const { fetch, clear, selectCourse, courses, unavailable } =
     useCourse(curriculumId);
 
-  const { width } = useWindowDimensions();
-  const numOfColumn = kidsGrid('dashboard', width).columns;
+  const numOfColumn = useKidsGrid('dashboard').columns;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.course.header') });

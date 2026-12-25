@@ -7,13 +7,13 @@ import {
   LayoutScrollView,
   SizedBox,
 } from '@/components';
-import { kidsGrid } from '@/components/kidsGrid';
+import useKidsGrid from '@/components/useKidsGrid';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DashboardCardColors } from '@/constants';
 import { useTheme } from 'styled-components/native';
-import { FlatList, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import {
   useAuth,
   useDesign,
@@ -95,8 +95,7 @@ export default function CourseSelectionScreen() {
   const [query, setQuery] = useState('');
   const { fetch, subjects, selectSubject, unavailable } = useSubject();
 
-  const { width } = useWindowDimensions();
-  const numOfColumn = kidsGrid('dashboard', width).columns;
+  const numOfColumn = useKidsGrid('dashboard').columns;
   useEffect(() => {
     navigation.setOptions({ title: t('screen.subject.header') });
   }, []);

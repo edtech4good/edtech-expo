@@ -1,30 +1,21 @@
-import { Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useFont } from '@/services';
 import { typographyLanguage } from '@/i18n/typographyLanguage';
-import useDeviceClass from '../../services/hooks/useDeviceClass';
-import { kidsUsesTabletType } from '../../services/navShell';
+import useKidsTabletType from '../../services/hooks/useKidsTabletType';
 
 /**
  * What the theme multiplies the kit's text by on this form factor. The two
- * factors differ only in the kids design, so the answer matches useNavShell's
- * `usesTabletType`; it is worked out here because the kit must render without
- * a store or a router.
+ * factors differ only in the kids design, so the kids rule for tablet type
+ * decides which one applies.
  */
 export function useKitScale(): number {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
-  const { isPhone } = useDeviceClass();
+  const kidsTabletType = useKidsTabletType();
   const { phone, tablet } = theme.kitScale;
   if (phone === tablet) return phone;
-  const usesTabletType = kidsUsesTabletType({
-    width,
-    isPhone: Platform.OS !== 'web' && isPhone,
-    defaultMinWidth: theme.breakpoints.DEFAULT_MIN_WIDTH,
-  });
-  return usesTabletType ? tablet : phone;
+  return kidsTabletType() ? tablet : phone;
 }
 
 /**

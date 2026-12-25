@@ -115,7 +115,9 @@ check('kids phone turned sideways (full-screen video) stays a phone', () => {
 });
 check('kids on the web goes by the window width alone', () => {
   assert.equal(read({ design: 'kids', os: 'web', width: 390, screen: [390, 844] }).tablet, false);
-  assert.equal(read({ design: 'kids', os: 'web', width: 768, screen: [390, 844] }).tablet, true);
+  const wide = read({ design: 'kids', os: 'web', width: 768, screen: [390, 844] });
+  assert.equal(wide.tablet, true);
+  assert.equal(wide.scale, 1.35);
   assert.equal(read({ design: 'kids', os: 'web', width: 767, screen: [767, 800] }).scale, 1.2);
 });
 check('kids Khmer: the kit keeps Khmer leading', () => {

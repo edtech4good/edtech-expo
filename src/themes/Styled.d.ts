@@ -8,6 +8,7 @@ import type {
   ThemeTypeScale,
   ThemeKitScale,
   ThemeButton,
+  ThemeProgressBar,
 } from './tokens/types';
 
 export interface FontWeight {
@@ -41,6 +42,7 @@ declare module 'styled-components/native' {
     typeScale: ThemeTypeScale;
     kitScale: ThemeKitScale;
     button: ThemeButton;
+    progressBar: ThemeProgressBar;
 
     fontSizes: {
       // header: number;

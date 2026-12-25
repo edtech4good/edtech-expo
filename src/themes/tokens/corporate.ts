@@ -180,6 +180,14 @@ const button: ThemeTokens['button'] = {
   fontSize: { lg: 16, md: 14, sm: 13 },
 };
 
+const progressBar: ThemeTokens['progressBar'] = {
+  height: 6,
+  track: 'progressTrack',
+  fill: 'success',
+  outlineWidth: 0,
+  outline: 'progressTrack',
+};
+
 const corporateTokens: ThemeTokens = {
   name: 'corporate',
   colors,
@@ -189,6 +197,7 @@ const corporateTokens: ThemeTokens = {
   typeScale,
   kitScale,
   button,
+  progressBar,
 };
 
 export default corporateTokens;

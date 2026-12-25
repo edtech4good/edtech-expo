@@ -119,8 +119,9 @@ const shadows: ThemeTokens['shadows'] = {
   card: '#00000015',
 };
 
-// Child-sized type: every role is larger than corporate's, and every role
-// (not only the titles) steps up on a tablet. Khmer line heights keep the
+// Child-sized type: no role is smaller than corporate's and most are larger
+// (screenTitle, the English cardTitle and the Khmer phone eyebrow are the same
+// size), and every role, not only the titles, steps up on a tablet. Khmer line heights keep the
 // 1.5x-1.9x leading the theme test checks.
 const typeScale: ThemeTokens['typeScale'] = {
   en: {
@@ -173,6 +174,15 @@ const button: ThemeTokens['button'] = {
   fontSize: { lg: 18, md: 16, sm: 14 },
 };
 
+// A white track with a dark edge: on a dark track an empty bar looks full.
+const progressBar: ThemeTokens['progressBar'] = {
+  height: 8,
+  track: 'surface',
+  fill: 'primary',
+  outlineWidth: 1,
+  outline: 'outline',
+};
+
 const kidsTokens: ThemeTokens = {
   name: 'kids',
   colors,
@@ -182,6 +192,7 @@ const kidsTokens: ThemeTokens = {
   typeScale,
   kitScale,
   button,
+  progressBar,
 };
 
 export default kidsTokens;

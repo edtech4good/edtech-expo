@@ -1,15 +1,11 @@
 import { useRef } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
-import {
-  kidsUsesTabletType,
-  navShellFor,
-  resolveShell,
-  NavShell,
-} from '../navShell';
+import { navShellFor, resolveShell, NavShell } from '../navShell';
 import { useLessonMounted } from '../lessonMounted';
 import { useVideoFullScreen } from '../videoFullScreen';
-import useDeviceClass from './useDeviceClass';
+import useIsPhone from './useIsPhone';
+import useKidsTabletType from './useKidsTabletType';
 import useDesign from './useDesign';
 
 export type { NavShell };
@@ -57,10 +53,8 @@ export default function useNavShell(): {
   const { width } = useWindowDimensions();
   const theme = useTheme();
 
-  // Native only: on the web `screen` is whatever the browser reports (a test
-  // viewport is its own screen), so width alone keeps deciding there.
-  const { isPhone: isPhoneDevice } = useDeviceClass();
-  const isPhone = Platform.OS !== 'web' && isPhoneDevice;
+  const isPhone = useIsPhone();
+  const kidsTabletType = useKidsTabletType();
 
   const live = navShellFor({
     isCorporate,
@@ -88,13 +82,7 @@ export default function useNavShell(): {
   const isDrawer = !isSidebar && !isRail && !isTabs;
   const hasPermanentNav = isSidebar || isRail;
   const usesTabletType =
-    hasPermanentNav ||
-    (!isCorporate &&
-      kidsUsesTabletType({
-        width,
-        isPhone,
-        defaultMinWidth: theme.breakpoints.DEFAULT_MIN_WIDTH,
-      }));
+    hasPermanentNav || (!isCorporate && kidsTabletType());
 
   return {
     shell,

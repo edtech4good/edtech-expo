@@ -33,31 +33,56 @@ for (const kind of ['progress', 'dashboard'] as const) {
   });
 }
 
+const everyWidth = (from: number, fn: (width: number) => void) => {
+  for (let width = from; width <= 1920; width += 1) fn(width);
+};
+
+check('progress: no card is narrower than 328 from 360, and a row fills the window', () => {
+  everyWidth(360, width => {
+    const { columns, cardWidth } = kidsGrid('progress', width, GAP);
+    assert.ok(cardWidth >= 328, `${width}: card ${cardWidth}`);
+    const left = width - (columns * cardWidth + GAP * (columns + 1));
+    assert.ok(left < columns, `${width}: ${left} left over`);
+  });
+});
+check('dashboard: no card is narrower than 215 from 768', () => {
+  everyWidth(768, width => {
+    const { cardWidth } = kidsGrid('dashboard', width, GAP);
+    assert.ok(cardWidth >= 215, `${width}: card ${cardWidth}`);
+  });
+});
+
 const columnsAt = (kind: 'progress' | 'dashboard', widths: number[]) =>
   widths.map(w => kidsGrid(kind, w).columns);
 
-check('progress: 1 column under 640, 2 from 640, 3 from 1040, then by card width above 1280', () => {
+check('progress: 1 column under 720, 2 from 720, 3 from 1200, then by card width above 1280', () => {
   assert.deepEqual(
-    columnsAt('progress', [320, 360, 390, 639, 640, 1039, 1040, 1280, 1281, 1660, 1920]),
-    [1, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4],
+    columnsAt('progress', [320, 360, 640, 719, 720, 1040, 1199, 1200, 1280, 1281, 1660, 1920]),
+    [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4],
   );
 });
-check('dashboard: 2 under 600, 3 from 600, 5 from 920, then by card width above 1280', () => {
+check('dashboard: 2 under 600, 3 from 600, then as many 215-wide as fit, 5 at most up to 1280', () => {
   assert.deepEqual(
-    columnsAt('dashboard', [320, 360, 599, 600, 919, 920, 1280, 1281, 1474, 1920]),
-    [2, 2, 2, 3, 3, 5, 5, 5, 6, 7],
+    columnsAt('dashboard', [320, 360, 599, 600, 767, 768, 920, 939, 940, 1170, 1171, 1280, 1281, 1474, 1920]),
+    [2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 5, 5, 5, 6, 7],
   );
+  everyWidth(320, width => {
+    if (width <= 1280) assert.ok(kidsGrid('dashboard', width).columns <= 5, `${width}`);
+  });
 });
-check('progress: a single card takes the width; several are capped at 480', () => {
+check('progress: the cards share the window, with no cap', () => {
   assert.equal(kidsGrid('progress', 360).cardWidth, 328);
-  assert.equal(kidsGrid('progress', 639).cardWidth, 607);
-  assert.equal(kidsGrid('progress', 640).cardWidth, 296);
-  assert.equal(kidsGrid('progress', 1039).cardWidth, 480);
+  assert.equal(kidsGrid('progress', 719).cardWidth, 687);
+  assert.equal(kidsGrid('progress', 720).cardWidth, 336);
+  assert.equal(kidsGrid('progress', 1199).cardWidth, 575);
+  assert.equal(kidsGrid('progress', 1200).cardWidth, 378);
 });
-check('dashboard: capped at 227 from 920, not below', () => {
+check('dashboard: capped at 227 above 1170, not below', () => {
   assert.equal(kidsGrid('dashboard', 360).cardWidth, 156);
-  assert.equal(kidsGrid('dashboard', 919).cardWidth, 285);
-  assert.equal(kidsGrid('dashboard', 920).cardWidth, 164);
+  assert.equal(kidsGrid('dashboard', 767).cardWidth, 234);
+  assert.equal(kidsGrid('dashboard', 939).cardWidth, 291);
+  assert.equal(kidsGrid('dashboard', 1170).cardWidth, 272);
+  assert.equal(kidsGrid('dashboard', 1171).cardWidth, 215);
   assert.equal(kidsGrid('dashboard', 1280).cardWidth, 227);
 });
 

@@ -26,6 +26,7 @@ const kidsTheme: DefaultTheme = {
   typeScale: kidsTokens.typeScale,
   kitScale: kidsTokens.kitScale,
   button: kidsTokens.button,
+  progressBar: kidsTokens.progressBar,
 };
 
 const corporateTheme: DefaultTheme = {
@@ -40,6 +41,7 @@ const corporateTheme: DefaultTheme = {
   typeScale: corporateTokens.typeScale,
   kitScale: corporateTokens.kitScale,
   button: corporateTokens.button,
+  progressBar: corporateTokens.progressBar,
 };
 
 const themes = { kids: kidsTheme, corporate: corporateTheme };

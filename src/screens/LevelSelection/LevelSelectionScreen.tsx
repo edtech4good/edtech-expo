@@ -8,7 +8,7 @@ import {
   ProgressCard,
   SizedBox,
 } from '@/components';
-import { kidsGrid } from '@/components/kidsGrid';
+import useKidsGrid from '@/components/useKidsGrid';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
@@ -19,8 +19,7 @@ import {
   FlatList,
   Text,
   View,
-  useWindowDimensions,
-} from 'react-native';
+  } from 'react-native';
 import { Image } from 'expo-image';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import {
@@ -188,8 +187,7 @@ export default function LevelSelectionScreen() {
   // focus), so it still opens if the connection drops.
   useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
 
-  const { width } = useWindowDimensions();
-  const numOfColumn = kidsGrid('progress', width).columns;
+  const numOfColumn = useKidsGrid('progress').columns;
   // Tracks whether the remote hero image failed to load, so we can fall
   // back to the static asset. Declared unconditionally alongside the other
   // hooks — this screen has an early `if (!levelId) return <Redirect …>`

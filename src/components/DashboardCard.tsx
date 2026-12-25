@@ -1,7 +1,7 @@
-import { Image, Text, useWindowDimensions } from 'react-native';
+import { Image, Text } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { useMemo } from 'react';
-import { useFont, useTypeRole } from '@/services';
+import { useTypeRole } from '@/services';
 import Column from './layouts/Column';
 import { Icons } from '@/assets_edtech';
 import Expanded from './layouts/Expanded';
@@ -9,7 +9,7 @@ import { DashboardCardColors } from '@/constants';
 import SizedBox from './layouts/SizedBox';
 import BaseButton from './buttons/BaseButton';
 import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
-import { kidsGrid } from './kidsGrid';
+import useKidsGrid from './useKidsGrid';
 import { cardLabel } from './cardLabel';
 
 interface Props {
@@ -25,9 +25,9 @@ interface Props {
   testID?: string;
 }
 
-const CARD_HEIGHT = 340;
+const MIN_CARD_HEIGHT = 340;
 const PHONE_MIN_CARD_HEIGHT = 280;
-/** From this window width the card has its fixed height and large text. */
+/** From this window width the card is taller. */
 const WIDE_FROM = 768;
 
 export default function DashboardCard({
@@ -42,17 +42,12 @@ export default function DashboardCard({
   testID,
 }: Props) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
   const gap = theme.layouts.large;
-  const { cardWidth } = kidsGrid('dashboard', width, gap);
-  const phone = width < WIDE_FROM;
+  const { cardWidth, layoutWidth } = useKidsGrid('dashboard');
+  const phone = layoutWidth < WIDE_FROM;
 
   const titleType = useTypeRole('cardTitle', titleLanguage);
   const bodyType = useTypeRole('body', descriptionLanguage);
-  const descriptionFont = useFont('normal', 'body', descriptionLanguage);
-  const descriptionType = phone
-    ? { fontSize: bodyType.fontSize, lineHeight: bodyType.lineHeight }
-    : { fontSize: theme.fontSizes.h6, lineHeight: theme.lineHeights.h6 };
 
   const { background, image, foreground } = useMemo(
     () => DashboardCardColors[themeIndex],
@@ -91,22 +86,18 @@ export default function DashboardCard({
       testID={testID}
       backgroundColor={background}
       borderRadius={theme.layouts.large}
-      justifyContent={phone ? 'flex-start' : 'center'}
+      justifyContent="flex-start"
       style={{
         flexDirection: 'column',
         width: cardWidth,
         overflow: 'hidden',
         marginLeft: gap,
         marginBottom: gap,
-        // On phones a card grows with its text and stretches to its
-        // neighbour's height, so a row's two cards match.
-        ...(phone
-          ? {
-              minHeight: PHONE_MIN_CARD_HEIGHT,
-              paddingVertical: theme.layouts.medium,
-              paddingHorizontal: theme.layouts.small,
-            }
-          : { height: CARD_HEIGHT, alignSelf: 'flex-start' as const }),
+        // A card grows with its text and stretches to its neighbours'
+        // height, so the cards of a row match.
+        minHeight: phone ? PHONE_MIN_CARD_HEIGHT : MIN_CARD_HEIGHT,
+        paddingVertical: theme.layouts.medium,
+        paddingHorizontal: theme.layouts.small,
       }}>
       {renderBush()}
       <Image
@@ -121,8 +112,8 @@ export default function DashboardCard({
         numberOfLines={phone ? 3 : undefined}
         style={{
           fontFamily: titleType.fontFamily,
-          fontSize: phone ? titleType.fontSize : theme.fontSizes.h4,
-          lineHeight: phone ? titleType.lineHeight : theme.lineHeights.h4,
+          fontSize: titleType.fontSize,
+          lineHeight: titleType.lineHeight,
           color: theme.colors.onSurface,
           textAlign: 'center',
           alignSelf: 'stretch',
@@ -132,13 +123,14 @@ export default function DashboardCard({
       <Text
         numberOfLines={2}
         style={{
-          fontFamily: descriptionFont,
-          ...descriptionType,
+          fontFamily: bodyType.fontFamily,
+          fontSize: bodyType.fontSize,
+          lineHeight: bodyType.lineHeight,
           // Ink, not the muted colour: that fails on the violet panel.
           color: theme.colors.onSurface,
           textAlign: 'center',
           alignSelf: 'stretch',
-          height: descriptionType.lineHeight * 2,
+          minHeight: bodyType.lineHeight * 2,
         }}>
         {description}
       </Text>

@@ -95,6 +95,9 @@ const KIDS_PAIRS: Pair[] = [
   ['Warning text on white', K.warningText, K.surface, 4.5],
   ['Warning text on the banner tint', K.warningText, banner, 4.5],
   ['Progress fill (UI) on its track', K.success, K.progressTrack, 3],
+  ['Progress bar fill (UI) on its track', K[kids.progressBar.fill], K[kids.progressBar.track], 3],
+  ['Progress bar edge (UI) on white', K[kids.progressBar.outline], K.surface, 3],
+  ['Progress bar edge (UI) on the page', K[kids.progressBar.outline], K.background, 3],
 ];
 
 for (const [theme, pairs] of [

@@ -144,6 +144,20 @@ export interface ThemeButton {
   fontSize: ThemeButtonSizes;
 }
 
+/** A colour of the theme, by name. */
+type ThemeColorName = Exclude<keyof ThemeColors, 'cards'>;
+
+/** The look of ProgressBar's default variant. */
+export interface ThemeProgressBar {
+  /** Used when no height is passed. */
+  height: number;
+  track: ThemeColorName;
+  fill: ThemeColorName;
+  /** Width of the edge round the track; 0 draws none. */
+  outlineWidth: number;
+  outline: ThemeColorName;
+}
+
 export interface ThemeTokens {
   name: 'kids' | 'corporate';
   colors: ThemeColors;
@@ -153,4 +167,5 @@ export interface ThemeTokens {
   typeScale: ThemeTypeScale;
   kitScale: ThemeKitScale;
   button: ThemeButton;
+  progressBar: ThemeProgressBar;
 }

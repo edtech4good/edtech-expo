@@ -1,7 +1,7 @@
 /**
  * The kids cards, rendered (ProgressCard, DashboardCard) with the kids theme
  * and the real useFont and useTypeRole, plus the column count each kids list
- * asks for.
+ * asks for, also on a phone that has been turned sideways.
  *
  * Plain script run by `tsx` (package.json `test:kidsfoundations`). Exits
  * non-zero on the first failure.
@@ -12,6 +12,9 @@ import kidsTokens from '../../themes/tokens/kids';
 import { kidsGrid } from '../kidsGrid';
 
 let width = 390;
+let height = 800;
+/** The physical screen: under 600 on its short side is a phone. */
+let screen = { width: 390, height: 844 };
 Object.assign(THEME, kidsTokens, {
   breakpoints: { DEFAULT_MIN_WIDTH: 768, SIDEBAR_MIN_WIDTH: 1280 },
   layouts: { ...THEME.layouts, tiny: 4, small: 8, medium: 12, large: 16, xlarge: 24 },
@@ -47,7 +50,11 @@ Module._load = function (request: string, ...rest: unknown[]) {
   const loaded = load.call(this, request, ...rest);
   if (request === 'react-native')
     return new Proxy(loaded, {
-      get: (t, k) => (k === 'useWindowDimensions' ? () => ({ width, height: 800 }) : t[k]),
+      get: (t, k) => {
+        if (k === 'useWindowDimensions') return () => ({ width, height });
+        if (k === 'Dimensions') return { get: () => screen };
+        return t[k];
+      },
     });
   return loaded;
 };
@@ -60,6 +67,7 @@ Object.assign(services, {
   useUnit: () => ({ fetch: () => undefined, clear: () => undefined, units: [{}], selectUnit: async () => undefined }),
 });
 
+const useKidsGrid = require('../useKidsGrid').default;
 const ProgressCard = require('../ProgressCard').default;
 const DashboardCard = require('../DashboardCard').default;
 
@@ -122,27 +130,61 @@ check('progress card: a given label, progress line, hint and test id are used', 
   assert.equal(button(progressCard({ accessibilityLabel: 'Mine' })).props.accessibilityLabel, 'Mine');
 });
 check('progress card: the progress line is ink; the bar is the card colour on an edged white track', () => {
-  const r = progressCard({ progress: 40 });
+  assert.notEqual(kidsTokens.colors.cards[1].highlight, kidsTokens.colors.primary);
+  const r = progressCard({ themeIndex: 1, progress: 40 });
   assert.equal(hex(textStyle(r, 'screen.level.progressLabel 40%').color), kidsTokens.colors.onSurface);
   const track = flat(byTestId(r, 'progress-card-track')[0].props.style);
   assert.equal(hex(track.backgroundColor), kidsTokens.colors.surface);
   assert.equal(hex(track.borderTopColor), kidsTokens.colors.divider);
   assert.equal(track.borderTopWidth, '1px');
-  assert.equal(hex(flat(byTestId(r, 'progress-card-bar')[0].props.style).backgroundColor), kidsTokens.colors.cards[0].highlight);
+  assert.equal(hex(flat(byTestId(r, 'progress-card-bar')[0].props.style).backgroundColor), kidsTokens.colors.cards[1].highlight);
 });
-check('progress card: a minimum height, the grid\'s width, and a smaller picture on phones', () => {
-  for (const [w, picture] of [[360, 110], [1280, 145]]) {
+check('progress card: a minimum height, the grid\'s width, and the large picture only on a card 400 wide', () => {
+  // [window, picture]: the card is 328, 468 (one column), 360 (two), 378 and 405 (three).
+  for (const [w, picture] of [[360, 110], [500, 145], [768, 110], [1200, 110], [1280, 145]]) {
     width = w;
     const r = progressCard({ progress: 40 });
     const style = flat(button(r).props.style);
     assert.equal(style.width, kidsGrid('progress', w).cardWidth);
     assert.equal(style.minHeight, 176);
     assert.equal(style.height, undefined);
-    const image = r.root.findAll(n => n.type === RN.Image || (typeof n.type === 'function' && 'source' in n.props))[0];
-    assert.equal(flat(image.props.style).width, picture);
+    const image = r.root.findAll(n => typeof n.type === 'function' && 'source' in n.props)[0];
+    assert.equal(flat(image.props.style).width, picture, `picture at ${w}`);
     assert.equal(image.props['aria-hidden'], true, 'the picture is decorative');
   }
   width = 390;
+});
+const DESCRIPTION = 'រូបរង្វង់ និងការ៉េ';
+/** The host nodes drawn under the card's button that hold one string. */
+const lines = (r: ReactTestRenderer) =>
+  r.root.findAll(n => typeof n.type === 'string' && n.children.length === 1 && typeof n.children[0] === 'string');
+/** The number of lines a Text is limited to, read off the element that was given the text. */
+const lineLimit = (r: ReactTestRenderer, text: string) => {
+  const nodes = r.root.findAll(n => typeof n.type !== 'string' && n.props.children === text && 'style' in n.props);
+  assert.ok(nodes.length > 0, `a Text showing "${text}"`);
+  return nodes[0].props.numberOfLines;
+};
+check('progress card: descriptionLanguage picks the Khmer font and leading for the description', () => {
+  state.language = 'en';
+  const km = textStyle(progressCard({ description: DESCRIPTION, descriptionLanguage: 'km' }), DESCRIPTION);
+  assert.equal(km.fontFamily, 'NotoSansKhmerRegular');
+  assert.equal(km.lineHeight, '28px');
+  assert.equal(textStyle(progressCard({ description: DESCRIPTION }), DESCRIPTION).fontFamily, 'PoppinsRegular');
+});
+check('progress card: the title takes 3 lines at most, the description 2', () => {
+  const r = progressCard();
+  assert.equal(lineLimit(r, 'Shapes around us.'), 3);
+  assert.equal(lineLimit(r, 'Circles and squares។'), 2);
+});
+check('progress card: an empty description is left out', () => {
+  const r = progressCard({ description: '' });
+  assert.deepEqual(lines(r).map(n => n.children[0]), ['Shapes around us.']);
+  assert.equal(r.root.findAll(n => typeof n.type !== 'string' && n.props.numberOfLines === 2).length, 0);
+});
+check('progress card: the title is ink, the description muted', () => {
+  const r = progressCard();
+  assert.equal(hex(textStyle(r, 'Shapes around us.').color), kidsTokens.colors.onSurface);
+  assert.equal(hex(textStyle(r, 'Circles and squares។').color), kidsTokens.colors.onSurfaceVariant);
 });
 
 // ------------------------------------------------------------ DashboardCard
@@ -162,28 +204,52 @@ check('dashboard card: one button, one sentence; language and hint props reach i
   assert.equal(button(r).props.testID, 'subject-1');
   assert.equal(button(dashboardCard({ accessibilityLabel: 'Mine' })).props.accessibilityLabel, 'Mine');
 });
-check('dashboard card: on a phone it grows from 280 and stretches with its row; from 768 it is 340', () => {
-  width = 390;
-  let style = flat(button(dashboardCard()).props.style);
-  assert.equal(style.minHeight, 280);
-  assert.equal(style.height, undefined);
-  assert.equal(style.alignSelf, undefined);
-  assert.equal(style.width, kidsGrid('dashboard', 390).cardWidth);
-  width = 768;
-  style = flat(button(dashboardCard()).props.style);
-  assert.equal(style.height, 340);
-  assert.equal(style.alignSelf, 'flex-start');
+check('dashboard card: a minimum height (280 on a phone, 340 from 768) that stretches with its row', () => {
+  for (const [w, minimum] of [[390, 280], [767, 280], [768, 340], [1280, 340]]) {
+    width = w;
+    const style = flat(button(dashboardCard()).props.style);
+    assert.equal(style.minHeight, minimum, `at ${w}`);
+    assert.equal(style.height, undefined);
+    assert.equal(style.alignSelf, undefined);
+    assert.equal(style.width, kidsGrid('dashboard', w).cardWidth);
+  }
   width = 390;
 });
-check('dashboard card: the title is the cardTitle size on a phone and today\'s size from 768', () => {
-  width = 390;
-  assert.equal(textStyle(dashboardCard(), 'Numbers').fontSize, '20px');
-  width = 1280;
-  assert.equal(textStyle(dashboardCard(), 'Numbers').fontSize, '28px');
+check('dashboard card: title and description follow the type scale, and the description keeps room for 2 lines', () => {
+  for (const [w, title, body, room] of [[390, '20px', '16px', '48px'], [1280, '24px', '18px', '56px']] as const) {
+    width = w;
+    const r = dashboardCard();
+    assert.equal(textStyle(r, 'Numbers').fontSize, title);
+    const description = textStyle(r, 'Counting to ten.');
+    assert.equal(description.fontSize, body);
+    assert.equal(description.minHeight, room);
+    assert.equal(description.height, undefined);
+  }
   width = 390;
 });
-check('dashboard card: the description is ink, and the pictures are hidden', () => {
+check('dashboard card: descriptionLanguage picks the Khmer font and leading, at both sizes', () => {
+  state.language = 'en';
+  for (const [w, leading] of [[390, '28px'], [1280, '32px']] as const) {
+    width = w;
+    const style = textStyle(dashboardCard({ description: DESCRIPTION, descriptionLanguage: 'km' }), DESCRIPTION);
+    assert.equal(style.fontFamily, 'NotoSansKhmerRegular');
+    assert.equal(style.lineHeight, leading);
+  }
+  width = 390;
+});
+check('dashboard card: the title takes 3 lines on a phone and all it needs from 768; the description 2', () => {
   const r = dashboardCard();
+  assert.equal(lineLimit(r, 'Numbers'), 3);
+  assert.equal(lineLimit(r, 'Counting to ten.'), 2);
+  width = 768;
+  const wide = dashboardCard();
+  assert.equal(lineLimit(wide, 'Numbers'), undefined);
+  assert.equal(lineLimit(wide, 'Counting to ten.'), 2);
+  width = 390;
+});
+check('dashboard card: the title and description are ink, and the pictures are hidden', () => {
+  const r = dashboardCard();
+  assert.equal(hex(textStyle(r, 'Numbers').color), kidsTokens.colors.onSurface);
   assert.equal(hex(textStyle(r, 'Counting to ten.').color), kidsTokens.colors.onSurface);
   const bush = r.root.findAll(n => n.type === Picture)[0];
   let node: typeof bush | null = bush;
@@ -191,6 +257,58 @@ check('dashboard card: the description is ink, and the pictures are hidden', () 
   assert.ok(node, 'the bush is inside a hidden node');
   const image = r.root.findAll(n => typeof n.type === 'function' && 'source' in n.props)[0];
   assert.equal(image.props['aria-hidden'], true);
+});
+
+// ------------------------------------------------------------ the grid on a turned phone
+const UPRIGHT = [390, 844] as const;
+const SIDEWAYS = [844, 390] as const;
+/** Renders under `os` on a phone's screen with the window given, then restores. */
+function onPhone<T>(os: string, size: readonly [number, number], fn: () => T): T {
+  state.os = os;
+  [width, height] = size;
+  screen = { width: size[0], height: size[1] };
+  try {
+    return fn();
+  } finally {
+    state.os = 'web';
+    width = 390;
+    height = 800;
+    screen = { width: 390, height: 844 };
+  }
+}
+const gridAt = (os: string, size: readonly [number, number], kind: 'progress' | 'dashboard') =>
+  onPhone(os, size, () => {
+    let seen: any;
+    const Probe = () => {
+      seen = useKidsGrid(kind);
+      return null;
+    };
+    render(h(Probe));
+    return seen;
+  });
+check('the grid hook: a native phone has the same columns upright and sideways', () => {
+  for (const kind of ['progress', 'dashboard'] as const) {
+    const upright = gridAt('android', UPRIGHT, kind);
+    const sideways = gridAt('android', SIDEWAYS, kind);
+    assert.deepEqual(sideways, upright);
+    assert.deepEqual(upright, { ...kidsGrid(kind, 390), layoutWidth: 390 });
+  }
+});
+check('the grid hook: the web goes by the width, and so does a native tablet', () => {
+  for (const kind of ['progress', 'dashboard'] as const) {
+    assert.deepEqual(gridAt('web', SIDEWAYS, kind), { ...kidsGrid(kind, 844), layoutWidth: 844 });
+    assert.notEqual(gridAt('web', SIDEWAYS, kind).columns, gridAt('web', UPRIGHT, kind).columns);
+    assert.equal(gridAt('android', [800, 1280], kind).layoutWidth, 800);
+    assert.equal(gridAt('android', [1280, 800], kind).layoutWidth, 1280);
+  }
+});
+check('the cards on a turned phone keep their upright size', () => {
+  for (const card of [progressCard, dashboardCard]) {
+    const style = () => flat(button(card()).props.style);
+    const upright = onPhone('android', UPRIGHT, style);
+    const sideways = onPhone('android', SIDEWAYS, style);
+    assert.deepEqual(sideways, upright);
+  }
 });
 
 // ------------------------------------------------------------ the lists
@@ -208,6 +326,16 @@ check('lists on a 390 phone: subjects and courses ask for 2 columns, modules and
   assert.equal(columnsOf('../../screens/CourseSelection/CourseSelectionScreen'), 2);
   assert.equal(columnsOf('../../screens/UnitSelection/UnitSelectionScreen'), 1);
   assert.equal(columnsOf('../../screens/LevelSelection/LevelSelectionScreen'), 1);
+});
+check('lists on a turned native phone ask for the same columns as upright', () => {
+  for (const [path, columns] of [
+    ['../../screens/SubjectSelection/SubjectSelectionScreen', 2],
+    ['../../screens/CourseSelection/CourseSelectionScreen', 2],
+    ['../../screens/UnitSelection/UnitSelectionScreen', 1],
+    ['../../screens/LevelSelection/LevelSelectionScreen', 1],
+  ] as const) {
+    assert.equal(onPhone('android', SIDEWAYS, () => columnsOf(path)), columns, path);
+  }
 });
 
 done();
