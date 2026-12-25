@@ -75,11 +75,13 @@ for (const key of keys) {
     /[\u200B\u200C\u200D\u00A0\uFEFF]/,
     `${key}: the Khmer value contains an invisible character (zero-width space, joiner, no-break space or BOM); remove it from km.json and the fixture`,
   );
+  // PDF stays Latin on purpose: it is a file type, not a word to translate.
+  // Any other Latin word that must stay Latin needs its own .replace() here, with a reason.
   const withoutPlaceholders = kh.replace(/\{\{[^}]*\}\}/g, '').replace(/PDF/g, '');
   assert.doesNotMatch(
     withoutPlaceholders,
     /[A-Za-z0-9]/,
-    `${key}: the Khmer value has a Latin letter or digit outside a {{placeholder}}; translate it or add it to the allowed list in this test with a reason`,
+    `${key}: the Khmer value has a Latin letter or digit outside a {{placeholder}}: translate it, or, if the word must stay Latin (like PDF), add it to the replace() above in this test with a reason`,
   );
 }
 
@@ -127,7 +129,7 @@ const identicalWithLetters = Object.keys(kmFlat)
 assert.deepEqual(
   identicalWithLetters,
   [...allowedIdentical].sort(),
-  'km.json has a text identical to English (or a new one): translate it, or, if it is a name or a format with nothing to translate, add it to allowedIdentical with a reason',
+  'km.json has a text identical to English: a new one, or a text on the list that now has its Khmer. Translate a new one, or, if it is a name or a format with nothing to translate, add it to allowedIdentical with a reason. If a text on the list now has its Khmer, remove it from allowedIdentical',
 );
 
 console.log(

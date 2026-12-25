@@ -154,6 +154,9 @@ jobs:
       - name: Awards and certificates Khmer wording matches the drafts (73 texts)
         run: yarn test:recognitionstrings
 
+      - name: Dates and times in English and Khmer (built by hand, no Intl needed)
+        run: yarn test:dates
+
       - name: Module quiz (row, footer, queue kind, scored at the end, result line)
         run: yarn test:modulequiz
 

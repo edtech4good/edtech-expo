@@ -3,6 +3,7 @@ import { ProgressRing } from '@/components';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 import { ProgressBar } from '@/components/ui';
 import { FontRole, FontWeight } from '@/constants';
+import { formatDayTime } from '@/i18n/formatDate';
 import type { CurriculumProgressRow, ProgressSummary } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
@@ -68,19 +69,7 @@ function initialsFromFullName(fullName: string): string {
 }
 
 export function formatFetchedAt(fetchedAt: number, language: string): string {
-  const date = new Date(fetchedAt);
-  try {
-    const locale = language === 'km' ? 'km-KH' : 'en-GB';
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
-  } catch {
-    const pad = (value: number) => String(value).padStart(2, '0');
-    return `${pad(date.getDate())}/${pad(
-      date.getMonth() + 1,
-    )}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  }
+  return formatDayTime(new Date(fetchedAt), language);
 }
 
 const SIZES = {

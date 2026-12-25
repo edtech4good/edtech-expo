@@ -1,6 +1,7 @@
 // Pure rules for the Awards section of My progress (no React, no store), so
 // they run under plain node (`yarn test:awards`).
 import { resolveText, type ContentText } from '@/i18n/contentText';
+import { formatDay } from '@/i18n/formatDate';
 import type {
   AwardElsewhere,
   AwardLevel,
@@ -495,40 +496,8 @@ export function awardColorIndex(
  * "3 Oct 2026" in the learner's language, in the device's time zone (the
  * learner's own calendar day).
  */
-const EN_MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 export function formatAwardDay(iso: string, language: string): string {
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return '';
-  // English is built by hand: newer ICU spells September "Sept" in en-GB, and
-  // the design (and every other device) says "Sep".
-  if (language !== 'km') {
-    return `${date.getDate()} ${
-      EN_MONTHS[date.getMonth()]
-    } ${date.getFullYear()}`;
-  }
-  try {
-    return new Intl.DateTimeFormat('km-KH', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }).format(date);
-  } catch {
-    return `${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
-  }
+  return formatDay(new Date(iso), language);
 }
 
 /**
