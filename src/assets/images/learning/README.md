@@ -36,6 +36,18 @@ The app takes them in the order of `ModulePictures` and `LessonPictures` in
 `src/constants/CardColor.ts`. The order matters: neighbours on the screen must
 not look alike.
 
+## Other pictures
+
+Drawn and exported, not yet on a screen.
+
+| File | Shows | Meant for |
+|---|---|---|
+| `try_again` | A monkey scratching its head, curious, a thought on its way | The answer strip after an answer that was not right |
+| `well_done` | A tiger and a rabbit holding paws and cheering | The answer strip after a right answer, and a passed result |
+| `nothing_here` | A rabbit turning its bag upside down: only a leaf falls out | A screen or list with nothing in it |
+| `needs_connection` | An elephant holding a phone up high, the signal broken | A screen that needs a connection |
+| `profile` | A deer in school clothes, head and shoulders in a round frame | The learner in the menu, the profile and My progress |
+
 ## Changing or adding one
 
 1. Draw in a 512 x 512 view box. Named groups; no text, no fonts, no embedded
