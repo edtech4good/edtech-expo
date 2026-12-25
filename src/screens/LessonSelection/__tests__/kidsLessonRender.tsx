@@ -192,6 +192,30 @@ check("a practice's name and a quiz's name are set in their own language", () =>
   }
 });
 
+check('every activity card has its inner margin on all four sides, as native works it out', () => {
+  reset();
+  const r = draw();
+  const BaseButton = require('@/components/buttons/BaseButton').default;
+  for (const id of ['activity-row-learning-v1', 'activity-row-practice-p1', 'activity-row-quiz-q1']) {
+    const button = r.root.findAll(n => n.type === BaseButton && n.props.testID === id)[0];
+    // BaseButton's own CSS sets the two axes (0 unless given as props); the
+    // tests do not evaluate CSS, so it is laid under the style here.
+    const s: Record<string, any> = {
+      paddingHorizontal: button.props.paddingHorizontal ?? 0,
+      paddingVertical: button.props.paddingVertical ?? 0,
+      ...flat(button.props.style),
+    };
+    // Native: a side wins over its axis, and the axis over the general value.
+    const sides = [
+      s.paddingLeft ?? s.paddingHorizontal ?? s.padding,
+      s.paddingRight ?? s.paddingHorizontal ?? s.padding,
+      s.paddingTop ?? s.paddingVertical ?? s.padding,
+      s.paddingBottom ?? s.paddingVertical ?? s.padding,
+    ];
+    assert.deepEqual(sides, Array(4).fill(THEME.layouts.medium), `${id}: left, right, top, bottom`);
+  }
+});
+
 check('one header for the lesson and one for each group, in order', () => {
   reset();
   assert.deepEqual(headings(draw()), [

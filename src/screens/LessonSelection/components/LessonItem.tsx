@@ -68,12 +68,15 @@ export default function LessonItem({
       backgroundColor={tint.light}
       borderRadius={theme.radii.card}
       justifyContent="flex-start"
+      // Props, not `padding` in style: the button sets the two axes itself,
+      // and on native a named side wins over the general `padding`.
+      paddingHorizontal={theme.layouts.medium}
+      paddingVertical={theme.layouts.medium}
       style={{
         flexDirection: 'row',
         width: cardWidth,
         marginLeft: gap,
         marginBottom: gap,
-        padding: theme.layouts.medium,
         borderWidth: isNext ? NEXT_CARD_BORDER : 0,
         borderColor: theme.colors.primary,
       }}>
