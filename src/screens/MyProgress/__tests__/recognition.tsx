@@ -390,6 +390,18 @@ async function main() {
     });
   }
 
+  reset();
+  setDesign('corporate');
+  state.language = 'km';
+  const khmer = render(
+    h(MyProgressSection, { loading: false, error: true, isStale: false, onRetry: () => undefined, studentName: 'Ann', variant: 'phone' }),
+  );
+  check('corporate in Khmer: the small error text keeps its own 13 on 21', () => {
+    const style = styleOf(khmer, 'screen.myProgress.loadError');
+    assert.equal(style.fontSize, '13px');
+    assert.equal(style.lineHeight, '21px');
+  });
+
   // ---------------------------------------------------------------- badge
   reset();
   const colors: string[] = [];
