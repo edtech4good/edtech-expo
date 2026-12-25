@@ -102,8 +102,9 @@ function KidsDrawerRow({
 }
 
 /**
- * What keeps a closed menu out of reach: it is only parked off screen, so
- * without this the keyboard (web) and the screen reader still walk into it.
+ * What keeps a closed menu out of reach. In the native apps it is only parked
+ * off screen, so without this the screen reader still walks into it; on the web
+ * the drawer does not display a closed menu at all, and this hides it too.
  */
 function closedMenuProps(closed: boolean) {
   if (Platform.OS === 'web')

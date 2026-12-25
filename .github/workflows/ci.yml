@@ -124,7 +124,7 @@ jobs:
       - name: Session rules (where a restored session belongs, how a session ends)
         run: yarn test:session
 
-      - name: Tier chip (a long tier name fits the row, no clipping)
+      - name: Tier chip (one line with an ellipsis, a width cap, the full name as its label)
         run: yarn test:tierchip
 
       - name: Curriculum card progress pill (contrast, no drop shadow)
