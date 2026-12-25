@@ -18,6 +18,7 @@ let path = '/home/courses';
 let lang = 'en';
 let logouts = 0;
 let drawerStatus = 'open';
+const DrawerStatusContext = require('react').createContext(undefined);
 let profile: Record<string, unknown> = {};
 state.isCorporate = false;
 Object.assign(THEME, kidsTokens, {
@@ -45,6 +46,7 @@ extra['@react-navigation/drawer'] = {
   __esModule: true,
   DrawerContentScrollView: Pass,
   useDrawerStatus: () => drawerStatus,
+  DrawerStatusContext,
 };
 extra['expo-router'] = {
   __esModule: true,
@@ -55,6 +57,13 @@ extra['expo-router'] = {
 extra['react-i18next'] = { __esModule: true, useTranslation: () => ({ t: lang === 'en' ? (k: string) => k : (k: string) => `km:${k}` }) };
 for (const name of ['./texts/H4', './texts/H5', './texts/H6', './texts/SH3'])
   extra[name] = { __esModule: true, default: text };
+extra['@react-navigation/native'] = { __esModule: true, DrawerActions: { toggleDrawer: () => ({}) } };
+extra['./IconButton'] = { __esModule: true, default: (p: any) => h('button', { 'aria-label': p.accessibilityLabel }) };
+extra['@/redux/slices'] = {
+  __esModule: true,
+  getProfile: () => profile,
+  getSelectedLanguage: (s: { setting: { language: string } }) => s.setting.language,
+};
 extra['./buttons/FilledButton'] = { __esModule: true, default: button };
 extra['./buttons/OutlineButton'] = { __esModule: true, default: button };
 extra['./AppButton'] = { __esModule: true, default: button };
@@ -76,6 +85,7 @@ extra['@/components'] = {
   AppButton: button,
 };
 Object.assign(services, {
+  useFont: (weight?: string) => `font-${weight ?? 'normal'}`,
   useAuth: () => ({ profile, logout: () => (logouts += 1) }),
   useSyncContent: () => ({ downloadContentFromRpi: () => undefined }),
 });
@@ -165,14 +175,65 @@ for (const os of ['web', 'android']) {
       const closed = status === 'closed';
       if (os === 'web') {
         assert.equal(style.visibility, closed ? 'hidden' : 'visible');
-        // Hidden only once the closing slide is over; shown at once.
-        assert.equal(style.transitionDelay, closed ? '300ms' : '0s');
+        assert.equal(style.transitionDelay, undefined, 'at once');
       } else {
         assert.equal(importantForAccessibility, closed ? 'no-hide-descendants' : 'auto');
         assert.equal(accessibilityElementsHidden, closed);
       }
     }
     state.os = 'web';
+  });
+}
+
+check('the current row is bold, the others are not', () => {
+  profile = LEARNER;
+  path = '/profile';
+  const r = drawer();
+  const fontOf = (label: string) =>
+    r.root.findAll(n => typeof n.type === 'string' && n.children.length === 1 && n.children[0] === label)[0];
+  const family = (label: string) => JSON.stringify(fontOf(label).props.style);
+  assert.ok(family('drawer.profile').includes('font-bold'));
+  assert.ok(family('drawer.home').includes('font-semi'));
+});
+
+check('the web is told the current page', () => {
+  profile = LEARNER;
+  path = '/profile';
+  const marked = drawer()
+    .root.findAll(n => typeof n.type === 'string' && n.props['aria-current'] !== undefined)
+    .map(n => [n.props['aria-current'], n.props['aria-label']]);
+  assert.deepEqual(marked, [['page', 'drawer.profile']]);
+});
+
+for (const [who, p, key] of [
+  ['a learner', LEARNER, 'screen.profile.studentIdLabel'],
+  ['a teacher', TEACHER, 'screen.profile.teacherIdLabel'],
+] as const) {
+  check(`the menu header names the id of ${who}`, () => {
+    profile = p;
+    assert.ok(everything(drawer()).includes(`${key}: ${p.schoolusername}`));
+  });
+}
+
+check('corporate teachers get the same menu, and Logout asks first', () => {
+  state.isCorporate = true;
+  profile = TEACHER;
+  logouts = 0;
+  const r = drawer();
+  act(() => menu(r).find(n => n.props.accessibilityLabel === 'drawer.logout')!.props.onPress());
+  assert.equal(r.root.findByType('modal' as any).props.visible, true);
+  assert.equal(logouts, 0);
+  state.isCorporate = false;
+});
+
+for (const [who, p, name] of [
+  ['a learner', LEARNER, 'drawer.home, screen.myProgress.title, drawer.profile'],
+  ['a teacher', TEACHER, 'drawer.teacherDashboard, drawer.teacherTestScore'],
+] as const) {
+  check(`the menu button of ${who} is named after the pages in the menu`, () => {
+    profile = p;
+    const r = render(h(require('../buttons/DrawerButton').default));
+    assert.equal(r.root.findByType('button' as any).props['aria-label'], name);
   });
 }
 

@@ -5,7 +5,6 @@ import {
   DefaultBackgroundImage,
   Expanded,
   EyebrowText,
-  FilledButton,
   FormAppTextField,
   GenericModal,
   LayoutScrollView,
@@ -108,6 +107,8 @@ function LoginLanguageSwitch({
             testID={segment.testID}
             accessibilityRole="radio"
             accessibilityState={{ checked: active, selected: active }}
+            // What a web screen reader is told.
+            aria-checked={active}
             accessibilityLabel={segment.label}
             hitSlop={{ top: 3, bottom: 3 }}
             onPress={() => onChangeLanguage(segment.code)}
@@ -269,16 +270,13 @@ function KidsLoginForm({
     </View>
   );
 
-  // The powered-by mark is a picture of words that carry no action.
+  // The powered-by mark is a picture of words that carry no action. It has its
+  // own strip under the page, so it can never lie over the form.
   const poweredBy = (
     <View
       {...HIDE_FROM_SCREEN_READERS}
-      style={[
-        { height: 60, alignSelf: 'stretch' },
-        isWide
-          ? { position: 'absolute', left: 0, right: 0, bottom: 0 }
-          : null,
-      ]}>
+      pointerEvents="none"
+      style={{ height: 60, alignSelf: 'stretch' }}>
       <PoweredBy />
     </View>
   );

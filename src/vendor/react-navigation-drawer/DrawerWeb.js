@@ -15,7 +15,8 @@
 // `translationX` straight to its terminal value. With no mid-flight frames
 // there is no state to strand: whenever the browser next paints, the drawer is
 // exactly open or exactly closed, and the overlay's derived progress is
-// exactly 1 or 0. Everything else is identical to upstream.
+// exactly 1 or 0. A right-hand menu that is not permanent is also anchored to
+// the right edge. Everything else is identical to upstream.
 //
 // If @react-navigation/drawer is upgraded, metro.config.js throws until this
 // file is re-diffed against the new upstream Drawer.js.
@@ -183,8 +184,13 @@ export default function Drawer(_ref) {
     return translateX;
   });
   const isRTL = I18nManager.getConstants().isRTL;
+  // Upstream places a right-hand menu from the left edge, by the width of the
+  // page; on the web that width is the one the page loaded with, so a wider
+  // window showed the closed menu. Anchor it to the right edge instead. A
+  // permanent menu keeps the upstream styles.
+  const anchorRight = isRight && !isRTL && drawerType !== 'permanent';
   const drawerAnimatedStyle = useAnimatedStyle(() => {
-    const distanceFromEdge = dimensions.width - drawerWidth;
+    const distanceFromEdge = anchorRight ? 0 : dimensions.width - drawerWidth;
     return {
       transform: drawerType === 'permanent' ? [] : [{
         translateX: (drawerType === 'back' ? 0 : translateX.value) + (drawerPosition === 'left' ? isRTL ? -distanceFromEdge : 0 : isRTL ? 0 : distanceFromEdge)
@@ -232,7 +238,7 @@ export default function Drawer(_ref) {
     style: [styles.container, {
       position: drawerType === 'permanent' ? 'relative' : 'absolute',
       zIndex: drawerType === 'back' ? -1 : 0
-    }, drawerAnimatedStyle, drawerStyle]
+    }, anchorRight && styles.anchorRight, drawerAnimatedStyle, drawerStyle]
   }, renderDrawerContent()))));
 }
 const styles = StyleSheet.create({
@@ -241,6 +247,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     maxWidth: '100%',
     width: DEFAULT_DRAWER_WIDTH
+  },
+  anchorRight: {
+    right: 0
   },
   content: {
     flex: 1

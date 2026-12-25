@@ -18,6 +18,8 @@ extra['../../utils'] = { __esModule: true, changeColorOpacity: (c: string) => c,
 extra['../texts/ButtonText'] = { __esModule: true, default: (p: any) => h('span', null, p.children) };
 extra['../texts/SH3'] = { __esModule: true, default: () => null };
 
+extra['@/redux/slices'] = { __esModule: true, getProfile: () => ({ schooluserrole: 4 }) };
+
 const FilledButton = require('../FilledButton').default;
 const OutlineButton = require('../OutlineButton').default;
 const IconButton = require('../IconButton').default;
@@ -67,7 +69,7 @@ check('FilledButton: keeps its name while the spinner replaces the label', () =>
 
 check('DrawerButton: named after what the drawer holds, with a 48dp target', () => {
   const p = pressed(render(h(DrawerButton)));
-  assert.equal(p.accessibilityLabel, 'drawer.home, drawer.profile');
+  assert.equal(p.accessibilityLabel, 'drawer.home, screen.myProgress.title, drawer.profile');
   assert.equal(p.accessibilityRole, 'button');
   assert.deepEqual(p.hitSlop, { top: 8, bottom: 8, left: 8, right: 8 });
 });

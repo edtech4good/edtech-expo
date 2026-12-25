@@ -21,11 +21,12 @@ export const studentNavItems: Array<NavItem> = [
 ];
 
 // Corporate-only variant of studentNavItems, adding the Library tab/rail
-// item (Jesse, 26 Sep: corporate nav = Home · Library · Profile). Kept
-// separate rather than adding Library to studentNavItems itself, because
-// the kids menu is built from that list too (kidsStudentNavItems) and must
-// not gain a Library entry. Only NavRail (corporate tablet) reads this list; the corporate phone Tabs bar is configured directly in
-// app/(app)/(home)/_layout.tsx rather than from either list.
+// item (corporate nav = Home · Library · Profile). Kept separate rather than
+// adding Library to studentNavItems itself, because the kids menu is built
+// from that list too (kidsStudentNavItems) and must not gain a Library entry.
+// Only NavRail (corporate tablet) reads this list; the corporate phone Tabs
+// bar is configured directly in app/(app)/(home)/_layout.tsx rather than from
+// either list.
 export const corporateStudentNavItems: Array<NavItem> = [
   {
     title: 'drawer.home',
@@ -107,3 +108,13 @@ export const teacherNavItems: Array<NavItem> = [
     route: 'downloadRpi',
   },
 ];
+
+/** What the drawer menu lists for a person: a learner's (role 4) or a teacher's. */
+export function drawerNavItems(schooluserrole: number | undefined): Array<NavItem> {
+  return schooluserrole === 4 ? kidsStudentNavItems : teacherNavItems;
+}
+
+/** The entries of that menu that are pages; "Download" is something to do. */
+export function drawerNavPages(schooluserrole: number | undefined): Array<NavItem> {
+  return drawerNavItems(schooluserrole).filter(item => item.route !== 'downloadRpi');
+}
