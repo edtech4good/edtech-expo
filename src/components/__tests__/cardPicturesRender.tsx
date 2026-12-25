@@ -7,7 +7,7 @@
  * Plain script run by `tsx` (package.json `test:kidspictures`). Exits non-zero
  * on the first failure.
  */
-import { assert, check, done, extra, h, real, render, services, state, THEME } from '../ui/__tests__/a11yHarness';
+import { assert, check, done, extra, h, isHidden, real, render, services, state, THEME } from '../ui/__tests__/a11yHarness';
 import kidsTokens from '../../themes/tokens/kids';
 
 state.isCorporate = false;
@@ -37,7 +37,11 @@ const lesson = (n: number) => ({
   textLanguage: { lessonname: 'km' },
 });
 
-extra['@/assets'] = { __esModule: true, Images: new Proxy({}, { get: (_, name) => ({ uri: String(name) }) }) };
+extra['@/assets'] = {
+  __esModule: true,
+  Images: new Proxy({}, { get: (_, name) => ({ uri: String(name) }) }),
+  Drawings: { NeedsConnection: (p: any) => h('svg', { ...p, id: 'NeedsConnection' }) },
+};
 extra['@/redux/slices'] = {
   ...(extra['@/redux/slices'] as object),
   getSelectedTheme: () => 'kids',
@@ -53,21 +57,23 @@ const ProgressCard = real('../../ProgressCard');
 extra['@/components'] = new Proxy(extra['@/components'] as any, {
   get: (target, name: string) => (name === 'ProgressCard' ? ProgressCard : target[name]),
 });
+const LIBRARY = {
+  // Two grades: the pictures go on counting across them.
+  curricula: [
+    { curriculumid: 'C1', grades: [{ gradeid: 'G1', levels: cardsOf(unit).slice(0, 2) }, { gradeid: 'G2', levels: cardsOf(unit).slice(2) }] },
+  ],
+  isLoading: false,
+  isEmpty: false,
+  isUnavailable: false,
+  hasEntry: true,
+};
+let library = LIBRARY;
 Object.assign(services, {
   useFont: require('../../services/hooks/useFont').default,
   useFontForText: () => () => 'f',
   useTypeRole: require('../../services/hooks/useTypeRole').default,
   useUnit: () => ({ fetch: () => undefined, clear: () => undefined, units: cardsOf(unit), selectUnit: async () => undefined }),
-  useLibrary: () => ({
-    // Two grades: the pictures go on counting across them.
-    curricula: [
-      { curriculumid: 'C1', grades: [{ gradeid: 'G1', levels: cardsOf(unit).slice(0, 2) }, { gradeid: 'G2', levels: cardsOf(unit).slice(2) }] },
-    ],
-    isLoading: false,
-    isEmpty: false,
-    isUnavailable: false,
-    hasEntry: true,
-  }),
+  useLibrary: () => library,
   useLevel: () => ({
     fetch: () => undefined,
     clear: () => undefined,
@@ -96,6 +102,16 @@ check('the module list: each card has the module picture of its position', () =>
 });
 check('the library: the same module pictures, counted across the grades', () => {
   assert.deepEqual(picturesOn('../../screens/Library/LibraryScreen'), byPosition(ModulePictures));
+});
+check('the library with no modules: one picture for no connection, another for nothing there', () => {
+  for (const [why, name] of [['isUnavailable', 'NeedsConnection'], ['isEmpty', 'NothingHere']]) {
+    library = { ...LIBRARY, curricula: [], hasEntry: false, [why]: true };
+    const r = render(h(require('../../screens/Library/LibraryScreen').default));
+    const pictures = r.root.findAll(n => n.type === 'img' || n.type === 'svg');
+    assert.deepEqual(pictures.map(n => n.props.id ?? n.props.source.uri), [name]);
+    assert.ok(r.root.findAll(isHidden).some(n => n.findAll(p => p === pictures[0]).length === 1), 'in a hidden box');
+  }
+  library = LIBRARY;
 });
 check('a module: each lesson has the lesson picture of its position, and the module quiz has a course animal', () => {
   const shown = picturesOn('../../screens/LevelSelection/LevelSelectionScreen');

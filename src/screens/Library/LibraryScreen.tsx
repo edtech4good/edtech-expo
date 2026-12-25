@@ -6,6 +6,7 @@ import {
   ProgressCard,
   SizedBox,
 } from '@/components';
+import EmptyPicture from '@/components/ui/EmptyPicture';
 import { useEffect } from 'react';
 import { useTheme } from 'styled-components/native';
 import { ModulePictures, ProgressCardColors } from '@/constants';
@@ -351,13 +352,17 @@ export default function LibraryScreen() {
         ) : isUnavailable ? (
           <View
             testID="library-unavailable"
-            style={{ padding: theme.layouts.large }}>
-            <EyebrowText size={12}>
+            style={{ padding: theme.layouts.large, alignItems: 'center' }}>
+            <EmptyPicture reason="needsConnection" />
+            <EyebrowText size={12} style={{ textAlign: 'center' }}>
               {t('screen.library.unavailable')}
             </EyebrowText>
           </View>
         ) : isEmpty ? (
-          <View testID="library-empty" style={{ padding: theme.layouts.large }}>
+          <View
+            testID="library-empty"
+            style={{ padding: theme.layouts.large, alignItems: 'center' }}>
+            <EmptyPicture reason="unavailable" />
             <EyebrowText size={12}>{t('screen.library.empty')}</EyebrowText>
           </View>
         ) : (

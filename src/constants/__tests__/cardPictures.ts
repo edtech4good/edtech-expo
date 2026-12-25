@@ -20,7 +20,7 @@ import kidsTokens from '../../themes/tokens/kids';
 const anyModule = Module as any;
 const load = anyModule._load;
 anyModule._load = function (request: string, parent: { filename: string }, ...rest: unknown[]) {
-  if (/\.(png|jpg)$/.test(request))
+  if (/\.(png|jpg|svg)$/.test(request))
     return { __esModule: true, default: path.resolve(path.dirname(parent.filename), request) };
   if (request === '@/themes') return { __esModule: true, Colors: kidsTokens.colors };
   return load.call(this, request, parent, ...rest);
@@ -116,10 +116,24 @@ check(`every picture is a ${SIZE} x ${SIZE} PNG of at most 40 KB`, () => {
   }
 });
 
-check('every picture has its drawing, and every drawing its picture', () => {
+// Drawn by the app itself (`Drawings`), so there is no exported file.
+const drawings: Record<string, string> = require('../../assets').Drawings;
+
+check('every picture has its drawing, and every drawing its picture, unless the app draws it itself', () => {
   const names = (dir: string, ext: string) =>
-    fs.readdirSync(dir).filter(f => f.endsWith(ext)).map(f => path.basename(f, ext)).sort();
-  assert.deepEqual(names(path.join(LEARNING, 'svg'), '.svg'), names(LEARNING, '.png'));
+    fs.readdirSync(dir).filter(f => f.endsWith(ext)).map(f => path.basename(f, ext));
+  const drawn = Object.values(drawings).map(f => path.basename(f, '.svg'));
+  assert.deepEqual(drawn, ['needs_connection']);
+  assert.deepEqual(names(path.join(LEARNING, 'svg'), '.svg').sort(), [...names(LEARNING, '.png'), ...drawn].sort());
+});
+
+check('a drawing of the app is plain shapes: nothing in it refers to another part', () => {
+  // The build shortens every id to "a", "b", ...: two drawings on one page
+  // would then use each other's masks, gradients and clip paths.
+  for (const f of Object.values(drawings)) {
+    const svg = fs.readFileSync(f, 'utf8');
+    assert.doesNotMatch(svg, /url\(|<(mask|clipPath|use|defs|symbol|filter|linearGradient|radialGradient|pattern)\b/, name(f));
+  }
 });
 
 check('the drawings are square, with no text, font, embedded image or outside link', () => {

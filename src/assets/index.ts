@@ -28,7 +28,9 @@ import LessonSlateImage from './images/learning/lesson_slate.png';
 // Learning: answers, results, empty screens and the learner
 import TryAgainImage from './images/learning/try_again.png';
 import WellDoneImage from './images/learning/well_done.png';
+import NothingHereImage from './images/learning/nothing_here.png';
 import ProfileImage from './images/learning/profile.png';
+import NeedsConnectionDrawing from './images/learning/svg/needs_connection.svg';
 
 // Video Related
 import ForwardButtonImage from './images/videos/forward_btn.png';
@@ -83,6 +85,7 @@ export const Images = {
   // Answers, results, empty screens and the learner
   TryAgain: TryAgainImage,
   WellDone: WellDoneImage,
+  NothingHere: NothingHereImage,
   Profile: ProfileImage,
 
   // Video
@@ -104,4 +107,12 @@ export const Images = {
   LessonPreview: LessonPreviewImage,
   ScoreBadge: ScoreBadgeImage,
   CorporateCourseHero: CorporateCourseHeroImage,
+};
+
+/**
+ * Pictures the app draws itself, as components. They are part of the bundle:
+ * a browser has no file to fetch, so they show without a connection.
+ */
+export const Drawings = {
+  NeedsConnection: NeedsConnectionDrawing,
 };

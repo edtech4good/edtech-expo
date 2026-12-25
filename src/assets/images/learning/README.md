@@ -3,6 +3,11 @@
 Pictures for the kids design. `svg/` holds the drawings; the PNG files here are
 exported from them, and those are what the app loads.
 
+One has no PNG: `needs_connection`. In a browser a PNG is asked for when it is
+first shown, and by then there is no connection to fetch it with, so the app
+draws that SVG itself (`Drawings` in `src/assets/index.ts`). Keep it to plain
+shapes: no masks, clip paths, gradients or anything else that refers to an id.
+
 Everyone in them is one of the app's animal classmates, and everything in them
 belongs to the animals: no people, no human hands, no buildings. There are no
 letters, numbers, ticks, stars or arrows either, so a picture is never read as
@@ -47,9 +52,7 @@ not look alike.
 
 ## Other pictures
 
-Drawn and exported, not yet on a screen.
-
-| File | Shows | Meant for |
+| File | Shows | Where |
 |---|---|---|
 | `try_again` | A rabbit at a low table, a paw at its chin, looking up, a thought on its way | The answer strip after an answer that was not right |
 | `well_done` | A tiger and a rabbit holding paws and cheering | The answer strip after a right answer, and a passed result |
