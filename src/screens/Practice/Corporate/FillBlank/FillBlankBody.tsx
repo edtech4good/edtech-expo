@@ -8,6 +8,7 @@ import { QuestionOption } from '@/models';
 import { useBreakpoint, useFont, useResource } from '@/services';
 import { fromQuestionDistractorToQuestionOption } from '@/transforms';
 import { DragStage, Draggable, DropTarget, useDragToTarget } from '@/components/drag';
+import { NATURAL_WIDTH } from '@/components/drag/naturalWidth';
 import MovableTile from '@/components/kit/MovableTile';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import Slot from '@/components/kit/Slot';
@@ -185,7 +186,7 @@ export default function FillBlankBody({
         const tile = tileById.get(tileId);
         const blankWidth = id.startsWith('blank:') ? blankWidths.get(Number(id.slice(6))) : undefined;
         return tile ? (
-          <View style={{ maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
+          <View style={{ ...NATURAL_WIDTH, maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
             <MovableTile label={tile.questionoptiontext} state="dragging" />
           </View>
         ) : null;

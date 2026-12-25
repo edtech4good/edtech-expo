@@ -48,6 +48,7 @@ import {
   Translate,
   targetIndexForGap,
 } from './reorder';
+import { NATURAL_WIDTH } from './naturalWidth';
 
 /**
  * ReorderableList: the shared drag primitive for the corporate ordering
@@ -1059,7 +1060,7 @@ function ReorderableListInner<T extends ReorderItem>({
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
             aria-hidden
-            style={[styles.lifted, liftedStyle]}>
+            style={[styles.lifted, layout === 'inline' ? NATURAL_WIDTH : null, liftedStyle]}>
             <View
               style={[
                 frameStyle,

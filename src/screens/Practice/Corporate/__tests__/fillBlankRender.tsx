@@ -195,6 +195,24 @@ function main() {
     act(() => r.unmount());
   });
 
+  check('a long word in the bank: the row is no wider than it, the used word\'s ghost may shrink, punctuation does not', () => {
+    const r = render();
+    const RNW = require('react-native-web');
+    const flat = RNW.StyleSheet.flatten;
+    const views = () => r.root.findAll(n => n.type === RNW.View);
+    // The row that holds a word (and its sound button) in the bank.
+    const row = views().filter(n => flat(n.props.style)?.columnGap === 4 && n.findAll(c => c.props?.testID === 'fill-tile-in').length > 0);
+    assert.equal(row.length, 1);
+    assert.equal(flat(row[0].props.style).maxWidth, '100%');
+    const textStyle = (text: string) => flat(r.root.findAll(n => n.type === RNW.Text && n.props.children === text)[0].props.style);
+    assert.equal(textStyle('.').flexShrink, 0, 'punctuation glued to a blank keeps its width');
+    assert.equal(textStyle('minus').flexShrink, 1, 'a word on its own may shrink');
+    tap(r, 'fill-tile-in');
+    const [ghost] = views().filter(n => n.props.testID === 'fill-tile-in');
+    assert.equal(flat(ghost.props.style).flexShrink, 1);
+    act(() => r.unmount());
+  });
+
   check('a long word: its tile and blank may shrink; its ghost and lifted copy keep the shape the tile had', () => {
     const r = render();
     const flat = require('react-native-web').StyleSheet.flatten;
@@ -215,6 +233,8 @@ function main() {
     // One line: the ghost is the 48 it always was.
     laidOut(120, 48);
     assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, 122);
+    // On the web it takes its natural width inside that limit, at any edge.
+    assert.equal(drag.renderLifted('bank:in').props.style.width, 'max-content');
     tap(r, 'fill-tile-in');
     assert.equal(ghostHeight(), 48);
     assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
@@ -234,6 +254,27 @@ function main() {
     tap(r, 'fill-tile-in');
     assert.equal(ghostHeight(), 112);
     act(() => r.unmount());
+  });
+
+  check('on a phone the lifted word has no natural width: its layout does not need it', () => {
+    const { Platform } = require('react-native-web');
+    const web = Platform.OS;
+    Platform.OS = 'android';
+    // Loaded again, so the constant is read as a phone reads it.
+    for (const k of Object.keys(require.cache)) if (/naturalWidth|FillBlankBody/.test(k)) delete require.cache[k];
+    try {
+      const PhoneBody = require('../FillBlank/FillBlankBody').default;
+      let r!: ReactTestRenderer;
+      act(() => {
+        r = TestRenderer.create(h(PhoneBody, props()));
+      });
+      const style = drag.renderLifted('bank:in').props.style;
+      assert.equal(style.width, undefined);
+      assert.equal(style.transform.length, 1, 'still the copy');
+      act(() => r.unmount());
+    } finally {
+      Platform.OS = web;
+    }
   });
 
   console.log(`fillBlankRender: ${passed} checks passed`);
