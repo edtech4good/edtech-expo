@@ -3,7 +3,7 @@ import { LessonPracticeResource, PracticeResult } from '@/models';
 import { submitResult } from '../pendingResults';
 import { refreshAwardsAfterResult } from '../awards';
 import { saveResultThenAwards } from '../awardsFlow';
-import useDesign from './useDesign';
+import { useRecognition } from '../recognition';
 import useCachedQuestions from './useCachedQuestions';
 
 /**
@@ -15,12 +15,12 @@ import useCachedQuestions from './useCachedQuestions';
  */
 export default function usePractice(lessonLearningId: string) {
   const api = useApi();
-  const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   const { fetch, isFetching, questions, status } =
     useCachedQuestions<LessonPracticeResource>(lessonLearningId, 'practice');
 
-  // The save is exactly the pre-awards one (enqueue, then flush). Corporate
-  // only, and only once the server has accepted it, awards are looked for in
+  // The save is exactly the pre-awards one (enqueue, then flush). Only with
+  // awards on (services/recognition), and only once the server has accepted it, awards are looked for in
   // the background; that check is never awaited here (awardsFlow).
   const saveResult = (results: PracticeResult) =>
     saveResultThenAwards({
@@ -30,7 +30,7 @@ export default function usePractice(lessonLearningId: string) {
           lessonId: lessonLearningId,
           payload: results,
         }),
-      enabled: isCorporate,
+      enabled: recognition,
       startMs: results.starttime,
       afterSynced: startMs => refreshAwardsAfterResult(api, startMs),
     });

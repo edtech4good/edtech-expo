@@ -9,7 +9,8 @@ import {
   getStudentAwards,
   liveAwardSheetIds,
 } from '@/redux/slices';
-import { useDesign, useFont, useTypeRole } from '@/services';
+import { useFont, useTypeRole } from '@/services';
+import { useRecognition } from '@/services/recognition';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +26,7 @@ import {
 } from './awardsLogic';
 
 /**
- * "Award earned" bottom sheet, mounted ONCE at the corporate home layout
+ * "Award earned" bottom sheet, mounted ONCE at the home layout
  * (app/(app)/(home)/_layout.tsx) so it shows over whichever screen the learner
  * is on, quiz result or practice result alike. It shows the first award in the
  * in-memory queue (AwardSheetSlice), which only a result the server accepted
@@ -39,7 +40,7 @@ export default function AwardEarnedSheet() {
   const theme = useTheme();
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   const studentId = useAppSelector(getProfile)?.studentid;
   const entry = useAppSelector(getStudentAwards(studentId));
   const sheet = useAppSelector(getAwardSheet);
@@ -48,7 +49,7 @@ export default function AwardEarnedSheet() {
     () => localiseAwardsOverview(entry?.overview, language),
     [entry?.overview, language],
   );
-  const awardId = isCorporate
+  const awardId = recognition
     ? liveAwardSheetIds(sheet, studentId, Date.now())[0]
     : undefined;
   const award = useMemo(

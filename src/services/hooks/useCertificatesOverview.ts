@@ -5,7 +5,7 @@ import { useAppSelector } from '@/redux';
 import { getProfile, getStudentCertificates } from '@/redux/slices';
 import { fetchAndStoreCertificates } from '../certificates';
 import { shouldFocusFetch } from '@/screens/MyProgress/certificates/certificatesLogic';
-import useDesign from './useDesign';
+import { useRecognition } from '../recognition';
 
 /**
  * The learner's certificates for My progress, cached in the persisted
@@ -13,8 +13,8 @@ import useDesign from './useDesign';
  * the screen gains focus (so a certificate issued meanwhile appears on return);
  * a failed fetch keeps the cache and only flags it stale.
  *
- * Corporate only: with any other design the hook does nothing. `unsupported` is
- * true when the learning server has no certificates route (404): the section
+ * With a design that has no certificates (services/recognition) the hook does
+ * nothing. `unsupported` is true when the learning server has no certificates route (404): the section
  * then hides quietly and nothing retries. `onlyIfMissing` (the detail screen)
  * fetches only when nothing is cached yet.
  */
@@ -22,12 +22,12 @@ export default function useCertificatesOverview(
   options: { onlyIfMissing?: boolean } = {},
 ) {
   const api = useApi();
-  const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   const profile = useAppSelector(getProfile);
   const studentId = profile?.studentid;
   const entry = useAppSelector(getStudentCertificates(studentId));
   const overview = entry?.overview;
-  const enabled = isCorporate && !!studentId;
+  const enabled = recognition && !!studentId;
 
   const [loading, setLoading] = useState(() => enabled && !overview);
   const [error, setError] = useState(false);
@@ -85,13 +85,15 @@ export default function useCertificatesOverview(
     }, [studentId, enabled]),
   );
 
+  // A saved copy stays in the store, but is not given out while the design is
+  // off the list.
   return {
-    overview,
-    seenCertificateIds: entry?.seenCertificateIds ?? null,
+    overview: recognition ? overview : undefined,
+    seenCertificateIds: (recognition ? entry?.seenCertificateIds : null) ?? null,
     loading,
     error,
     unsupported,
-    isStale: isStale && !!overview,
+    isStale: recognition && isStale && !!overview,
     refresh,
   };
 }

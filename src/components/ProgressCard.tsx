@@ -264,11 +264,11 @@ export default function ProgressCard({
             <View
               testID="progress-card-track"
               style={{
-                height: 8,
+                height: theme.progressBar.height,
                 width: '100%',
                 overflow: 'hidden',
-                borderWidth: 1,
-                borderColor: theme.colors.divider,
+                borderWidth: theme.progressBar.outlineWidth,
+                borderColor: theme.colors[theme.progressBar.outline],
                 borderRadius: 4,
                 backgroundColor: theme.colors.surface,
               }}>

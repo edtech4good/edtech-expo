@@ -1,8 +1,4 @@
-import {
-  OfflineBannerHeightContext,
-  useConnectivity,
-  useDesign,
-} from '@/services';
+import { OfflineBannerHeightContext, useConnectivity } from '@/services';
 import { ReactNode, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,8 +16,8 @@ import OfflineBanner, { BANNER_HEIGHT } from './OfflineBanner';
  * leaving a blank gap. Rendering inside each route, below its header,
  * avoids both problems.
  *
- * The kids theme renders no banner at all here — not hidden, not mounted —
- * which the Playwright spec asserts via a testID count of 0.
+ * Both designs mount the banner here, so a kids learner who goes offline sees
+ * the same warning a corporate learner sees, under the same header.
  *
  * Pass `safeAreaTop` for a route whose screen sets `headerShown: false`
  * (there is no native-stack header to own the status-bar inset, so the
@@ -47,26 +43,26 @@ export default function OfflineBannerFrame({
   children: ReactNode;
   safeAreaTop?: boolean;
 }) {
-  const { isCorporate } = useDesign();
   const { isOffline } = useConnectivity();
   const insets = useSafeAreaInsets();
   const topInset = safeAreaTop ? insets.top : 0;
   const [measuredHeight, setMeasuredHeight] = useState(
     () => BANNER_HEIGHT + topInset,
   );
-  const bannerHeight = isCorporate && isOffline ? measuredHeight : 0;
+  const bannerHeight = isOffline ? measuredHeight : 0;
 
   return (
     <View style={{ flex: 1 }}>
-      {isCorporate ? (
-        <OfflineBanner
-          visible={isOffline}
-          topInset={topInset}
-          onHeightChange={setMeasuredHeight}
-        />
-      ) : null}
+      <OfflineBanner
+        visible={isOffline}
+        topInset={topInset}
+        onHeightChange={setMeasuredHeight}
+      />
       <OfflineBannerHeightContext.Provider value={bannerHeight}>
-        {children}
+        {/* The screen's content gets its own box, a sibling of the banner, so a
+            picture the screen draws (the scenery, a loading state's) fills this
+            box and cannot paint over the banner. */}
+        <View style={{ flex: 1 }}>{children}</View>
       </OfflineBannerHeightContext.Provider>
     </View>
   );

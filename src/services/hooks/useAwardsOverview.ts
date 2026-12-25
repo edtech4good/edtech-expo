@@ -3,7 +3,7 @@ import { useApi } from '../api/ApiContext';
 import { useAppSelector } from '@/redux';
 import { getProfile, getStudentAwards } from '@/redux/slices';
 import { fetchAndStoreAwards } from '../awards';
-import useDesign from './useDesign';
+import { useRecognition } from '../recognition';
 
 /**
  * The learner's awards for My progress, cached in the persisted `awards`
@@ -11,21 +11,21 @@ import useDesign from './useDesign';
  * useProgressSummary: fetch on mount and when the student changes, a failed
  * fetch keeps the cache and only flags it stale.
  *
- * Corporate only: with any other design the hook does nothing (the kids app
- * has no My progress page). `unsupported` is true when the learning server
- * has no awards endpoint (404): the Awards section then hides quietly.
+ * With a design that has no awards (services/recognition) the hook does
+ * nothing. `unsupported` is true when the learning server has no awards
+ * endpoint (404): the Awards section then hides quietly.
  * `onlyIfMissing` (the award detail) fetches only when nothing is cached yet.
  */
 export default function useAwardsOverview(
   options: { onlyIfMissing?: boolean } = {},
 ) {
   const api = useApi();
-  const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   const profile = useAppSelector(getProfile);
   const studentId = profile?.studentid;
   const entry = useAppSelector(getStudentAwards(studentId));
   const overview = entry?.overview;
-  const enabled = isCorporate && !!studentId;
+  const enabled = recognition && !!studentId;
 
   const [loading, setLoading] = useState(() => enabled && !overview);
   const [error, setError] = useState(false);
@@ -73,13 +73,15 @@ export default function useAwardsOverview(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId, enabled]);
 
+  // A saved copy stays in the store, but is not given out while the design is
+  // off the list.
   return {
-    overview,
-    seenAwardIds: entry?.seenAwardIds ?? null,
+    overview: recognition ? overview : undefined,
+    seenAwardIds: (recognition ? entry?.seenAwardIds : null) ?? null,
     loading,
     error,
     unsupported,
-    isStale: isStale && !!overview,
+    isStale: recognition && isStale && !!overview,
     refresh,
   };
 }

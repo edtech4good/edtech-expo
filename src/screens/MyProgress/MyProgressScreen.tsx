@@ -5,6 +5,7 @@ import {
   useDesign,
   useProgressSummary,
 } from '@/services';
+import { useRecognition } from '@/services/recognition';
 import { ScrollView, useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import AwardsSection from './awards/AwardsSection';
@@ -19,9 +20,11 @@ const DESKTOP_PADDING_V = 36;
 const DESKTOP_PADDING_H = 48;
 
 /**
- * Corporate "My progress" page (its own route, app/(app)/(home)/progress —
- * not part of Profile). Reached from the phone tab bar, the tablet NavRail
- * and the desktop NavSidebar; the kids drawer has no entry for it.
+ * "My progress" page (its own route, app/(app)/(home)/progress — not part of
+ * Profile), in both designs. Corporate reaches it from the phone tab bar, the
+ * tablet NavRail and the desktop NavSidebar. Kids opens it from the drawer
+ * menu; the drawer navigator's header bar gives the page its title and the
+ * menu button.
  *
  * A ScrollView rather than LayoutScrollView + Container: Container pins
  * itself to the window height, and "View all" can grow the curriculum list
@@ -33,6 +36,7 @@ export default function MyProgressScreen() {
   const { profile } = useAuth();
   const { summary, loading, error, isStale, refresh } = useProgressSummary();
   const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   const awards = useAwardsOverview();
   const certificates = useCertificatesOverview();
 
@@ -64,8 +68,10 @@ export default function MyProgressScreen() {
         onRetry={refresh}
         studentName={studentName}
         variant={variant}
+        // The kids header bar already shows the title, at every width.
+        showTitle={isCorporate}
       />
-      {isCorporate && (
+      {recognition && (
         <AwardsSection
           overview={awards.overview}
           seenAwardIds={awards.seenAwardIds}
@@ -76,7 +82,7 @@ export default function MyProgressScreen() {
           onRetry={awards.refresh}
         />
       )}
-      {isCorporate && (
+      {recognition && (
         <CertificatesSection
           overview={certificates.overview}
           seenCertificateIds={certificates.seenCertificateIds}

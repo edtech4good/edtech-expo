@@ -9,7 +9,14 @@ import {
 import { useEffect } from 'react';
 import { useTheme } from 'styled-components/native';
 import { UnitCardColors } from '@/constants';
-import { ActivityIndicator, View, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { kidsGrid } from '@/components/kidsGrid';
 import {
   useBreakpoint,
   useDesign,
@@ -112,11 +119,12 @@ export default function LibraryScreen() {
   const dispatch = useAppDispatch();
   const { curricula, isLoading, isEmpty, isUnavailable, hasEntry } =
     useLibrary();
+  const { width } = useWindowDimensions();
+  const kidsColumns = kidsGrid('progress', width).columns;
   // Same source of truth as Home/Courses/Units for the % pill and bar
   // (lessons completed / all lessons in the level, matched by levelid) --
   // see ce67345. No summary row means no pill/bar; the library endpoint's
-  // own points-based `level.progress` is no longer shown for the corporate
-  // card. The "N OF M LESSONS" meta line stays as-is (computed below from
+  // own points-based `level.progress` is not shown in either design. The "N OF M LESSONS" meta line stays as-is (computed below from
   // the library endpoint's own lesson counts, not from `level.progress`).
   const { summary } = useProgressSummary();
   const progressCurricula = summary?.curricula ?? [];
@@ -353,19 +361,30 @@ export default function LibraryScreen() {
             <EyebrowText size={12}>{t('screen.library.empty')}</EyebrowText>
           </View>
         ) : (
-          <>
-            <SizedBox.Large height />
-            {flatLevels.map(({ curriculum, grade, level }, index) => (
+          <FlatList
+            key={kidsColumns}
+            style={{ flex: 1, width: '100%' }}
+            numColumns={kidsColumns}
+            data={flatLevels}
+            // The summary can arrive after the cards are drawn.
+            extraData={summary}
+            ListHeaderComponent={<SizedBox.Large height />}
+            keyExtractor={({ level }) => level.levelid}
+            showsVerticalScrollIndicator={false}
+            renderItem={({ item: { curriculum, grade, level }, index }) => (
               <ProgressCard
-                key={level.levelid}
                 themeIndex={index % UnitCardColors.length}
                 title={level.levelname}
+                titleLanguage={level.textLanguage?.levelname}
                 description={level.leveldescription ?? ''}
-                progress={level.progress}
+                descriptionLanguage={level.textLanguage?.leveldescription}
+                progress={
+                  findLevelProgress(progressCurricula, level.levelid)?.percent
+                }
                 onPress={() => handleLevelPress(curriculum, grade, level)}
               />
-            ))}
-          </>
+            )}
+          />
         )}
       </View>
     </LayoutScrollView>

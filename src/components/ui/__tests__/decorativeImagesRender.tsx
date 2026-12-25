@@ -93,6 +93,14 @@ check('Continue learning row: the thumbnail is hidden', () => {
 check('Screen background image is hidden', () => {
   allDecorative(render(h(require('../../DefaultBackgroundImage').default)), 1);
 });
+check('Screen background: the picture sits in a box that clips it and fills its parent', () => {
+  const r = render(h(require('../../DefaultBackgroundImage').default));
+  const boxes = r.root.findAll(n => n.props.style && n.props.style.overflow === 'hidden');
+  assert.ok(boxes.length >= 1, 'no clipping box');
+  const s = boxes[0].props.style;
+  assert.deepEqual([s.position, s.top, s.right, s.bottom, s.left, s.overflow], ['absolute', 0, 0, 0, 0, 'hidden']);
+  assert.equal(boxes[0].findAllByType('img' as any).length, 1, 'the picture is not inside the clipping box');
+});
 check('Start screen (corporate): the logo is hidden', () => {
   state.isCorporate = true;
   allDecorative(render(h(require('../../../screens/Start/StartScreen').default)), 1);

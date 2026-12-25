@@ -157,7 +157,7 @@ export function checkAwardsAfterResult(
 }
 
 /**
- * Save a result, then (corporate, synced only) look for awards in the
+ * Save a result, then (design with awards, synced only) look for awards in the
  * background. `submit` is the ordinary result save (enqueue first, then flush,
  * exactly as before awards existed): this function awaits ONLY that and
  * returns its answer untouched. The awards check starts after it, is never

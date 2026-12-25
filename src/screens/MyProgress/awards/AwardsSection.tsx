@@ -2,14 +2,17 @@ import { ProgressBar } from '@/components/ui';
 import type { AwardsOverview } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useFont, useTypeRole } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
-import { formatFetchedAt } from '../Components/MyProgressSection';
+import {
+  formatFetchedAt,
+  useBarHeight,
+} from '../Components/MyProgressSection';
 import AwardBadge, { useBadgeColor } from './AwardBadge';
 import {
   AWARD_THRESHOLD_PERCENT,
@@ -44,23 +47,31 @@ function useEarnedText() {
 
 function ProgressTrack({ percent, label }: { percent: number; label: string }) {
   const theme = useTheme();
+  const barHeight = useBarHeight();
   const clamped = displayPercent(percent);
+  // A white track with a blue fill (kids): the mark is ink between two white
+  // edges, so one or the other shows on either part of the bar.
+  const edged = theme.progressBar.outlineWidth > 0;
   return (
     <View
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       aria-hidden
       style={{ marginTop: 6, justifyContent: 'center' }}>
-      <ProgressBar progress={clamped / 100} height={6} testID={label} />
+      <ProgressBar progress={clamped / 100} height={barHeight(6)} testID={label} />
       {/* The 80% line: the point where the award is earned. */}
       <View
+        testID={`${label}-mark`}
         style={{
           position: 'absolute',
           left: `${AWARD_THRESHOLD_PERCENT}%`,
-          width: 2,
+          width: edged ? 4 : 2,
           height: 12,
-          marginLeft: -1,
+          marginLeft: edged ? -2 : -1,
           backgroundColor: theme.colors.onBackground,
+          borderLeftWidth: edged ? 1 : 0,
+          borderRightWidth: edged ? 1 : 0,
+          borderColor: theme.colors.surface,
         }}
       />
     </View>
@@ -249,7 +260,7 @@ function GroupBlock({
 }
 
 /**
- * The Awards section of My progress (corporate). Presentational: the screen
+ * The Awards section of My progress. Presentational: the screen
  * wires it to useAwardsOverview. Awards are never shown as earned until the
  * learning server has said so, so offline this is the last-known list.
  */
@@ -263,6 +274,7 @@ export default function AwardsSection({
   onRetry,
 }: AwardsSectionProps) {
   const theme = useTheme();
+  const { isCorporate } = useDesign();
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const title = useTypeRole('cardTitle');
@@ -309,7 +321,13 @@ export default function AwardsSection({
           accessibilityRole="button"
           accessibilityLabel={t('awards.retry')}
           onPress={onRetry}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
+          style={{
+            minHeight: theme.button.height.md,
+            // A short word is narrower than a finger (kids).
+            minWidth: isCorporate ? undefined : theme.button.height.md,
+            alignItems: isCorporate ? undefined : 'center',
+            justifyContent: 'center',
+          }}>
           <Text
             style={{
               fontFamily: semi,

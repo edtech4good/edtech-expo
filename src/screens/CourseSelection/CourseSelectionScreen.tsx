@@ -31,7 +31,7 @@ import { useTranslation } from 'react-i18next';
 // the grade), matched by gradeid. No summary row (not loaded yet, or the API
 // build predates the grades breakdown) means no pill and no bar; the
 // server's points-based `course.progress` is no longer shown. Its own
-// component so the summary fetch only runs on the corporate branch.
+// component so the summary fetch only runs once the grid is shown.
 function CorporateCourseGrid({
   courses,
   onPress,
@@ -62,6 +62,55 @@ function CorporateCourseGrid({
   );
 }
 
+// Kids grade cards: the same percent as My progress and the corporate grid.
+// No summary row means no line and no bar.
+function KidsCourseList({
+  courses,
+  onPress,
+}: {
+  courses: Course[];
+  onPress: (course: Course) => void;
+}) {
+  const { summary } = useProgressSummary();
+  const curricula = summary?.curricula ?? [];
+  const numOfColumn = useKidsGrid('dashboard').columns;
+
+  const renderItemSeparator = () => <SizedBox.Large height />;
+
+  const renderItem = ({ item, index }: { item: Course; index: number }) => {
+    const imageIndex = index % DashboardCardColors.length;
+    return (
+      <DashboardCard
+        themeIndex={imageIndex}
+        title={item.gradename}
+        titleLanguage={item.textLanguage?.gradename}
+        description={item.gradedescription}
+        descriptionLanguage={item.textLanguage?.gradedescription}
+        progress={findGradeProgress(curricula, item.gradeid)?.percent}
+        onPress={() => onPress(item)}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      key={numOfColumn}
+      style={{ flex: 1, width: '100%' }}
+      contentContainerStyle={{
+        justifyContent: 'flex-start',
+        alignItems: 'flex-start',
+      }}
+      data={courses}
+      // The summary can arrive after the cards are drawn.
+      extraData={summary}
+      numColumns={numOfColumn}
+      ListHeaderComponent={renderItemSeparator}
+      renderItem={renderItem}
+      keyExtractor={KeyExtractorHelper}
+    />
+  );
+}
+
 export default function CourseSelectionScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -77,8 +126,6 @@ export default function CourseSelectionScreen() {
     '';
   const { fetch, clear, selectCourse, courses, unavailable } =
     useCourse(curriculumId);
-
-  const numOfColumn = useKidsGrid('dashboard').columns;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.course.header') });
@@ -120,36 +167,10 @@ export default function CourseSelectionScreen() {
     );
   }
 
-  const renderItemSeparator = () => <SizedBox.Large height />;
-
-  const renderItem = ({ item, index }: { item: Course; index: number }) => {
-    const imageIndex = index % DashboardCardColors.length;
-    return (
-      <DashboardCard
-        themeIndex={imageIndex}
-        title={item.gradename}
-        description={item.gradedescription}
-        onPress={() => handleItemPress(item)}
-      />
-    );
-  };
-
   return (
     <LayoutScrollView backgroundColor={theme.colors.surface}>
       <DefaultBackgroundImage />
-      <FlatList
-        key={numOfColumn}
-        style={{ flex: 1, width: '100%' }}
-        contentContainerStyle={{
-          justifyContent: 'flex-start',
-          alignItems: 'flex-start',
-        }}
-        data={courses}
-        numColumns={numOfColumn}
-        ListHeaderComponent={renderItemSeparator}
-        renderItem={renderItem}
-        keyExtractor={KeyExtractorHelper}
-      />
+      <KidsCourseList courses={courses} onPress={handleItemPress} />
     </LayoutScrollView>
   );
 }

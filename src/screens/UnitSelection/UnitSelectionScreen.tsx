@@ -31,7 +31,7 @@ import { useTranslation } from 'react-i18next';
 // the level), matched by levelid. No summary row (not loaded yet, or the API
 // build predates the grades breakdown) means no pill and no bar; the
 // server's points-based `unit.progress` is no longer shown. Its own
-// component so the summary fetch only runs on the corporate branch.
+// component so the summary fetch only runs once the grid is shown.
 function CorporateUnitGrid({
   units,
   onPress,
@@ -62,6 +62,53 @@ function CorporateUnitGrid({
   );
 }
 
+// Kids module cards: the same percent as My progress and the corporate grid,
+// from the progress summary. No summary row means no line and no bar. Its own
+// component so the summary is only fetched once the list is shown.
+function KidsUnitList({
+  units,
+  onPress,
+}: {
+  units: Unit[];
+  onPress: (unit: Unit) => void;
+}) {
+  const { summary } = useProgressSummary();
+  const curricula = summary?.curricula ?? [];
+  const numOfColumn = useKidsGrid('progress').columns;
+
+  const renderItemSeparator = () => <SizedBox.Large height />;
+
+  const renderItem = ({ item, index }: { item: Unit; index: number }) => {
+    const imageIndex = index % UnitCardColors.length;
+    return (
+      <ProgressCard
+        themeIndex={imageIndex}
+        title={item.levelname}
+        titleLanguage={item.textLanguage?.levelname}
+        description={item.leveldescription}
+        descriptionLanguage={item.textLanguage?.leveldescription}
+        progress={findLevelProgress(curricula, item.levelid)?.percent}
+        onPress={() => onPress(item)}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      key={numOfColumn}
+      style={{ flex: 1, width: '100%' }}
+      numColumns={numOfColumn}
+      data={units}
+      // The summary can arrive after the cards are drawn.
+      extraData={summary}
+      ListHeaderComponent={renderItemSeparator}
+      renderItem={renderItem}
+      keyExtractor={KeyExtractorHelper}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+}
+
 export default function UnitSelectionScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -76,8 +123,6 @@ export default function UnitSelectionScreen() {
     selectedCourse?.gradeid ||
     '';
   const { fetch, units, selectUnit, clear, unavailable } = useUnit(gradeId);
-
-  const numOfColumn = useKidsGrid('progress').columns;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.unit.header') });
@@ -118,34 +163,10 @@ export default function UnitSelectionScreen() {
     );
   }
 
-  const renderItemSeparator = () => <SizedBox.Large height />;
-
-  const renderItem = ({ item, index }: { item: Unit; index: number }) => {
-    const imageIndex = index % UnitCardColors.length;
-    return (
-      <ProgressCard
-        themeIndex={imageIndex}
-        title={item.levelname}
-        description={item.leveldescription}
-        progress={item.progress}
-        onPress={() => handleItemPress(item)}
-      />
-    );
-  };
-
   return (
     <LayoutScrollView backgroundColor={theme.colors.surface}>
       <DefaultBackgroundImage />
-      <FlatList
-        key={numOfColumn}
-        style={{ flex: 1, width: '100%' }}
-        numColumns={numOfColumn}
-        data={units}
-        ListHeaderComponent={renderItemSeparator}
-        renderItem={renderItem}
-        keyExtractor={KeyExtractorHelper}
-        showsVerticalScrollIndicator={false}
-      />
+      <KidsUnitList units={units} onPress={handleItemPress} />
     </LayoutScrollView>
   );
 }

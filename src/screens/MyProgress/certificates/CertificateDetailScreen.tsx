@@ -4,7 +4,6 @@ import {
   CertificatesActions,
   getProfile,
   getSelectedLanguage,
-  getStudentCertificates,
 } from '@/redux/slices';
 import {
   useCertificatesOverview,
@@ -106,9 +105,11 @@ export default function CertificateDetailScreen() {
     profile?.studentlastname ?? ''
   }`.trim();
   const language = useAppSelector(getSelectedLanguage);
-  const { loading, refresh } = useCertificatesOverview({ onlyIfMissing: true });
-  const rawOverview = useAppSelector(getStudentCertificates(studentId))
-    ?.overview;
+  const {
+    overview: rawOverview,
+    loading,
+    refresh,
+  } = useCertificatesOverview({ onlyIfMissing: true });
   const overview = useMemo(
     () => localiseCertificatesOverview(rawOverview, language),
     [rawOverview, language],

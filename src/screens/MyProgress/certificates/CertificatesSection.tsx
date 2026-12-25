@@ -1,7 +1,7 @@
 import type { CertificateItem, CertificatesOverview } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useFont, useTypeRole } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -144,10 +144,10 @@ function Card({
           aria-hidden
           style={{
             alignSelf: 'flex-start',
-            minHeight: 44,
+            minHeight: theme.button.height.md,
             justifyContent: 'center',
             paddingHorizontal: 20,
-            borderRadius: theme.radii.pill,
+            borderRadius: theme.button.radius,
             backgroundColor: theme.colors.primary,
           }}>
           <Text
@@ -198,7 +198,7 @@ function Card({
 }
 
 /**
- * The Certificates section of My progress (corporate), below Awards.
+ * The Certificates section of My progress, below Awards.
  * Presentational: the screen wires it to useCertificatesOverview. Issued
  * certificates and, for tiers set to Certificate, what is left to earn. Offline
  * this is the last-known list. Hidden when the server has none to show or has no
@@ -215,6 +215,7 @@ export default function CertificatesSection({
   onRetry,
 }: CertificatesSectionProps) {
   const theme = useTheme();
+  const { isCorporate } = useDesign();
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const title = useTypeRole('cardTitle');
@@ -251,7 +252,13 @@ export default function CertificatesSection({
           accessibilityRole="button"
           accessibilityLabel={t('certificates.retry')}
           onPress={onRetry}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
+          style={{
+            minHeight: theme.button.height.md,
+            // A short word is narrower than a finger (kids).
+            minWidth: isCorporate ? undefined : theme.button.height.md,
+            alignItems: isCorporate ? undefined : 'center',
+            justifyContent: 'center',
+          }}>
           <Text
             style={{
               fontFamily: semi,

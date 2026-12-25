@@ -77,7 +77,7 @@ function Container({
   // outside a tab navigator) is undefined -> 0 under the kids drawer and
   // corporate rail shells, so this is byte-identical to today there.
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
-  // The visible corporate OfflineBanner (OfflineBannerFrame) adds its own
+  // The visible OfflineBanner (OfflineBannerFrame) adds its own
   // height above route content; subtract it the same way as tabBarHeight so
   // fixed-height Containers don't clip under it when offline.
   const offlineBannerHeight = useContext(OfflineBannerHeightContext);
