@@ -6,7 +6,7 @@
  * The real lists and the real asset index, with every image import answered by
  * the path of its file.
  *
- * Plain script run by `tsx` (package.json `test:cardpictures`). Exits non-zero
+ * Plain script run by `tsx` (package.json `test:kidspictures`). Exits non-zero
  * on the first failure.
  */
 import assert from 'node:assert/strict';

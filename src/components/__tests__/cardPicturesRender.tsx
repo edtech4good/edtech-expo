@@ -4,7 +4,7 @@
  * src/components/ui/__tests__/a11yHarness.ts) with the real lists of
  * constants/CardColor.ts, every picture standing in under its own name.
  *
- * Plain script run by `tsx` (package.json `test:cardpictures`). Exits non-zero
+ * Plain script run by `tsx` (package.json `test:kidspictures`). Exits non-zero
  * on the first failure.
  */
 import { assert, check, done, extra, h, real, render, services, state, THEME } from '../ui/__tests__/a11yHarness';

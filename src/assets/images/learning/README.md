@@ -64,7 +64,7 @@ Drawn and exported, not yet on a screen.
 3. Look at it at 96, 110 and 145 pixels on all six card tints
    (`theme.colors.cards[n].light`), not only enlarged.
 4. Export it from `src/assets/index.ts` and, for a card, add it to its list.
-   `yarn test:cardpictures` checks the lists, the files and their size.
+   `yarn test:kidspictures` checks the lists, the files and their size.
 
 ## Licence
 
