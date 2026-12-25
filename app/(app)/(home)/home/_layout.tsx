@@ -239,7 +239,13 @@ export default function HomeStack() {
             : {}),
         }}
       />
-      <Stack.Screen name="result" options={{ headerLeft: () => null }} />
+      {/* The web shows no arrow here. Native keeps the stack's labelled one:
+          a `null` here makes Android draw its own, with its own English
+          name. */}
+      <Stack.Screen
+        name="result"
+        options={Platform.OS === 'web' ? { headerLeft: () => null } : {}}
+      />
     </Stack>
   );
 }

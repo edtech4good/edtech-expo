@@ -53,8 +53,8 @@ const drawer = (props: Record<string, unknown>, width = 390) =>
 const overlays = (open: boolean, drawerType = 'front') =>
   drawer({ open, drawerType }).findAllByType('overlay' as any).length;
 /** The resolved style of the box holding the menu. */
-const menuStyle = (open: boolean, width: number) => {
-  const boxes = drawer({ open }, width).findAll(n => n.type === ('animated' as any) && n.findAllByType('menu' as any).length === 1);
+const menuStyle = (open: boolean, width: number, drawerType = 'front') => {
+  const boxes = drawer({ open, drawerType }, width).findAll(n => n.type === ('animated' as any) && n.findAllByType('menu' as any).length === 1);
   return RN.StyleSheet.flatten(boxes[boxes.length - 1].props.style);
 };
 
@@ -69,6 +69,12 @@ for (const width of [390, 1280]) {
     assert.deepEqual(closed.transform, []);
   });
 }
+
+check('a permanent menu stays displayed although its status is closed', () => {
+  // The side navigation of the wide layout: its status is never "open".
+  const style = menuStyle(false, 1280, 'permanent');
+  assert.notEqual(style.display, 'none');
+});
 
 check('the close button has the name it was given, and pressing it closes the menu', () => {
   let closes = 0;

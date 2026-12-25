@@ -23,6 +23,8 @@ import React from 'react';
 const h = React.createElement;
 let language: 'en' | 'km' = 'km';
 const fileProps: any[] = [];
+/** What the box round the question's picture or sound button was given. */
+const boxProps: any[] = [];
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key);
 const extra: Record<string, unknown> = {
   'react-i18next': { __esModule: true, useTranslation: () => ({ t }) },
@@ -38,7 +40,7 @@ const extra: Record<string, unknown> = {
   },
   '@/components/kit/audio/useReplayClip': { __esModule: true, useReplayClip: () => ({ play: async () => undefined }) },
   '@/components/practices/PracticeFile': { __esModule: true, default: (p: any) => { fileProps.push(p); return h('div'); } },
-  '@/components/layouts/ExpandedWithLayout': { __esModule: true, default: (p: any) => h('div', null, p.children) },
+  '@/components/layouts/ExpandedWithLayout': { __esModule: true, default: (p: any) => { boxProps.push(p); return h('div', null, p.children); } },
   'expo-av': { __esModule: true, Audio: { Sound: class { unloadAsync = async () => undefined; loadAsync = async () => undefined; } } },
 };
 const anyModule = Module as any;
@@ -57,6 +59,8 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
 
 // eslint-disable-next-line import/first
 import TestRenderer, { act, ReactTestRenderer } from 'react-test-renderer';
+// eslint-disable-next-line import/first
+import { loadNative, nativeStyle } from '../../../../components/__tests__/nativeStyle';
 // eslint-disable-next-line import/first
 import { overlayQuestionRows } from '../../../../transforms/Content';
 // eslint-disable-next-line import/first
@@ -208,6 +212,19 @@ function main() {
     const r = render(withFile);
     assert.ok(fileProps.length > 0, 'PracticeFile is drawn for a question with an audio file');
     assert.equal(fileProps[fileProps.length - 1].accessibilityLabel, 'kit.audio.listenAttachmentA11y');
+    act(() => r.unmount());
+  });
+
+  check("on the phone the question's picture or sound button stands in the middle of its box, not at the left", () => {
+    boxProps.length = 0;
+    const base: any = shown(choiceQuestion(1, null), 'en');
+    const r = render({ ...base, questionobject: { ...base.questionobject, questionfile: { filename: 'picture.png' } } });
+    assert.ok(boxProps.length > 0, 'the box is drawn for a question with a file');
+    const { children, ...given } = boxProps[boxProps.length - 1];
+    const style = nativeStyle(loadNative('../layouts/ExpandedWithLayout'), given);
+    assert.equal(style.alignItems, 'center');
+    assert.equal(style.justifyContent, 'center');
+    assert.equal(style.borderWidth, 1);
     act(() => r.unmount());
   });
 

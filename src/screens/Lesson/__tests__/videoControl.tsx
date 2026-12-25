@@ -68,6 +68,9 @@ import TestRenderer, { act, ReactTestRenderer } from 'react-test-renderer';
 // eslint-disable-next-line import/first
 import { FormProvider, useForm } from 'react-hook-form';
 
+// eslint-disable-next-line import/first
+import { corners, loadNative, nativeStyle } from '../../../components/__tests__/nativeStyle';
+
 const VideoControl = require('../components/VideoControl').default;
 const { Platform } = RN;
 
@@ -145,6 +148,18 @@ check('full screen open: Exit full screen is there and Close (X) is not', () => 
     const l = labels(render(os, { ...fsProps, placement: 'fullscreen', isFullScreen: true }));
     assert.ok(l.includes('Exit full screen'), `${os}: ${l.join('|')}`);
     assert.ok(!l.includes('Close'), `${os}: ${l.join('|')}`);
+  }
+});
+
+check('the Close button is round on the phone, all four corners', () => {
+  for (const os of ['android', 'web']) {
+    for (const placement of [undefined, 'inline']) {
+      const r = render(os, { ...fsProps, placement });
+      const IconButton = (extra['@/components'] as any).IconButton;
+      const given = r.root.findAll(n => n.type === IconButton && n.props.accessibilityLabel === 'Close')[0].props;
+      const style = nativeStyle(loadNative('../buttons/IconButton'), given);
+      assert.deepEqual(corners(style), [150, 150, 150, 150], `${os} ${placement ?? 'overlay'}`);
+    }
   }
 });
 

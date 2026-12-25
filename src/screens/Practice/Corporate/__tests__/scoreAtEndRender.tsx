@@ -153,4 +153,12 @@ check('practice ignores scoreAtEnd: it still shows its result', () => {
   assert.equal(strips(r).length > 0, true);
 });
 
+check("the question's scroll content fills the screen, so a carried word is not clipped below it", () => {
+  // Android clips a scroll view's children to the content's box.
+  for (const mode of ['practice', 'quiz'] as const) {
+    const scroll = draw({ mode }).r.root.findAll(n => n.props?.testID === 'question-scroll' && n.props.contentContainerStyle)[0];
+    assert.equal(scroll.props.contentContainerStyle.flexGrow, 1, mode);
+  }
+});
+
 done();

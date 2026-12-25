@@ -241,6 +241,19 @@ check('dashboard card: one button, one sentence; language and hint props reach i
   assert.equal(button(r).props.testID, 'subject-1');
   assert.equal(button(dashboardCard({ accessibilityLabel: 'Mine' })).props.accessibilityLabel, 'Mine');
 });
+check('dashboard card: the wavy edge is given its height, in the proportion of the drawing', () => {
+  // Native draws an SVG that has a width and a viewBox but no height with no height.
+  const svg = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../assets_edtech/icons/bush.svg'), 'utf8');
+  const [, , , boxWidth, boxHeight] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(svg)!.map(Number);
+  assert.equal(/<svg[^>]*\sheight=/.test(svg), false, 'the file itself still has no height');
+  for (const w of [360, 390, 1280]) {
+    width = w;
+    const edge = dashboardCard().root.findAll(n => n.type === Picture)[0].props;
+    assert.ok(edge.width > 0, `a width at ${w}`);
+    assert.equal(edge.height, (edge.width * boxHeight) / boxWidth, `at ${w}`);
+  }
+  width = 390;
+});
 check('dashboard card: a minimum height (280 on a phone, 340 from 768) that stretches with its row', () => {
   for (const [w, minimum] of [[390, 280], [767, 280], [768, 340], [1280, 340]]) {
     width = w;
