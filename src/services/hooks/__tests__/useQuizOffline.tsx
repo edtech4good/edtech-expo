@@ -311,6 +311,8 @@ async function main() {
   }
 
   const sleep = (ms: number) => act(async () => { await new Promise(r => setTimeout(r, ms)); });
+  /** Lets everything that is ready run, without waiting on the clock. */
+  const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); });
   const answerOf = (k: (typeof KINDS)[number], n: number) =>
     k.kind === 'level' ? { data: { data: { levelquizquestions: [levelRow(n)] } } } : { data: { data: [lessonRow(n)] } };
   const ids = (box: any, k: (typeof KINDS)[number]) => box.current.questions.map((q: any) => q[k.orderField]);
@@ -391,13 +393,15 @@ async function main() {
       reset();
       prime(k);
       world.hold = true;
-      quizTiming.copyRaceMs = 30;
+      // A wide race window: on a busy computer more than a few ms can pass
+      // before this check runs, and the copy must not win the race meanwhile.
+      quizTiming.copyRaceMs = 300;
       const { box, unmount } = mount(k.id, k.kind);
       let done = false;
       const run = box.current.fetch().then(() => {
         done = true;
       });
-      await sleep(10);
+      await settle();
       assert.equal(done, false, 'inside the race window the screen still waits');
       await act(async () => {
         await run;
@@ -438,10 +442,10 @@ async function main() {
       reset();
       prime(k);
       world.hold = true;
-      quizTiming.copyRaceMs = 200;
+      quizTiming.copyRaceMs = 5000;
       const { box, unmount } = mount(k.id, k.kind);
       const run = box.current.fetch();
-      await sleep(10);
+      await settle();
       await act(async () => {
         world.pending!.resolve({ ok: true, data: answerOf(k, 9).data });
       });
