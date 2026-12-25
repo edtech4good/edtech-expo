@@ -116,6 +116,7 @@ extra['react-native-svg'] = {
   __esModule: true,
   default: (p: any) => h('svg', p),
   Circle: (p: any) => h('circle', p),
+  Path: (p: any) => h('path', p),
   Polygon: (p: any) => h('polygon', p),
 };
 extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null };
@@ -582,24 +583,23 @@ async function main() {
   });
 
   const badge = (earned: boolean) => render(h(AwardBadge, { number: 3, earned, color: '#16729A', size: 100 }));
-  check('kids badge, earned: a white disc with a solid ring of 8% in the programme colour, number in ink', () => {
-    const r = badge(true);
-    const ring = hosts(r, 'circle')[0].props;
-    assert.equal(ring.fill, kidsTokens.colors.surface);
-    assert.equal(ring.stroke, '#16729A');
-    assert.equal(ring.strokeWidth, 8);
-    assert.equal(ring.strokeDasharray, undefined);
-    assert.equal(hex(styleOf(r, '3').color), kidsTokens.colors.onSurface);
-    assert.equal(hosts(r, 'polygon').length, 0);
+  check('kids badge: the rosette, its colour only when earned, confetti only when new', () => {
+    const inColour = (r: ReactTestRenderer) => [...hosts(r, 'path'), ...hosts(r, 'circle')].filter(n => n.props.fill === '#16729A').length;
+    assert.ok(inColour(badge(true)) > 0);
+    assert.equal(inColour(badge(false)), 0);
+    assert.equal(hosts(badge(true), 'polygon').length, 0);
+    const fresh = render(h(AwardBadge, { number: 3, earned: true, isNew: true, color: '#16729A' }));
+    assert.ok(hosts(fresh, 'circle').length > hosts(badge(true), 'circle').length);
   });
-  check('kids badge, not earned: a thinner dashed ring in the outline colour, number muted', () => {
-    const r = badge(false);
-    const ring = hosts(r, 'circle')[0].props;
-    assert.equal(ring.stroke, kidsTokens.colors.outline);
-    assert.equal(ring.strokeWidth, 4);
-    assert.ok(ring.strokeDasharray);
-    assert.equal(hex(styleOf(r, '3').color), kidsTokens.colors.onSurfaceVariant);
+  // The learner has not seen award a1 (`seenAwardIds` is empty).
+  const plain = hosts(badge(true), 'circle').length;
+  const list = byTestId(await page(), 'award-row-a1')[0];
+  const sheet = sheetUp();
+  check('kids: a new award has its confetti in the list and on its sheet', () => {
+    assert.ok(list.findAll(n => n.type === 'circle').length > plain);
+    assert.ok(hosts(sheet, 'circle').length > plain);
   });
+  reset();
   check('corporate badge is still the hexagon', () => {
     setDesign('corporate');
     const r = badge(true);

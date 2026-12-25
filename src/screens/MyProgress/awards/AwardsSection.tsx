@@ -135,7 +135,12 @@ function AwardRow({
         borderStyle: earned ? 'solid' : 'dashed',
         backgroundColor: earned ? theme.colors.surface : 'transparent',
       }}>
-      <AwardBadge number={item.number} earned={earned} color={color} />
+      <AwardBadge
+        number={item.number}
+        earned={earned}
+        isNew={isNew}
+        color={color}
+      />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           style={{
