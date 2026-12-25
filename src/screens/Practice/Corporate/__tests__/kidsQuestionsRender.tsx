@@ -48,7 +48,7 @@ const KEYS = ['width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'fontSize'
 /** Every size a rendered piece draws with, as sorted "property:value" lines. */
 function sheet(r: any): string[] {
   const out = new Set<string>();
-  for (const n of r.root.findAll((x: any) => x.type === RN.View || x.type === RN.Text || x.type === 'svg' || x.type === 'img')) {
+  for (const n of r.root.findAll((x: any) => x.type === RN.View || x.type === RN.Text || x.type === 'svg' || x.type === 'img' || x.type === require('react-native-reanimated').default.View)) {
     if (n.type === 'svg') { out.add(`glyph:${n.props.width}x${n.props.height}`); continue; }
     const raw = typeof n.props.style === 'function' ? n.props.style({ pressed: false }) : n.props.style;
     const s = RN.StyleSheet.flatten(raw) ?? {};
@@ -67,6 +67,7 @@ const question = (options: unknown[]) => {
 };
 const body = { mode: 'practice', tries: 1, resetKey: 0, resultState: 'answering', disabled: false, marks: null, showAnswer: false, report: () => undefined, layout: null };
 const PIECES: Record<string, () => React.ReactElement> = {
+  option: () => h(require('../McqTextBody').default, { ...body, resultState: 'incorrect', marks: { a: 'correct' }, question: question([opt('a', 'ពាក្យ')]) }),
   pill: () => h(require('../../../../components/kit/ListenPill').default, { clipId: 'c', source: 'a.mp3' }),
   blank: () => h(require('../../../../components/kit/Slot').default, { variant: 'blank', state: 'empty', label: 'b' }),
   filledSlot: () => h(require('../../../../components/kit/Slot').default, { state: 'filled', content: 'ពាក្យ', label: 's', onPress: () => undefined }),
@@ -86,6 +87,7 @@ const PIECES: Record<string, () => React.ReactElement> = {
 
 /** Today's sizes (corporate, Khmer), read from the screens before they could scale. */
 const AT_ONE: Record<string, string> = {
+  option: 'borderRadius:12 borderRadius:16 columnGap:8 fontSize:15 glyph:14x14 height:24 minHeight:56 paddingHorizontal:16 paddingVertical:16 rowGap:12 rowGap:16 width:24',
   pill: 'borderRadius:16 borderRadius:999 columnGap:10 fontSize:14 glyph:14x14 height:32 height:44 lineHeight:24 paddingLeft:5 paddingRight:18 width:32',
   blank: 'borderRadius:10 fontSize:13 lineHeight:22 minHeight:44 minWidth:96 paddingHorizontal:10',
   filledSlot: 'borderRadius:12 columnGap:8 fontSize:15 glyph:12x12 height:24 lineHeight:26 minHeight:48 paddingHorizontal:8 width:24',
@@ -101,6 +103,7 @@ const AT_ONE: Record<string, string> = {
 };
 /** Sizes each piece must draw with at 1.35 (the kids tablet). */
 const AT_TABLET: Record<string, string[]> = {
+  option: ['minHeight:76', 'fontSize:20', 'width:32', 'glyph:19x19'],
   pill: ['height:59', 'height:43', 'columnGap:14', 'paddingLeft:7', 'paddingRight:24', 'fontSize:19', 'lineHeight:32', 'glyph:19x19'],
   blank: ['minHeight:59', 'minWidth:130'],
   filledSlot: ['minHeight:65', 'fontSize:20', 'lineHeight:35', 'width:32', 'glyph:16x16'],

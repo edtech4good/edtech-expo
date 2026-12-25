@@ -10,6 +10,7 @@ import QuizOption from '@/components/ui/QuizOption';
 import OptionAudioCircle, {
   OPTION_AUDIO_SIZE,
 } from '@/components/kit/OptionAudioCircle';
+import { useKitScale } from '@/components/kit/kitText';
 import ExpandedWithLayout from '@/components/layouts/ExpandedWithLayout';
 import PracticeFile from '@/components/practices/PracticeFile';
 import { useReplayClip } from '@/components/kit/audio/useReplayClip';
@@ -190,6 +191,7 @@ function McqTextOption({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
+  const scale = useKitScale();
   const resultKey = mcqResultLabelKey(state, showAnswer);
   const audio = useResource(
     { name: _.get(option, 'questionoptionfile.filename', '') },
@@ -215,6 +217,7 @@ function McqTextOption({
           onPress={onPress}
           selectionRole={selectionRole}
           dense={width != null}
+          sizeScale={scale}
           // After a result the name says so, as the picture choice does. The
           // plain text is passed too while answering: on Android a label
           // prop that goes back to undefined is not cleared, so a retried
