@@ -42,6 +42,7 @@ const ROWS = [1, 2].map(n => ({
   question: choiceQuestion(),
 }));
 const NONE: any[] = [];
+const PRACTICE_NAME = 'ការអនុវត្តការរាប់លេខពីមួយដល់ម្ភៃ';
 
 const Pass = (p: any) => h(require('react-native-web').View, null, p.children);
 const base = extra['expo-router'] as any;
@@ -91,7 +92,7 @@ extra['@/redux/slices'] = {
   getProfile: () => ({ schooluserid: 'u1' }),
   getSelectedLanguage: () => 'en',
   getSelectedLesson: () => ({ lessonid: 'ls1' }),
-  getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: 'Practice name' }),
+  getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: PRACTICE_NAME }),
 };
 extra['@/utils'] = { ...(extra['@/utils'] as object), createTimeStamp: () => 1700000000000 };
 extra['@/components/ui/NavRail'] = { __esModule: true, NAV_RAIL_WIDTH: 72, default: Pass };
@@ -165,6 +166,8 @@ async function main() {
         const msg = byId(r, 'practice-unavailable-message')[0];
         assert.equal(textOf(msg), `screen.offline.${reason}`);
         assert.equal(header(), null, 'no "1 OF 0"');
+        // Kids has a menu button in that corner: it must be left alone.
+        assert.equal('headerRight' in world.navOptions, corporate);
         assert.equal(byId(r, 'practice-progress-label').length, 0);
         const back = byId(r, 'practice-unavailable-back').find((n: any) => typeof n.props.onPress === 'function');
         act(() => back.props.onPress());
@@ -201,6 +204,18 @@ async function main() {
     assert.equal(header().props.testID, 'practice-progress-label');
     assert.equal(header().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
     r2.unmount();
+  });
+
+  await check2('kids with questions: the counter, the progress bar and the Khmer name as a wrapped title', async () => {
+    reset('ready');
+    state.isCorporate = false;
+    const r = render(h(Screen));
+    assert.equal(header().props.testID, 'practice-progress-label');
+    assert.equal(header().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
+    assert.ok(byId(r, 'practice-progress-track').length > 0, 'the progress bar');
+    assert.ok(JSON.stringify(world.navOptions.headerTitle()).includes(PRACTICE_NAME), 'the wrapped title');
+    r.unmount();
+    state.isCorporate = true;
   });
 
   console.log = out;

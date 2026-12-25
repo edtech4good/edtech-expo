@@ -19,18 +19,26 @@ import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useTheme } from 'styled-components/native';
 import _ from 'lodash';
 
+import { Images } from '@/assets';
 import { PracticeHandler, QuestionHeading } from '@/models';
-import { useFont, useResource } from '@/services';
+import { useDesign, useFont, useResource } from '@/services';
 import AppButton from '@/components/ui/AppButton';
 import RefreshIcon from '@/components/ui/icons/RefreshIcon';
 import ListenPill from '@/components/kit/ListenPill';
 import QuestionColumn from '@/components/kit/QuestionColumn';
 import ResultStrip from '@/components/kit/ResultStrip';
-import { useSmallText, useTileText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import {
+  KitScaleContext,
+  useKitScale,
+  useSmallText,
+  useTileText,
+} from '@/components/kit/kitText';
 import type { PracticeProps } from '../PracticeScreen';
 import {
   effectCall,
   INITIAL_SHELL_STATE,
+  MAX_PRACTICE_TRIES,
   pressArmed,
   retried,
   revealed,
@@ -44,6 +52,7 @@ import {
 import {
   cardPaddingVertical,
   computeBodyLayout,
+  kitScaleFor,
   questionClamped,
   recordCardLayout,
   shellSpacing,
@@ -60,13 +69,14 @@ export interface CorporateQuestionShellProps extends PracticeProps {
 }
 
 /**
- * The corporate question frame every rebuilt type shares: the 760 column,
- * the question card (heading text and its Listen pill), the body, the inline
- * result strip in place of ResultPopUp, and the footer.
+ * The question frame every rebuilt type shares, in both designs: the 760
+ * column, the question card (heading text and its Listen pill), the body, the
+ * inline result strip in place of ResultPopUp, and the footer.
  *
- * It makes the same calls today's renderers make (see shellLogic.ts), so the
- * screens record, retry and move on exactly as before. Corporate schools
- * only: the registry never gives it to a kids-theme school.
+ * It makes the same calls the legacy renderers make (see shellLogic.ts), so the
+ * screens record, retry and move on exactly as before. The kids design differs
+ * in three ways: larger sizes (the kit scale, 1 on a short screen), "Show
+ * answer" only once the three tries are used, and a mascot in the result strip.
  */
 export default forwardRef<PracticeHandler, CorporateQuestionShellProps>(
   function CorporateQuestionShell(props, ref) {
@@ -103,8 +113,9 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
       'questionobject.questionheading.textLanguage.headingtext',
     );
     const headingFont = useFont('bold', 'display', headingLanguage);
-    const small = useSmallText(headingLanguage);
-    const tile = useTileText(headingLanguage);
+    const { isCorporate } = useDesign();
+    const themeScale = useKitScale();
+    const showAnswerFrom = isCorporate ? 1 : MAX_PRACTICE_TRIES;
     const insets = useSafeAreaInsets();
     const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
@@ -183,6 +194,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
         ready,
         hideRetry,
         scoreAtEnd,
+        showAnswerFrom,
         armed: pressArmed(mountedAt.current, Date.now()),
         evaluate: () =>
           reportRef.current
@@ -211,6 +223,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
       leaving: state.leaving,
       scoreAtEnd,
       isLast: maxQuestion > 0 && currentQuestionIndex >= maxQuestion,
+      showAnswerFrom,
     });
     const kind = stripKind(state);
     const layout = computeBodyLayout({
@@ -224,6 +237,14 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
     });
     const compact = layout?.compact ?? false;
     const spacing = shellSpacing(compact);
+    const kitScale = kitScaleFor(compact, themeScale);
+    // The kids mascot beside the result; a short screen has no room for it.
+    const mascot =
+      isCorporate || compact || !kind
+        ? undefined
+        : kind === 'correct'
+          ? Images.CorrectExpression
+          : Images.IncorrectExpression;
     // A short screen with the result showing: the question gives the
     // pictures back some room (one line, the Listen disc, tighter padding).
     const clamped = questionClamped(compact, kind !== null);
@@ -307,6 +328,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
           ];
 
     return (
+      <KitScaleContext.Provider value={kitScale}>
       <View
         style={{
           flex: 1,
@@ -356,37 +378,13 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
                   // that is playing keeps playing).
                   compact={clamped}
                 />
-                <Text
-                  accessibilityRole="header"
-                  // Clamped to one line; the whole question is still read.
-                  numberOfLines={clamped ? 1 : undefined}
-                  accessibilityLabel={clamped ? heading.headingtext : undefined}
-                  testID="question-heading"
-                  style={
-                    compact
-                      ? {
-                          // The kit's tile size (17/22, Khmer 17/30), one
-                          // step down from the regular heading.
-                          flex: 1,
-                          fontFamily: headingFont,
-                          fontSize: tile.fontSize,
-                          lineHeight: tile.lineHeight,
-                          color: theme.colors.onBackground,
-                          textAlign: 'left',
-                        }
-                      : {
-                          fontFamily: headingFont,
-                          fontSize: theme.fontSizes.subtitle,
-                          // Khmer marks need the taller leading (design v2.1).
-                          lineHeight: small.km
-                            ? theme.fontSizes.subtitle * 1.65
-                            : undefined,
-                          color: theme.colors.onBackground,
-                          textAlign: 'center',
-                        }
-                  }>
-                  {heading.headingtext}
-                </Text>
+                <Heading
+                  text={heading.headingtext}
+                  textLanguage={headingLanguage}
+                  fontFamily={headingFont}
+                  compact={compact}
+                  clamped={clamped}
+                />
               </View>
             </View>
             <View style={{ height: spacing.cardGap }} />
@@ -431,6 +429,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
                   total={summary?.total}
                   readBack={summary?.readBack}
                   message={message}
+                  picture={mascot}
                   messageLanguage={
                     kind === 'correct'
                       ? feedback?.textLanguage?.correctmessage
@@ -450,6 +449,59 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
           </QuestionColumn>
         </View>
       </View>
+      </KitScaleContext.Provider>
     );
   },
 );
+
+/** The question's words. A component of its own so it reads the shell's kit scale. */
+function Heading({
+  text,
+  textLanguage,
+  fontFamily,
+  compact,
+  clamped,
+}: {
+  text: string | undefined;
+  textLanguage: string | undefined;
+  fontFamily: string;
+  compact: boolean;
+  clamped: boolean;
+}) {
+  const theme = useTheme();
+  const scale = useKitScale();
+  const small = useSmallText(textLanguage);
+  const tile = useTileText(textLanguage);
+  const size = scaled(theme.fontSizes.subtitle, scale);
+  return (
+    <Text
+      accessibilityRole="header"
+      // Clamped to one line; the whole question is still read.
+      numberOfLines={clamped ? 1 : undefined}
+      accessibilityLabel={clamped ? text : undefined}
+      testID="question-heading"
+      style={
+        compact
+          ? {
+              // The kit's tile size (17/22, Khmer 17/30), one step down from
+              // the regular heading.
+              flex: 1,
+              fontFamily,
+              fontSize: tile.fontSize,
+              lineHeight: tile.lineHeight,
+              color: theme.colors.onBackground,
+              textAlign: 'left',
+            }
+          : {
+              fontFamily,
+              fontSize: size,
+              // Khmer marks need the taller leading (design v2.1).
+              lineHeight: small.km ? size * 1.65 : undefined,
+              color: theme.colors.onBackground,
+              textAlign: 'center',
+            }
+      }>
+      {text}
+    </Text>
+  );
+}

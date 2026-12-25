@@ -11,7 +11,8 @@ import { DragStage, Draggable, DropTarget, useDragToTarget } from '@/components/
 import MovableTile from '@/components/kit/MovableTile';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import Slot from '@/components/kit/Slot';
-import { useSmallText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import { useKitScale, useSmallText } from '@/components/kit/kitText';
 import { slotFrame } from '@/components/kit/tileStyle';
 import ExpandedWithLayout from '@/components/layouts/ExpandedWithLayout';
 import PracticeFile from '@/components/practices/PracticeFile';
@@ -62,6 +63,8 @@ export default function FillBlankBody({
   const theme = useTheme();
   const { t } = useTranslation();
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const sentenceFont = useFont('bold', 'display');
   const wide =
     useBreakpoint({ mobile: false, phablet: false, tablet: true, desktop: true }) === true;
@@ -146,7 +149,7 @@ export default function FillBlankBody({
   );
   const fileClip = useReplayClip('question-file', fileSource);
 
-  const sentenceSize = wide ? 24 : 18;
+  const sentenceSize = px(wide ? 24 : 18);
   const sentenceStyle = {
     fontFamily: sentenceFont,
     fontSize: sentenceSize,
@@ -221,7 +224,7 @@ export default function FillBlankBody({
               justifyContent: 'center',
               alignItems: 'center',
               maxWidth: '100%',
-              minHeight: wide ? 60 : 52,
+              minHeight: px(wide ? 60 : 52),
             }}>
             {groupUnit(unit).map((group, g) => (
               <View
@@ -390,6 +393,8 @@ function BankTile({
   onPress: () => void;
 }) {
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const audio = useResource(
     { name: _.get(tile, 'questionoptionfile.filename', '') },
     [tile.questionoptionid],
@@ -403,8 +408,8 @@ function BankTile({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={{
-            minHeight: 48,
-            minWidth: 48,
+            minHeight: px(48),
+            minWidth: px(48),
             borderRadius: 12,
             borderWidth: ghost.borderWidth,
             borderStyle: 'dashed',
@@ -413,7 +418,7 @@ function BankTile({
             paddingHorizontal: 14,
             justifyContent: 'center',
           }}>
-          <Text style={{ fontSize: 17, lineHeight: small.km ? 30 : 22, opacity: 0 }}>
+          <Text style={{ fontSize: px(17), lineHeight: px(small.km ? 30 : 22), opacity: 0 }}>
             {tile.questionoptiontext}
           </Text>
         </View>

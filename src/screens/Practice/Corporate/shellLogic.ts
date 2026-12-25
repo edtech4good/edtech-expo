@@ -1,4 +1,4 @@
-// The corporate question shell's rules, with no react-native imports so they
+// The question shell's rules, with no react-native imports so they
 // run in plain node (`yarn test:shell`). CorporateQuestionShell.tsx only
 // renders what these return and performs the effect of each press.
 //
@@ -14,7 +14,9 @@
 //   try: it is what practiceRef.retry() does after the popup.
 // - Today's popup forces "Show answer" once tries > 2, so a learner gets at
 //   most three attempts. The inline footer keeps that cap: Try again is
-//   offered while tries <= 2; Show answer is offered after any wrong answer.
+//   offered while tries <= 2. Show answer is offered from try `showAnswerFrom`
+//   on: any wrong answer by default, and only once the three tries are used in
+//   the kids design.
 // - After Show answer, Next sends onSubmit(tries, false, true) with no
 //   answer: the screen moves on without recording anything, as today.
 // - Quiz has one attempt: after any answer, Next moves on (what the popup's
@@ -95,6 +97,8 @@ export interface FooterInput {
   scoreAtEnd?: boolean;
   /** Whether this is the last question (names the button Finish under `scoreAtEnd`). */
   isLast?: boolean;
+  /** Practice: the first try after whose wrong answer "Show answer" is offered (default 1). */
+  showAnswerFrom?: number;
 }
 
 /** Whether "Try again" is still offered after a wrong answer (practice). */
@@ -147,7 +151,7 @@ function footerActionsFor(input: FooterInput): ShellAction[] {
     case 'incorrect':
       if (mode === 'quiz') return [next];
       return footerActions('incorrect', {
-        canShowAnswer: true,
+        canShowAnswer: tries >= (input.showAnswerFrom ?? 1),
         canRetry: canTryAgain(mode, tries),
       }).map(a => ({ ...a, disabled: false }));
     default:
@@ -187,6 +191,8 @@ export interface PressContext {
   armed?: boolean;
   /** Quiz only: no per-question result (see FooterInput). */
   scoreAtEnd?: boolean;
+  /** As FooterInput.showAnswerFrom. */
+  showAnswerFrom?: number;
 }
 
 /**
@@ -207,6 +213,7 @@ export function shellPress(
     hideRetry: ctx.hideRetry,
     leaving: state.leaving,
     scoreAtEnd: ctx.scoreAtEnd,
+    showAnswerFrom: ctx.showAnswerFrom,
   }).find(a => a.id === id && !a.disabled);
   const none = { state, effect: { kind: 'none' } as ShellEffect };
   if (!offered || ctx.armed === false) return none;

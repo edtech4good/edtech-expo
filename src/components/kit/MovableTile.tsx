@@ -8,6 +8,7 @@ import { useTheme } from 'styled-components/native';
 import hexAlpha from '@/utils/hexAlpha';
 import {
   COMPACT_AUDIO_RESERVE,
+  captionRowHeight,
   compactCaptionShown,
   ORDERING_COMPACT_BADGE,
   ORDERING_COMPACT_GRIP,
@@ -16,7 +17,8 @@ import {
   orderingMarkCorner,
 } from './compactTile';
 import { FLAT, LIFTED, RAISED } from './elevation';
-import { useSmallText, useTileText } from './kitText';
+import { scaled } from './kitScale';
+import { useKitScale, useSmallText, useTileText } from './kitText';
 import ResultMark from './ResultMark';
 import { tileFrame, TileState } from './tileStyle';
 
@@ -82,6 +84,8 @@ export default function MovableTile({
   const { t } = useTranslation();
   const text = useTileText(labelLanguage);
   const small = useSmallText(labelLanguage);
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const frame = tileFrame(theme.colors, state);
   const isImage = variant === 'image';
   const imageSlot = useOptionImageSlot(imageSource, label);
@@ -91,12 +95,12 @@ export default function MovableTile({
     <ResultMark
       testID={testID ? `${testID}-mark` : undefined}
       kind={frame.mark}
-      size={compactImage ? ORDERING_COMPACT_MARK.size : isImage ? 22 : 18}
+      size={compactImage ? ORDERING_COMPACT_MARK.size : px(isImage ? 22 : 18)}
     />
   ) : null;
   const picked = state === 'picked' || state === 'dragging';
-  const badgeSize = compactImage ? ORDERING_COMPACT_BADGE.size : 28;
-  const gripSize = compactImage ? ORDERING_COMPACT_GRIP.size : 32;
+  const badgeSize = compactImage ? ORDERING_COMPACT_BADGE.size : px(28);
+  const gripSize = compactImage ? ORDERING_COMPACT_GRIP.size : px(32);
   // Compact: no grip on a tiny picture (it would meet the audio target; the
   // whole tile is the handle), and there the mark moves to the bottom-left.
   const showGrip = frame.showGrip && (!compactImage || orderingGripShown(imageHeight));
@@ -162,8 +166,9 @@ export default function MovableTile({
             <View
               style={[
                 styles.badge,
+                { width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2 },
                 compactImage
-                  ? { top: ORDERING_COMPACT_BADGE.inset, left: ORDERING_COMPACT_BADGE.inset, width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2 }
+                  ? { top: ORDERING_COMPACT_BADGE.inset, left: ORDERING_COMPACT_BADGE.inset }
                   : null,
                 {
                   backgroundColor: picked ? theme.colors.primary : theme.colors.surface,
@@ -172,7 +177,7 @@ export default function MovableTile({
               <Text
                 style={{
                   fontFamily: text.fontFamily,
-                  fontSize: compactImage ? 12 : 13,
+                  fontSize: compactImage ? 12 : px(13),
                   color:
                     picked
                       ? theme.colors.onPrimary
@@ -191,10 +196,11 @@ export default function MovableTile({
               testID={testID ? `${testID}-grip` : undefined}
               style={[
                 styles.gripBadge,
-                compactImage ? { width: gripSize, height: gripSize, borderRadius: 8 } : null,
+                { width: gripSize, height: gripSize },
+                compactImage ? { borderRadius: 8 } : null,
                 { backgroundColor: theme.colors.surface },
               ]}>
-              <GripGlyph color={theme.colors.placeholder} />
+              <GripGlyph color={theme.colors.placeholder} size={px(12)} />
             </View>
           ) : null}
           {mark ? (
@@ -217,7 +223,7 @@ export default function MovableTile({
               fontFamily: small.fontFamily,
               fontSize: small.fontSize,
               lineHeight: small.lineHeight,
-              minHeight: 44,
+              minHeight: captionRowHeight(scale),
               paddingLeft: 4,
               paddingRight: reserveAudio ? AUDIO_RESERVE : 4,
               color: theme.colors.onBackground,
@@ -230,7 +236,7 @@ export default function MovableTile({
   } else {
     content = (
       <View style={[styles.row, reserveAudio ? { paddingRight: AUDIO_RESERVE - 4 } : null]}>
-        {!inList && frame.showGrip ? <GripGlyph color={state === 'picked' ? theme.colors.primary : theme.colors.placeholder} /> : null}
+        {!inList && frame.showGrip ? <GripGlyph color={state === 'picked' ? theme.colors.primary : theme.colors.placeholder} size={px(12)} /> : null}
         {textNode}
         {mark}
       </View>
@@ -244,8 +250,8 @@ export default function MovableTile({
     borderColor: frame.borderColor,
     borderWidth: frame.borderWidth,
     borderRadius: isImage ? theme.radii.card : 12,
-    minHeight: isImage ? undefined : 48,
-    minWidth: 48,
+    minHeight: isImage ? undefined : px(48),
+    minWidth: px(48),
     justifyContent: 'center',
     ...(isImage
       ? { padding: frame.borderWidth === 2 ? 6.5 : 7 }
@@ -296,9 +302,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 7,
     left: 7,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -306,8 +309,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: 32,
-    height: 32,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',

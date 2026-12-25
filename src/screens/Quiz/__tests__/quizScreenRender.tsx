@@ -49,6 +49,8 @@ const world: {
   popupVisible: boolean[];
   queued: boolean;
   notified: number;
+  /** The selected lesson quiz's name. */
+  quizName: string;
   /** What the quiz hook reports when it has no questions to give: null = the normal rows. */
   noQuestions: null | 'loading' | 'needsConnection' | 'unavailable';
 } = {
@@ -66,6 +68,7 @@ const world: {
   popupVisible: [],
   queued: false,
   notified: 0,
+  quizName: 'Old lesson quiz',
   noQuestions: null,
 };
 
@@ -144,7 +147,7 @@ extra['@/redux/slices'] = {
   getSelectedLanguage: () => 'en',
   // A stale selection from an earlier lesson quiz: the module quiz must not use it.
   getSelectedLesson: () => ({ lessonid: 'old-lesson' }),
-  getSelectedModule: () => ({ lessonquizid: 'lq-old', lessonquizname: 'Old lesson quiz' }),
+  getSelectedModule: () => ({ lessonquizid: 'lq-old', lessonquizname: world.quizName }),
   getSelectedUnit: () => ({ levelid: 'L-selected' }),
 };
 extra['@/utils'] = { ...(extra['@/utils'] as object), createTimeStamp: () => 1700000000000 };
@@ -272,6 +275,7 @@ const reset = (params: Record<string, string>) => {
   world.popupVisible = [];
   world.queued = false;
   world.notified = 0;
+  world.quizName = 'Old lesson quiz';
   world.noQuestions = null;
 };
 const textOf = (n: any): string =>
@@ -538,6 +542,35 @@ async function main() {
     const r2 = render(h(Screen));
     assert.equal(world.navOptions.title, 'Old lesson quiz');
     r2.unmount();
+  });
+
+  await check2('kids: the counter, the progress bar and the quiz\'s own Khmer name as a wrapped title', async () => {
+    reset({});
+    state.isCorporate = false;
+    world.quizName = 'សំណួរអំពីការរាប់លេខពីមួយដល់ម្ភៃ';
+    const r = render(h(Screen));
+    assert.equal(world.navOptions.title, world.quizName);
+    assert.ok(JSON.stringify(world.navOptions.headerTitle()).includes(world.quizName), 'the wrapped title');
+    assert.equal(world.navOptions.headerRight().props.testID, 'practice-progress-label');
+    assert.equal(world.navOptions.headerRight().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
+    assert.ok(r.root.findAll(n => n.props?.testID === 'practice-progress-track').length > 0, 'the progress bar');
+    r.unmount();
+    state.isCorporate = true;
+  });
+
+  await check2('kids module quiz: no right or wrong along the way', async () => {
+    reset({ kind: 'level', levelid: 'L1' });
+    state.isCorporate = false;
+    const r = render(h(Screen));
+    await answer(r, '12');
+    assert.equal(strips(r).length, 0, 'no result strip after question 1');
+    await answer(r, '7');
+    assert.equal(strips(r).length, 0, 'no result strip after the last question');
+    assert.ok(world.popupVisible.every(v => v === false), 'the result popup never opens');
+    assert.equal(world.saved.length, 1);
+    assert.deepEqual(world.replaced, [{ pathname: '/home/result', params: { kind: 'level', levelid: 'L1' } }]);
+    r.unmount();
+    state.isCorporate = true;
   });
 
   Date.now = realNow;

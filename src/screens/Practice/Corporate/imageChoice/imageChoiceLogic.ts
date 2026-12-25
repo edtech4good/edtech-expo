@@ -11,6 +11,7 @@
 // corporate, with the multi-correct fallback; 3 and 4 multi).
 
 import type { BodyLayout } from '../types';
+import { scaled } from '../../../../components/kit/kitScale';
 import {
   compactCaptionShown,
   MCQ_COMPACT_FRAME,
@@ -37,6 +38,10 @@ export const CARD_FRAME = 8;
 export const COMPACT_CARD_FRAME = MCQ_COMPACT_FRAME;
 /** Space under the picture in the regular layout: the gap, then the caption row. */
 export const CARD_CAPTION = 6 + 48;
+/** The same at the kit's scale: the gap stays, the caption row is scaled. */
+export function cardCaption(scale: number): number {
+  return 6 + scaled(48, scale);
+}
 /**
  * The smallest picture in the regular layout. Below #109's 96 because two rows
  * and the result strip must fit a portrait phone without scrolling; a 72
@@ -98,8 +103,10 @@ export function planImageGrid(args: {
   count: number;
   breakpointSize: number;
   layout: BodyLayout | null;
+  /** The kit's scale (default 1): the caption row under a picture grows with it. */
+  scale?: number;
 }): ImageGridPlan {
-  const { count, breakpointSize, layout } = args;
+  const { count, breakpointSize, layout, scale = 1 } = args;
   if (!layout) {
     return { columns: count <= 1 ? 1 : 2, side: breakpointSize, compact: false, frame: CARD_FRAME, gap: GRID_GAP };
   }
@@ -123,7 +130,7 @@ export function planImageGrid(args: {
   const rows = Math.max(1, Math.ceil(count / columns));
   const cell = Math.floor((W - GRID_GAP * (columns - 1)) / columns);
   const perRow = (H - GRID_GAP * (rows - 1)) / rows;
-  const heightSide = Math.floor(perRow - 2 * CARD_FRAME - CARD_CAPTION);
+  const heightSide = Math.floor(perRow - 2 * CARD_FRAME - cardCaption(scale));
   const side = Math.min(
     breakpointSize,
     cell - 2 * CARD_FRAME,
@@ -138,9 +145,9 @@ export function planWidth(plan: ImageGridPlan): number {
 }
 
 /** Height of the grid for a plan, for `count` cards, excluding captions' growth (regular: a caption row under each picture). */
-export function planHeight(plan: ImageGridPlan, count: number): number {
+export function planHeight(plan: ImageGridPlan, count: number, scale = 1): number {
   const rows = Math.max(1, Math.ceil(count / plan.columns));
-  const per = plan.side + 2 * plan.frame + (plan.compact ? 0 : CARD_CAPTION);
+  const per = plan.side + 2 * plan.frame + (plan.compact ? 0 : cardCaption(scale));
   return rows * per + (rows - 1) * plan.gap;
 }
 

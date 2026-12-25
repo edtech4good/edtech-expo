@@ -23,9 +23,8 @@ export interface QuestionColumnProps {
  * rotating tablet reflows for free. The 760 is the content width: the
  * gutters sit outside it.
  *
- * Corporate only. Kids-theme screens keep today's full-width layout, so
- * nothing renders this for them. CorporateQuestionShell
- * (screens/Practice/Corporate) wraps every rebuilt question type in it.
+ * CorporateQuestionShell (screens/Practice/Corporate) wraps every rebuilt
+ * question type in it, in both designs.
  */
 export default function QuestionColumn({
   children,

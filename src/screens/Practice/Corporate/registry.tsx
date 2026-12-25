@@ -7,12 +7,6 @@ import { TemplateTypeId } from '@/constants';
 import { PracticeHandler } from '@/models';
 import type { PracticeProps } from '../PracticeScreen';
 
-import PracticeMCQText from '../Components/MCQText/PracticeMCQText';
-import PracticeMCQImage from '../Components/MCQImage/PracticeMCQImage';
-import PracticeArrangeText from '../Components/ArrangeText/PracticeArrangeText';
-import PracticeArrangeImage from '../Components/ArrangeImage/PracticeArrangeImage';
-import PracticeDragDrop from '../Components/DragDrop/PracticeDragDrop';
-import PracticeFillBlank from '../Components/FillBlank/PracticeFillBlank';
 import DOption1 from '../Components/Prototypes/DOption1/DOption1';
 import DOption3 from '../Components/Prototypes/DOption3/DOption3';
 import DOption4 from '../Components/Prototypes/DOption4/DOption4';
@@ -34,16 +28,11 @@ export type QuestionModule =
   | ForwardRefExoticComponent<PracticeProps & RefAttributes<PracticeHandler>>
   | ComponentType<PracticeProps & RefAttributes<PracticeHandler>>;
 
-/** Today's renderers, by template id (what the app shows kids-theme schools). */
-export const KIDS_MODULES: Readonly<Record<number, QuestionModule>> = {
-  [TemplateTypeId.MCQSingleText]: PracticeMCQText,
-  [TemplateTypeId.MCQMultiText]: PracticeMCQText,
-  [TemplateTypeId.MCQSingleImage]: PracticeMCQImage,
-  [TemplateTypeId.MCQMultiImage]: PracticeMCQImage,
-  [TemplateTypeId.TextOrdering]: PracticeArrangeText,
-  [TemplateTypeId.ImageOrdering]: PracticeArrangeImage,
-  [TemplateTypeId.DragDrop]: PracticeDragDrop,
-  [TemplateTypeId.FillInBlank]: PracticeFillBlank,
+/**
+ * The legacy renderers still reached, by template id: fractions and the
+ * prototypes. Templates 1 to 8 use MODULES below.
+ */
+export const LEGACY_MODULES: Readonly<Record<number, QuestionModule>> = {
   [TemplateTypeId.DOption1]: DOption1,
   [TemplateTypeId.DOption3]: DOption3,
   [TemplateTypeId.DOption4]: DOption4,
@@ -53,7 +42,7 @@ export const KIDS_MODULES: Readonly<Record<number, QuestionModule>> = {
   [TemplateTypeId.Fraction]: PracticeFraction,
 };
 
-/** The corporate modules, one file each (exhaustive: tsc fails if one is missing). */
+/** The rebuilt modules, one file each (exhaustive: tsc fails if one is missing). */
 export const CORPORATE_MODULES: Readonly<Record<CorporateModuleName, QuestionModule>> = {
   MCQText: CorporateMCQText,
   MCQImage: CorporateMCQImage,
@@ -63,13 +52,10 @@ export const CORPORATE_MODULES: Readonly<Record<CorporateModuleName, QuestionMod
   FillBlank: CorporateFillBlank,
 };
 
-/** The renderer for a template id and theme, or undefined for an unknown template. */
-export function resolveQuestionModule(
-  templateId: number,
-  isCorporate: boolean,
-): QuestionModule | undefined {
-  const choice = chooseModule(templateId, isCorporate);
-  return choice.theme === 'corporate'
+/** The renderer for a template id, or undefined for an unknown template. */
+export function resolveQuestionModule(templateId: number): QuestionModule | undefined {
+  const choice = chooseModule(templateId);
+  return choice.kind === 'module'
     ? CORPORATE_MODULES[choice.name]
-    : KIDS_MODULES[choice.templateId];
+    : LEGACY_MODULES[choice.templateId];
 }

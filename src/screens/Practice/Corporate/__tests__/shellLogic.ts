@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   ARM_MS,
   canTryAgain,
+  MAX_PRACTICE_TRIES,
   effectCall,
   pressArmed,
   INITIAL_SHELL_STATE,
@@ -80,12 +81,13 @@ const ids = (s: ShellState, c: PressContext) =>
     ready: c.ready,
     hideRetry: c.hideRetry,
     leaving: s.leaving,
+    showAnswerFrom: c.showAnswerFrom,
   }).map(a => `${a.id}${a.disabled ? '(disabled)' : ''}`);
 
 // ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
-check('registry: corporate schools get the corporate module for templates 1-8', () => {
+check('registry: templates 1-8 get the rebuilt module', () => {
   const expected: Record<number, string> = {
     [TemplateTypeId.MCQSingleText]: 'MCQText',
     [TemplateTypeId.MCQMultiText]: 'MCQText',
@@ -97,26 +99,47 @@ check('registry: corporate schools get the corporate module for templates 1-8', 
     [TemplateTypeId.FillInBlank]: 'FillBlank',
   };
   for (const [id, name] of Object.entries(expected)) {
-    assert.deepEqual(chooseModule(Number(id), true), { theme: 'corporate', name });
+    assert.deepEqual(chooseModule(Number(id)), { kind: 'module', name });
   }
   assert.equal(Object.keys(CORPORATE_MODULE_BY_TEMPLATE).length, 8);
 });
 
-check("registry: kids-theme schools always get today's renderer", () => {
-  for (const id of Object.values(TemplateTypeId)) {
-    assert.deepEqual(chooseModule(id, false), { theme: 'kids', templateId: id });
-  }
-});
-
-check("registry: templates outside 1-8 keep today's renderer for corporate too", () => {
+check('registry: fractions, the prototypes and unknown ids get their legacy renderer', () => {
   for (const id of [
     TemplateTypeId.Fraction,
     TemplateTypeId.DOption1,
     TemplateTypeId.FOption4,
     999,
   ]) {
-    assert.deepEqual(chooseModule(id, true), { theme: 'kids', templateId: id });
+    assert.deepEqual(chooseModule(id), { kind: 'legacy', templateId: id });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Show answer only once the tries are used (the kids design)
+// ---------------------------------------------------------------------------
+check('showAnswerFrom the last try: Try again alone after wrong 1 and 2, Show answer alone after wrong 3', () => {
+  const c = ctx({ evaluate: () => WRONG, showAnswerFrom: MAX_PRACTICE_TRIES });
+  let s = shellPress(INITIAL_SHELL_STATE, 'submit', c).state;
+  for (const wrong of [1, 2]) {
+    assert.equal(s.tries, wrong);
+    assert.deepEqual(ids(s, c), ['tryAgain']);
+    // A press on the button that is not offered does nothing.
+    const hidden = shellPress(s, 'showAnswer', c);
+    assert.equal(hidden.state, s);
+    assert.deepEqual(hidden.effect, { kind: 'none' });
+    s = shellPress(shellPress(s, 'tryAgain', c).state, 'submit', c).state;
+  }
+  assert.equal(s.tries, 3);
+  assert.deepEqual(ids(s, c), ['showAnswer']);
+  assert.equal(shellPress(s, 'showAnswer', c).state.resultState, 'revealed');
+});
+
+check('showAnswerFrom by default: Show answer is offered after the first wrong answer', () => {
+  const c = ctx({ evaluate: () => WRONG });
+  const s = shellPress(INITIAL_SHELL_STATE, 'submit', c).state;
+  assert.equal(s.tries, 1);
+  assert.deepEqual(ids(s, c), ['showAnswer', 'tryAgain']);
 });
 
 // ---------------------------------------------------------------------------

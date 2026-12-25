@@ -339,3 +339,18 @@ export function instructionText(
   if (tap.activeSlot !== null) return t('corporate.matching.slotHint', { label: activePrompt });
   return t(allText ? 'corporate.matching.instruction' : 'corporate.matching.instructionPrompt');
 }
+
+/** A picture answer in the bank, at scale 1. */
+export const BANK_PICTURE_WIDTH = 150;
+
+/**
+ * The width of a picture answer in the bank: 150, or at a larger kit scale that
+ * much scaled but no wider than half the bank, so two still sit side by side on
+ * a phone. `availableWidth` is the shell's measured width, unknown on the first
+ * frame. The bank takes 12 of it (border and padding) and 10 between two.
+ */
+export function bankPictureWidth(scale: number, availableWidth: number | undefined): number {
+  if (scale === 1 || availableWidth === undefined) return BANK_PICTURE_WIDTH;
+  const half = Math.floor((availableWidth - 12 - 10) / 2);
+  return Math.min(Math.round(BANK_PICTURE_WIDTH * scale), half);
+}

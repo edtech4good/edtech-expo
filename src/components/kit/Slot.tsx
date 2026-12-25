@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
 
 import { CrossGlyph } from './glyphs';
-import { useSmallText, useTileText } from './kitText';
+import { scaled } from './kitScale';
+import { useKitScale, useSmallText, useTileText } from './kitText';
 import ResultMark from './ResultMark';
 import { slotFrame, SlotState } from './tileStyle';
 
@@ -47,6 +48,8 @@ export default function Slot({
   const { t } = useTranslation();
   const tile = useTileText();
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const frame = slotFrame(theme.colors, state);
   // A drag hovering over a filled slot keeps showing what is in it.
   const hoverLabel = state === 'hover' && !!label;
@@ -85,8 +88,8 @@ export default function Slot({
           borderWidth: frame.borderWidth,
           borderStyle: frame.borderStyle,
           borderRadius: isBlank ? 10 : 12,
-          minHeight: isBlank ? 44 : 48,
-          minWidth: isBlank ? 96 : undefined,
+          minHeight: px(isBlank ? 44 : 48),
+          minWidth: isBlank ? px(96) : undefined,
           flex: isBlank ? undefined : 1,
           paddingHorizontal: isBlank ? 10 : 8,
         },
@@ -96,8 +99,8 @@ export default function Slot({
           <Text
             style={{
               fontFamily: tile.fontFamily,
-              fontSize: isBlank ? 16 : 15,
-              lineHeight: tile.km ? 26 : 22,
+              fontSize: px(isBlank ? 16 : 15),
+              lineHeight: px(tile.km ? 26 : 22),
               color: frame.textColor,
               flexShrink: 1,
             }}>
@@ -105,16 +108,25 @@ export default function Slot({
           </Text>
           {state === 'filled' ? (
             (showTakeBack ?? !!onPress) ? (
-              <View style={[styles.cue, { backgroundColor: theme.colors.surfaceVariant }]}>
-                <CrossGlyph color={theme.colors.onSurfaceVariant} />
+              <View
+                style={[
+                  styles.cue,
+                  {
+                    width: px(24),
+                    height: px(24),
+                    borderRadius: px(24) / 2,
+                    backgroundColor: theme.colors.surfaceVariant,
+                  },
+                ]}>
+                <CrossGlyph color={theme.colors.onSurfaceVariant} size={px(12)} />
               </View>
             ) : null
           ) : state === 'hover' ? null : (
-            <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={18} />
+            <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={px(18)} />
           )}
         </View>
       ) : frame.caret ? (
-        <View style={[styles.caret, { backgroundColor: theme.colors.primary }]} />
+        <View style={[styles.caret, { height: px(20), backgroundColor: theme.colors.primary }]} />
       ) : (
         <Text
           style={{
@@ -173,11 +185,8 @@ const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center' },
   filled: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },
   cue: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  caret: { width: 2, height: 20 },
+  caret: { width: 2 },
 });
