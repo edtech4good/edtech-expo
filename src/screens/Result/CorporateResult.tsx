@@ -2,7 +2,7 @@ import { AppButton, EyebrowText } from '@/components';
 import { QuestionColumn } from '@/components/kit';
 import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import { useFont, useTypeRole } from '@/services';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -26,12 +26,26 @@ export interface CorporateResultProps {
   percentage: number;
   metaLine: string;
   onFinish: () => void;
+  /** The language of the names in `metaLine`, when it is not the interface's. */
+  metaLanguage?: string;
+  /**
+   * Kids design: the picture above the result, drawn instead of the animated
+   * mascot. `compact` is the short-window (phone sideways) layout.
+   */
+  illustration?: (compact: boolean) => ReactNode;
+  /**
+   * Kids design: a picture behind the page. With it the page is `surface` and
+   * the result sits on a card, so the picture never runs behind the words.
+   */
+  scenery?: ReactNode;
 }
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const RING_MS = 900;
 /** On wide screens the Finish pill stops at this width, centred. */
 const FINISH_MAX_WIDTH = 360;
+/** The card under the words when there is scenery behind the page. */
+const CARD_MAX_WIDTH = 560;
 /** Phones turned sideways are too short for the stacked layout. */
 const COMPACT_HEIGHT = 500;
 
@@ -127,6 +141,11 @@ function ScoreRing({
 }
 
 // ---------------------------------------------------------------- screen
+/**
+ * The result of a quiz, for both designs. Corporate passes only the result;
+ * kids also passes its picture and its scenery, and takes its colours from the
+ * kids theme.
+ */
 export default function CorporateResult({
   band,
   score,
@@ -134,6 +153,9 @@ export default function CorporateResult({
   percentage,
   metaLine,
   onFinish,
+  metaLanguage,
+  illustration,
+  scenery,
 }: CorporateResultProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -224,7 +246,7 @@ export default function CorporateResult({
       )}
       {metaLine.length > 0 && (
         <View style={{ marginTop: compact ? 8 : 16 }}>
-          <EyebrowText>{metaLine}</EyebrowText>
+          <EyebrowText textLanguage={metaLanguage}>{metaLine}</EyebrowText>
         </View>
       )}
     </View>
@@ -243,8 +265,10 @@ export default function CorporateResult({
     </View>
   );
 
-  const showMascot = hasResultIllustration();
-  const mascot = (
+  const showMascot = Boolean(illustration) || hasResultIllustration();
+  const mascot = illustration ? (
+    illustration(compact)
+  ) : (
     <ResultIllustration
       band={band}
       character={character}
@@ -253,9 +277,51 @@ export default function CorporateResult({
     />
   );
 
-  return (
+  const summary = compact ? (
+    <>
+      {ring}
+      {textColumn}
+    </>
+  ) : (
+    <>
+      {/* The stack header already says "Result"; don't read it twice (F-09). */}
+      <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
+        {t('screen.result.header')}
+      </EyebrowText>
+      <View style={{ height: 20 }} />
+      {ring}
+      <View style={{ height: 24 }} />
+      {textColumn}
+    </>
+  );
+  // Without scenery the words sit straight on the page.
+  const framed = scenery ? (
+    <View
+      testID="result-card"
+      style={{
+        backgroundColor: theme.colors.surface,
+        borderWidth: 1,
+        borderColor: theme.colors.divider,
+        borderRadius: theme.radii.card,
+        padding: 24,
+        maxWidth: CARD_MAX_WIDTH,
+        alignItems: 'center',
+        ...(compact
+          ? { flexDirection: 'row', gap: 28, flexShrink: 1 }
+          : { width: '100%' }),
+      }}>
+      {summary}
+    </View>
+  ) : (
+    summary
+  );
+
+  const page = (
     <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      style={{
+        flex: 1,
+        backgroundColor: scenery ? 'transparent' : theme.colors.background,
+      }}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: 'center',
@@ -269,20 +335,10 @@ export default function CorporateResult({
           {compact ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
               {showMascot && mascot}
-              {ring}
-              {textColumn}
+              {framed}
             </View>
           ) : (
-            <>
-              {/* The stack header already says "Result"; don't read it twice (F-09). */}
-              <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
-                {t('screen.result.header')}
-              </EyebrowText>
-              <View style={{ height: 20 }} />
-              {ring}
-              <View style={{ height: 24 }} />
-              {textColumn}
-            </>
+            framed
           )}
           <View style={{ height: compact ? 16 : 32 }} />
           {/* A normal pill: full width on phones, capped and centred on wide screens. */}
@@ -292,5 +348,14 @@ export default function CorporateResult({
         </View>
       </QuestionColumn>
     </ScrollView>
+  );
+
+  if (!scenery) return page;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      {scenery}
+      {page}
+    </View>
   );
 }
