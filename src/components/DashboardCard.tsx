@@ -150,9 +150,14 @@ export default function DashboardCard({
         }}>
         {description}
       </Text>
+      {/* At the foot of the card, so the bars of a row are level. */}
       {percent !== undefined && (
         <View
-          style={{ marginTop: theme.layouts.medium, alignSelf: 'stretch' }}>
+          style={{
+            marginTop: 'auto',
+            paddingTop: theme.layouts.medium,
+            alignSelf: 'stretch',
+          }}>
           <Text
             style={{
               fontFamily: progressFont,

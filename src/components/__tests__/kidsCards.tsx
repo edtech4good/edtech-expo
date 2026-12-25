@@ -135,8 +135,9 @@ check('progress card: the progress line is ink; the bar is the card colour on an
   assert.equal(hex(textStyle(r, 'screen.level.progressLabel 40%').color), kidsTokens.colors.onSurface);
   const track = flat(byTestId(r, 'progress-card-track')[0].props.style);
   assert.equal(hex(track.backgroundColor), kidsTokens.colors.surface);
-  assert.equal(hex(track.borderTopColor), kidsTokens.colors.divider);
-  assert.equal(track.borderTopWidth, '1px');
+  assert.equal(hex(track.borderTopColor), kidsTokens.colors[kidsTokens.progressBar.outline]);
+  assert.equal(track.borderTopWidth, `${kidsTokens.progressBar.outlineWidth}px`);
+  assert.equal(track.height, `${kidsTokens.progressBar.height}px`);
   assert.equal(hex(flat(byTestId(r, 'progress-card-bar')[0].props.style).backgroundColor), kidsTokens.colors.cards[1].highlight);
 });
 check('progress card: the progress line is semi-bold', () => {
@@ -347,6 +348,26 @@ check('dashboard card: the bar\'s edge reaches 3:1, and its text 4.5:1, on every
       assert.ok(contrast(ink, behind) >= 4.5, `text ${ink} on ${behind}`);
     }
   }
+});
+
+check('progress card: the track\'s size and edge are the progress bar\'s, whatever the theme says', () => {
+  const own = THEME.progressBar;
+  THEME.progressBar = { ...own, height: 11, outlineWidth: 2 };
+  try {
+    const track = flat(byTestId(progressCard({ progress: 40 }), 'progress-card-track')[0].props.style);
+    assert.equal(track.height, '11px');
+    assert.equal(track.borderTopWidth, '2px');
+  } finally {
+    THEME.progressBar = own;
+  }
+});
+check('dashboard card: progress sits at the foot of the card, 12px or more under the description', () => {
+  const r = dashboardCard({ progress: 40 });
+  let node = byTestId(r, 'dashboard-card-track')[0].parent;
+  while (node && !(typeof node.type === 'string' && flat(node.props.style).marginTop !== undefined)) node = node.parent;
+  const style = flat(node!.props.style);
+  assert.equal(style.marginTop, 'auto');
+  assert.equal(style.paddingTop, '12px');
 });
 
 // ------------------------------------------------------------ the grid on a turned phone
