@@ -33,13 +33,6 @@ import RewindButtonImage from './images/videos/rewind_btn.png';
 import SoundButtonImage from './images/videos/sound_btn.png';
 import VolumeButtonImage from './images/videos/volume_btn.png';
 
-// Currencies
-import OneHundredRielImage from './images/currencies/100.png';
-import FiveHundredRielImage from './images/currencies/500.png';
-import OneThousandRielImage from './images/currencies/1000.png';
-import TenThousandRielImage from './images/currencies/10000.png';
-
-import AppleExciseImage from './images/apple_exercise.png';
 import AppleImage from './images/apple.png';
 import AudioImage from './images/audio.png';
 import BrandLogoImage from './images/brand_logo.png';
@@ -92,13 +85,6 @@ export const Images = {
   SoundButton: SoundButtonImage,
   VolumeButton: VolumeButtonImage,
 
-  // Currencies
-  OneHundredRiel: OneHundredRielImage,
-  FiveHundredRiel: FiveHundredRielImage,
-  OneThousandRiel: OneThousandRielImage,
-  TenThousandRiel: TenThousandRielImage,
-
-  AppleExercise: AppleExciseImage,
   Apple: AppleImage,
   Audio: AudioImage,
   BrandLogo: BrandLogoImage,
