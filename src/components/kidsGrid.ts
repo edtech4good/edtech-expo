@@ -18,7 +18,7 @@
 export type KidsGridKind = 'progress' | 'dashboard';
 
 const PROGRESS = { card: 395 };
-const DASHBOARD = { card: 227, minCard: 215, maxColumns: 5, capAbove: 1170 };
+const DASHBOARD = { card: 227, minCard: 215, capAbove: 1170 };
 const WIDE_ABOVE = 1280;
 
 function columnsFor(kind: KidsGridKind, width: number, gap: number): number {
@@ -30,9 +30,8 @@ function columnsFor(kind: KidsGridKind, width: number, gap: number): number {
     return 1;
   }
   if (width > WIDE_ABOVE) return asManyAsFit(DASHBOARD.card);
-  if (width >= 768) {
-    return Math.min(DASHBOARD.maxColumns, asManyAsFit(DASHBOARD.minCard));
-  }
+  // At least 215 wide each, which also means five at most up to 1280.
+  if (width >= 768) return asManyAsFit(DASHBOARD.minCard);
   if (width >= 600) return 3;
   return 2;
 }
