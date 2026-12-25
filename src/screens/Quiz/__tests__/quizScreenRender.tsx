@@ -160,15 +160,6 @@ extra['../Practice/Components/ResultPopUpModal'] = {
     return null;
   },
 };
-for (const legacy of [
-  '../Practice/Components/MCQText/PracticeMCQText',
-  '../Practice/Components/MCQImage/PracticeMCQImage',
-  '../Practice/Components/ArrangeText/PracticeArrangeText',
-  '../Practice/Components/FillBlank/PracticeFillBlank',
-  '../Practice/Components/ArrangeImage/PracticeArrangeImage',
-  '../Practice/Components/DragDrop/PracticeDragDrop',
-])
-  extra[legacy] = { __esModule: true, default: () => null };
 const baseUi = extra['@/components/ui'] as any;
 extra['@/components/ui'] = {
   ...baseUi,
