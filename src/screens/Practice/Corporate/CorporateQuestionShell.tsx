@@ -124,14 +124,18 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
     // this, not the render-time `state`, so two taps before React re-renders
     // see the first tap's result (a second Submit or Next is then refused).
     const stateRef = useRef<ShellState>(INITIAL_SHELL_STATE);
+    // When the footer's buttons last became new: this shell mounts per
+    // question (see the key above), and every result state has its own
+    // buttons. A tap in the first ARM_MS is the tail of a double tap on the
+    // button that stood there before (see ARM_MS).
+    const buttonsSince = useRef(Date.now());
     const commit = (next: ShellState) => {
       if (next === stateRef.current) return;
+      if (next.resultState !== stateRef.current.resultState)
+        buttonsSince.current = Date.now();
       stateRef.current = next;
       setState(next);
     };
-    // This shell mounts per question (see the key above): taps in its first
-    // ARM_MS are the tail of a double tap on the previous question's Next.
-    const mountedAt = useRef(Date.now());
     const [ready, setReady] = useState(false);
     const reportRef = useRef<QuestionBodyReport | null>(null);
 
@@ -195,7 +199,7 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
         hideRetry,
         scoreAtEnd,
         showAnswerFrom,
-        armed: pressArmed(mountedAt.current, Date.now()),
+        armed: pressArmed(buttonsSince.current, Date.now()),
         evaluate: () =>
           reportRef.current
             ? reportRef.current.evaluate()

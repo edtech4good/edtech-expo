@@ -36,19 +36,20 @@ import type {
 export const MAX_PRACTICE_TRIES = 3;
 
 /**
- * How long a freshly shown question ignores taps. The second tap of a quick
- * double tap on Next lands where the next question's Submit now sits (the
- * footer does not move), and multiple choice is ready at once, so without
- * this it would submit a blank answer on the new question. Readiness cannot
- * be the guard: a body may be ready immediately. 500 ms covers a double tap
- * (OS double-tap windows are 300 to 500 ms) and is shorter than anyone
- * reads a new question and answers it.
+ * How long new footer buttons ignore taps: those of a freshly shown question,
+ * and those that replace the last ones when the result state changes (Submit,
+ * Try again, Show answer). The footer does not move, so the second tap of a
+ * quick double tap lands on whatever took the first button's place: a blank
+ * Submit on the next question, or Next before the result was seen. Readiness
+ * cannot be the guard: a body may be ready immediately. 500 ms covers a
+ * double tap (OS double-tap windows are 300 to 500 ms) and is shorter than
+ * anyone reads a new question or a result and acts on it.
  */
 export const ARM_MS = 500;
 
-/** Whether a question shown at `mountedAt` accepts taps at `now`. */
-export function pressArmed(mountedAt: number, now: number): boolean {
-  return now - mountedAt >= ARM_MS;
+/** Whether buttons that appeared at `shownAt` accept taps at `now`. */
+export function pressArmed(shownAt: number, now: number): boolean {
+  return now - shownAt >= ARM_MS;
 }
 
 export interface ShellState {
@@ -187,7 +188,7 @@ export interface PressContext {
   hideRetry?: boolean;
   /** The body's evaluate(); only called for Submit. */
   evaluate: () => QuestionEvaluation;
-  /** False while the question is still inside ARM_MS (see pressArmed). */
+  /** False while the buttons are still inside ARM_MS (see pressArmed). */
   armed?: boolean;
   /** Quiz only: no per-question result (see FooterInput). */
   scoreAtEnd?: boolean;

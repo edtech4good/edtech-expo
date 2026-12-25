@@ -229,7 +229,11 @@ by `yarn test:shell`.
 - Double taps. Next can be pressed once: after it, every button is disabled
   until the next question mounts, so a practice or quiz is never saved twice.
   Submit can be pressed once: presses read the state synchronously, not the
-  last render. A new question ignores taps for its first 500 ms (`ARM_MS`), so
-  the second tap of a double tap on Next can't submit a blank answer on the
-  question that replaced it. Bodies don't need to guard against any of this.
+  last render. New footer buttons ignore taps for their first 500 ms
+  (`ARM_MS`): those of a new question, and those that appear when the result
+  state changes (after Submit, Try again or Show answer). So the second tap of
+  a double tap can't act on the button that took the first one's place: it
+  can't submit a blank answer on the next question, or press Next before the
+  result or the answer was seen. Bodies don't need to guard against any of
+  this.
 - `ref` keeps today's `PracticeHandler` (`retry`, `revealAnswer`, `submit`).

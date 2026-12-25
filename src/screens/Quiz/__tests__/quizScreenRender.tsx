@@ -248,7 +248,8 @@ services.useQuiz = (id: string, kind?: string) => {
 
 const realNow = Date.now;
 let offset = 0;
-// The shell ignores taps for 500 ms after a question shows; each tap moves the clock on.
+// The shell ignores taps for 500 ms after a question shows and after each result
+// change; each tap moves the clock on.
 const tick = () => {
   offset += 5000;
   Date.now = () => realNow() + offset;
@@ -399,6 +400,7 @@ async function main() {
       footer(r).props.onPress();
     });
     await answer(r, '12');
+    tick();
     await act(async () => {
       footer(r).props.onPress();
     });

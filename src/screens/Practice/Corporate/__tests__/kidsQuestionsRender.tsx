@@ -228,6 +228,9 @@ check('a picked answer: blue in the kids design, as it was in corporate, right a
 const Shell = require('../CorporateQuestionShell').default;
 const Body = require('../McqTextBody').default;
 const realNow = Date.now;
+// The shell ignores taps for 500 ms after its buttons appear (a new question,
+// or a new result state): each press here moves the clock on first.
+let later = 0;
 
 function shell(design: 'corporate' | 'kids') {
   state.isCorporate = design === 'corporate';
@@ -257,7 +260,8 @@ function shell(design: 'corporate' | 'kids') {
   const press = (testID: string) => {
     const node = r.root.findAll((x: any) => x.props?.testID === testID && typeof x.props.onPress === 'function')[0];
     assert.ok(node, `${testID} is offered`);
-    Date.now = () => realNow() + 5000;
+    later += 5000;
+    Date.now = () => realNow() + later;
     act(() => node.props.onPress());
     Date.now = realNow;
   };
