@@ -342,7 +342,7 @@ check('the ring on a pass is filled with the fifth card colour in kids and the s
 
 // The sizes that reach each layout: stacked, stacked and low, narrow split
 // screen, small phone sideways, wide sideways, tablet.
-const SIZES = [[390, 800], [360, 740], [360, 499], [667, 375], [844, 390], [768, 1024]] as const;
+const SIZES = [[390, 800], [360, 740], [360, 499], [667, 375], [844, 390], [768, 1024], [960, 540], [1280, 900]] as const;
 const hostById = (r: ReactTestRenderer, id: string) =>
   r.root.findAll(n => typeof n.type === 'string' && (n.props['data-testid'] ?? n.props.testID) === id)[0];
 const ancestors = (node: any) => {
@@ -397,6 +397,42 @@ check('nothing over the kids scenery is opaque except the card', () => {
         }
       }
     });
+  }
+});
+
+// Low tablets lying down, up to the height at which the stacked page fits.
+const LOW_TABLETS = [
+  [960, 516], [960, 540], [1024, 576], [1024, 600], [1180, 700],
+  [1280, 696], [1280, 720], [1280, 752], [1280, 800], [1280, 849], [768, 600],
+] as const;
+// Portrait at any height, a wide window with height to spare, and one too narrow.
+const STACKED = [[390, 844], [600, 700], [768, 1024], [800, 800], [800, 849], [1280, 850], [1280, 900], [767, 600]] as const;
+const sizesShown = (r: ReactTestRenderer) => ({
+  picture: flat(picture(r)).height,
+  ring: r.root.findAll(n => n.type === 'svg')[0].props.width,
+});
+
+check('a low tablet puts the kids picture beside the card at the large sizes', () => {
+  for (const [width, height] of LOW_TABLETS) {
+    at(width, height, () => {
+      const r = kids(FAR);
+      assert.ok(sideBySide(r, 'result-picture'), `beside at ${width}x${height}`);
+      assert.deepEqual(sizesShown(r), { picture: 160, ring: 148 }, `sizes at ${width}x${height}`);
+      assert.ok(!holds(hostById(r, 'result-card'), 'result-picture'), 'the picture is outside the card');
+    });
+  }
+  at(844, 390, () => assert.deepEqual(sizesShown(kids(FAR)), { picture: 112, ring: 112 }));
+});
+
+check('a portrait window, a high one and a narrow one keep the kids page stacked', () => {
+  for (const [width, height] of STACKED) {
+    at(width, height, () => assert.ok(!sideBySide(kids(FAR), 'result-picture'), `stacked at ${width}x${height}`));
+  }
+});
+
+check('corporate stays stacked on a low tablet', () => {
+  for (const [width, height] of LOW_TABLETS) {
+    at(width, height, () => assert.ok(!sideBySide(corporate(FAR), 'corporate-mascot'), `stacked at ${width}x${height}`));
   }
 });
 

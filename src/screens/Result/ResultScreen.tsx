@@ -15,8 +15,8 @@ import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
 
 /**
- * Height of the kids picture: beside the card in a short window, and smaller
- * when stacked in a window too low for the full size and Finish.
+ * Height of the kids picture: full size, except beside the card on a phone held
+ * sideways, and stacked in a window too low for the full size and Finish.
  */
 const PICTURE_SIZE = 160;
 const PICTURE_SIZE_COMPACT = 112;
@@ -99,12 +99,13 @@ export default function ResultScreen() {
       scenery={<DefaultBackgroundImage />}
       // cards[1] is lavender here; cards[4] is the pale aqua.
       passFill={theme.colors.cards[4].primary}
-      illustration={compact => {
-        const size = compact
-          ? PICTURE_SIZE_COMPACT
-          : height < LOW_HEIGHT
-            ? PICTURE_SIZE_LOW
-            : PICTURE_SIZE;
+      illustration={layout => {
+        const size =
+          layout === 'compact'
+            ? PICTURE_SIZE_COMPACT
+            : layout === 'stacked' && height < LOW_HEIGHT
+              ? PICTURE_SIZE_LOW
+              : PICTURE_SIZE;
         return (
           <Image
             {...DECORATIVE_IMAGE}

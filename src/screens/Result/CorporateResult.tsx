@@ -19,6 +19,13 @@ import { pickCharacter } from './mascot';
 import ResultIllustration, { hasResultIllustration, MASCOT_GAP } from './ResultIllustration';
 import useReducedMotion from './useReducedMotion';
 
+/**
+ * `stacked`: picture, words and Finish one under another. `beside`: picture
+ * left of the words, at full size (kids, a low tablet). `compact`: the same
+ * row in small sizes (a phone on its side).
+ */
+export type ResultLayout = 'stacked' | 'beside' | 'compact';
+
 export interface CorporateResultProps {
   band: ResultBand;
   score: number;
@@ -29,10 +36,10 @@ export interface CorporateResultProps {
   /** The language of the names in `metaLine`, when it is not the interface's. */
   metaLanguage?: string;
   /**
-   * Kids design: the picture above the result, drawn instead of the animated
-   * mascot. `compact` is the short-window (phone sideways) layout.
+   * Kids design: the picture drawn instead of the animated mascot, sized for
+   * the layout it is in.
    */
-  illustration?: (compact: boolean) => ReactNode;
+  illustration?: (layout: ResultLayout) => ReactNode;
   /**
    * Kids design: a picture behind the page. With it the page is `surface` and
    * the result sits on a card, so the picture never runs behind the words.
@@ -56,6 +63,15 @@ const SIDE_BY_SIDE_MIN_WIDTH = 480;
 const CARD_WIDE_FINISH_BELOW = 768;
 /** With scenery, a stacked window under this height closes up its gaps. */
 const ROOMY_HEIGHT = 800;
+/**
+ * With scenery, a window wider than high and under this height puts the picture
+ * beside the card, so that Finish is in view. The stacked page needs 826 with
+ * the header (Khmer, the longest hint, names on two lines); 24 more is left for
+ * a status bar.
+ */
+const STACKED_MIN_HEIGHT = 850;
+/** Below this width the large picture and ring do not fit beside the words. */
+const BESIDE_MIN_WIDTH = 768;
 
 /** Readable by screen readers, invisible and out of the layout. */
 const VISUALLY_HIDDEN = {
@@ -176,7 +192,15 @@ export default function CorporateResult({
   const [character] = useState(() => pickCharacter());
   const compact =
     height < COMPACT_HEIGHT && (!scenery || width >= SIDE_BY_SIDE_MIN_WIDTH);
-  const tight = Boolean(scenery) && !compact && height < ROOMY_HEIGHT;
+  const low =
+    Boolean(scenery) &&
+    !compact &&
+    width > height &&
+    width >= BESIDE_MIN_WIDTH &&
+    height < STACKED_MIN_HEIGHT;
+  const sideBySide = compact || low;
+  const layout: ResultLayout = compact ? 'compact' : low ? 'beside' : 'stacked';
+  const tight = Boolean(scenery) && !sideBySide && height < ROOMY_HEIGHT;
   const cardWideFinish = Boolean(scenery) && width < CARD_WIDE_FINISH_BELOW;
   const passed = band === 'passed';
 
@@ -216,7 +240,7 @@ export default function CorporateResult({
           fontSize: title.fontSize,
           lineHeight: title.lineHeight,
           color: headlineColor,
-          textAlign: compact ? 'left' : 'center',
+          textAlign: sideBySide ? 'left' : 'center',
         }}>
         {headline}
       </Text>
@@ -224,7 +248,7 @@ export default function CorporateResult({
   );
 
   const textColumn = (
-    <View style={{ alignItems: compact ? 'flex-start' : 'center', flexShrink: 1 }}>
+    <View style={{ alignItems: sideBySide ? 'flex-start' : 'center', flexShrink: 1 }}>
       {headlineNode}
       {/* Native reads the label. Web ignores aria-label on a plain Text, so
           there the visible line is hidden from assistive tech and the full
@@ -238,7 +262,7 @@ export default function CorporateResult({
           fontSize: body.fontSize + 1,
           lineHeight: body.lineHeight + 2,
           color: theme.colors.onSurface,
-          textAlign: compact ? 'left' : 'center',
+          textAlign: sideBySide ? 'left' : 'center',
         }}>
         {score_}
       </Text>
@@ -254,7 +278,7 @@ export default function CorporateResult({
             fontSize: body.fontSize,
             lineHeight: body.lineHeight,
             color: theme.colors.onSurfaceVariant,
-            textAlign: compact ? 'left' : 'center',
+            textAlign: sideBySide ? 'left' : 'center',
           }}>
           {hint}
         </Text>
@@ -263,7 +287,7 @@ export default function CorporateResult({
         <View style={{ marginTop: compact ? 8 : 16 }}>
           <EyebrowText
             textLanguage={metaLanguage}
-            style={scenery && !compact ? { textAlign: 'center' } : undefined}>
+            style={scenery && !sideBySide ? { textAlign: 'center' } : undefined}>
             {metaLine}
           </EyebrowText>
         </View>
@@ -286,7 +310,7 @@ export default function CorporateResult({
 
   const showMascot = Boolean(illustration) || hasResultIllustration();
   const mascot = illustration ? (
-    illustration(compact)
+    illustration(layout)
   ) : (
     <ResultIllustration
       band={band}
@@ -296,7 +320,7 @@ export default function CorporateResult({
     />
   );
 
-  const summary = compact ? (
+  const summary = sideBySide ? (
     <>
       {ring}
       {textColumn}
@@ -325,7 +349,7 @@ export default function CorporateResult({
         padding: 24,
         maxWidth: CARD_MAX_WIDTH,
         alignItems: 'center',
-        ...(compact
+        ...(sideBySide
           ? { flexDirection: 'row', gap: 28, flexShrink: 1 }
           : { width: '100%' }),
       }}>
@@ -363,10 +387,10 @@ export default function CorporateResult({
       }}>
       <QuestionColumn>
         <View style={{ alignItems: 'center' }}>
-          {!compact && showMascot && (
+          {!sideBySide && showMascot && (
             <View style={{ marginBottom: tight ? 8 : MASCOT_GAP }}>{mascot}</View>
           )}
-          {compact ? (
+          {sideBySide ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
               {showMascot && mascot}
               {finishUnderCard ? (
