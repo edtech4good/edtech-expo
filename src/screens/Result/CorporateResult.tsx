@@ -385,7 +385,8 @@ export default function CorporateResult({
       <AppButton label={t('screen.result.finishButton')} onPress={onFinish} fullWidth />
     </View>
   );
-  // Sideways on a small phone, Finish goes under the card to share its width.
+  // Side by side below 768 (a small phone sideways, or a low, narrow window such
+  // as half of a laptop's browser), Finish goes under the card to share its width.
   const finishUnderCard = compact && cardWideFinish;
 
   const page = (

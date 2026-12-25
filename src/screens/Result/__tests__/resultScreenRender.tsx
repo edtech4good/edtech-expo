@@ -371,8 +371,7 @@ check('on a small phone sideways Finish is under the card; when wider it is unde
     const above = ancestors(slot);
     const all = r.root.findAll(() => true);
     assert.ok(all.indexOf(card) < all.indexOf(slot), 'the card comes first');
-    // The nearest View around both: host nodes carry no layout style to read.
-    return ancestors(card).find(n => n.type === RN.View && above.includes(n));
+    return ancestors(card).find(n => above.includes(n));
   };
   at(667, 375, () => {
     const column = shared(kids(CLOSE));
@@ -415,7 +414,7 @@ const LOW_TABLETS = [
 // Portrait at any height, a wide window with height to spare, and one too narrow.
 const STACKED = [[390, 844], [600, 700], [768, 1024], [800, 800], [800, 849], [1280, 850], [1280, 900], [767, 720], [767, 800], [683, 683], [479, 470]] as const;
 // Wider than high, too low to stack and too narrow for the large sizes.
-const LOW_AND_NARROW = [[480, 470], [640, 540], [683, 600], [683, 630], [720, 552], [767, 600], [767, 719]] as const;
+const LOW_AND_NARROW = [[480, 470], [520, 505], [640, 540], [683, 600], [683, 630], [720, 552], [767, 600], [767, 719]] as const;
 const sizesShown = (r: ReactTestRenderer) => ({
   picture: flat(picture(r)).height,
   ring: r.root.findAll(n => n.type === 'svg')[0].props.width,
