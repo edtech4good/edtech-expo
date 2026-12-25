@@ -246,7 +246,6 @@ export default function StudentProfileScreen() {
       <DefaultBackgroundImage />
       <View
         style={{
-          flexGrow: 1,
           alignSelf: 'stretch',
           flexDirection: isWide ? 'row' : 'column',
           alignItems: isWide ? 'flex-start' : 'stretch',

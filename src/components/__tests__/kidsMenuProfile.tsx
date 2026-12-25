@@ -1,0 +1,226 @@
+/**
+ * The kids menu, profile and dialogs, rendered:
+ *  - a learner's menu lists Home, My progress, Profile, and marks the page
+ *    being shown (award and certificate pages count as My progress);
+ *  - Log out asks first, for learners and teachers;
+ *  - a missing name prints nothing odd, a long Khmer name stays one stop;
+ *  - no dialog is wider than a phone.
+ *
+ * Plain script run by `tsx` (package.json `test:kidsaccount`). Exits non-zero
+ * on the first failure.
+ */
+import { act, assert, check, done, extra, h, render, services, state, THEME, Pass, Box } from '../ui/__tests__/a11yHarness';
+import type { ReactTestInstance, ReactTestRenderer } from '../ui/__tests__/a11yHarness';
+import kidsTokens from '../../themes/tokens/kids';
+
+let width = 390;
+let path = '/home/courses';
+let lang = 'en';
+let logouts = 0;
+let profile: Record<string, unknown> = {};
+state.isCorporate = false;
+Object.assign(THEME, kidsTokens, {
+  breakpoints: { DEFAULT_MIN_WIDTH: 768 },
+  layouts: { ...THEME.layouts, divider: 2, defaultRadius: 8, defaultComponentSize: 64, xlarge: 24, pageVerticalPadding: 8 },
+});
+
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function (request: string, ...rest: unknown[]) {
+  const loaded = load.call(this, request, ...rest);
+  if (request === 'react-native')
+    return new Proxy(loaded, {
+      get: (target, k) => (k === 'useWindowDimensions' ? () => ({ width, height: 800 }) : target[k]),
+    });
+  return loaded;
+};
+
+const text = (p: any) => h('span', null, p.children);
+const button = (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.label);
+const images = { __esModule: true, Images: new Proxy({}, { get: (_t, name) => ({ uri: String(name) }) }) };
+extra['@/assets_edtech'] = images;
+extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null, MaterialCommunityIcons: () => null };
+extra['@react-navigation/drawer'] = { __esModule: true, DrawerContentScrollView: Pass };
+extra['expo-router'] = {
+  __esModule: true,
+  usePathname: () => path,
+  router: { navigate: () => undefined },
+  useNavigation: () => ({ setOptions: () => undefined }),
+};
+extra['react-i18next'] = { __esModule: true, useTranslation: () => ({ t: lang === 'en' ? (k: string) => k : (k: string) => `km:${k}` }) };
+for (const name of ['./texts/H4', './texts/H5', './texts/H6', './texts/SH3'])
+  extra[name] = { __esModule: true, default: text };
+extra['./buttons/FilledButton'] = { __esModule: true, default: button };
+extra['./buttons/OutlineButton'] = { __esModule: true, default: button };
+extra['./AppButton'] = { __esModule: true, default: button };
+extra['./ui/AppButton'] = { __esModule: true, default: button };
+extra['@/components'] = {
+  __esModule: true,
+  get StudentProfileCard() {
+    return require('../StudentProfileCard').default;
+  },
+  LayoutScrollView: Pass,
+  DefaultBackgroundImage: () => null,
+  Container: Pass,
+  Chip: () => null,
+  EyebrowText: Pass,
+  SizedBox: Box,
+  H3: text,
+  H4: text,
+  FilledButton: button,
+  AppButton: button,
+};
+Object.assign(services, {
+  useAuth: () => ({ profile, logout: () => (logouts += 1) }),
+  useSyncContent: () => ({ downloadContentFromRpi: () => undefined }),
+});
+
+const LEARNER = { schooluserrole: 4, studentfirstname: 'Dara', studentlastname: 'Sok', schoolusername: 'dara.sok' };
+const TEACHER = { ...LEARNER, schooluserrole: 2, schoolusername: 'teacher.one' };
+
+const drawer = () =>
+  render(h(require('../CustomDrawer').default, { state: { index: 0, routes: [{ name: 'home' }] } }));
+const rows = (r: ReactTestRenderer): ReactTestInstance[] =>
+  r.root.findAll(n => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && typeof n.props.style === 'object' && n.props.style?.borderLeftWidth === 4);
+/** One entry per row: react-native-web wraps a Pressable in layers that repeat its props. */
+const menu = (r: ReactTestRenderer) => {
+  const seen = new Map<string, ReactTestInstance>();
+  rows(r).forEach(n => seen.has(n.props.accessibilityLabel) || seen.set(n.props.accessibilityLabel, n));
+  return [...seen.values()];
+};
+const current = (r: ReactTestRenderer) =>
+  menu(r).filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel);
+const everything = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+
+check("a learner's menu: Home, My progress, Profile, then Logout", () => {
+  profile = LEARNER;
+  path = '/home/courses';
+  const r = drawer();
+  assert.deepEqual(menu(r).map(n => n.props.accessibilityLabel), ['drawer.home', 'screen.myProgress.title', 'drawer.profile', 'drawer.logout']);
+  menu(r).forEach(n => assert.ok(n.props.style.minHeight >= 48));
+});
+
+for (const [at, label] of [
+  ['/progress', 'screen.myProgress.title'],
+  ['/progress/award', 'screen.myProgress.title'],
+  ['/progress/certificate', 'screen.myProgress.title'],
+  ['/home/lessons', 'drawer.home'],
+  ['/profile', 'drawer.profile'],
+]) {
+  check(`on ${at} only "${label}" is selected, with a fill and a bar`, () => {
+    profile = LEARNER;
+    path = at;
+    const r = drawer();
+    assert.deepEqual(current(r), [label]);
+    for (const row of menu(r)) {
+      const on = row.props.accessibilityLabel === label;
+      assert.equal(row.props.style.borderLeftColor, on ? kidsTokens.colors.primary : 'transparent');
+      assert.equal(row.props.style.backgroundColor, on ? kidsTokens.colors.primaryLight : 'transparent');
+    }
+  });
+}
+
+check("a teacher's menu keeps its three items and marks the one shown", () => {
+  profile = TEACHER;
+  path = '/teacher/score';
+  const r = drawer();
+  assert.deepEqual(menu(r).map(n => n.props.accessibilityLabel), ['drawer.teacherDashboard', 'drawer.teacherTestScore', 'drawer.teacherDownload', 'drawer.logout']);
+  assert.deepEqual(current(r), ['drawer.teacherTestScore']);
+});
+
+for (const [who, p] of [['learner', LEARNER], ['teacher', TEACHER]] as const) {
+  check(`${who}: Logout asks first, and only the dialog's Logout ends the session`, () => {
+    profile = p;
+    logouts = 0;
+    const r = drawer();
+    const dialog = () => r.root.findByType('modal' as any);
+    const press = () => act(() => menu(r).find(n => n.props.accessibilityLabel === 'drawer.logout')!.props.onPress());
+    const inDialog = (label: string) =>
+      act(() => r.root.findAll(n => n.type === ('button' as any) && n.children[0] === label)[0].props.onClick());
+    press();
+    assert.equal(dialog().props.visible, true);
+    assert.equal(logouts, 0);
+    inDialog('button.cancel');
+    assert.equal(logouts, 0);
+    assert.equal(dialog().props.visible, false);
+    press();
+    inDialog('drawer.logout');
+    assert.equal(logouts, 1);
+  });
+}
+
+check('a menu with no names prints neither "undefined" nor an empty line', () => {
+  profile = { schooluserrole: 4 };
+  const r = drawer();
+  assert.ok(!everything(r).includes('undefined'));
+  assert.ok(!everything(r).includes('studentIdLabel'));
+});
+
+const profileScreen = () => render(h(require('../../screens/StudentProfile/StudentProfileScreen').default));
+const stops = (r: ReactTestRenderer) =>
+  r.root.findAll(n => typeof n.type === 'string' && typeof n.props['aria-label'] === 'string').map(n => n.props['aria-label']);
+
+check('profile with no names: nothing "undefined", each row says there is no answer', () => {
+  profile = { schooluserrole: 4 };
+  const r = profileScreen();
+  assert.ok(!everything(r).includes('undefined'));
+  assert.ok(stops(r).includes('screen.profile.firstNameLabel, screen.profile.n/a'));
+  assert.ok(stops(r).includes('screen.profile.lastNameLabel, screen.profile.n/a'));
+});
+
+const LONG = 'សុខសប្បាយរីករាយជានិច្ចកាលយូរអង្វែងណាស់';
+check('profile with a long Khmer name: one stop per row and no line limit', () => {
+  profile = { ...LEARNER, studentfirstname: LONG };
+  const r = profileScreen();
+  assert.ok(stops(r).includes(`screen.profile.firstNameLabel, ${LONG}`));
+  assert.equal(r.root.findAll(n => n.props.numberOfLines !== undefined).length, 0);
+});
+
+check('profile: the two group titles are headings; a phone stacks, a tablet sits side by side', () => {
+  profile = LEARNER;
+  const shape = () => {
+    const r = profileScreen();
+    const headings = r.root.findAll(n => typeof n.type === 'string' && n.props.role === 'heading').map(n => n.children[0]);
+    assert.deepEqual(headings, ['screen.profile.personalDetailTitle', 'screen.profile.contactDetailTitle']);
+    const columns = r.root.findAll(n => n.props.style?.gap !== undefined && n.props.style?.padding !== undefined && n.props.style?.alignSelf === 'stretch');
+    const card = r.root.findAll(n => typeof n.type !== 'string' && n.props.accessible && n.props.style?.maxWidth === '100%');
+    return [columns[0].props.style.flexDirection, card[0].props.style.width];
+  };
+  assert.deepEqual(shape(), ['column', '100%']);
+  width = 1280;
+  assert.deepEqual(shape(), ['row', 280]);
+  width = 390;
+});
+
+/** Every style object drawn. */
+const styles = (r: ReactTestRenderer) =>
+  r.root.findAll(n => typeof n.type !== 'string' && n.props.style && !Array.isArray(n.props.style)).map(n => n.props.style);
+
+for (const type of ['inform', 'prompt'] as const) {
+  check(`${type} dialog: 90% wide, at most 528, no minimum wider than a phone`, () => {
+    const ref: { current: any } = { current: null };
+    const r = render(h(require('../GenericModal').default, { ref, type }));
+    act(() => ref.current.show('message'));
+    const all = styles(r);
+    assert.ok(all.some(s => s.width === '90%' && s.maxWidth === 528));
+    all.forEach(s => assert.ok(!(s.minWidth > 320), `minWidth ${s.minWidth}`));
+    if (type === 'prompt') assert.ok(all.some(s => s.flexWrap === 'wrap'), 'the buttons can wrap');
+  });
+}
+
+check('result popup: 90% wide, no minimum, and it follows a language change', () => {
+  const ResultPopUp = require('../../screens/Practice/Components/ResultPopUp').default;
+  lang = 'en';
+  const r = render(h(ResultPopUp, { isCorrect: false }));
+  const card = styles(r).find(s => s.maxWidth === 500)!;
+  assert.equal(card.width, '90%');
+  assert.equal(card.minWidth, undefined);
+  lang = 'km';
+  act(() => r.update(h(ResultPopUp, { isCorrect: false })));
+  const shown = everything(r);
+  assert.ok(shown.includes('km:screen.practice.incorrectTitle'));
+  assert.ok(shown.includes('km:screen.practice.incorrectButton'));
+  lang = 'en';
+});
+
+done();

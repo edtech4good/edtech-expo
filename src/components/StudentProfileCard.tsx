@@ -27,7 +27,7 @@ export default function StudentProfileCard({
   const hi = t('screen.profile.hiLabel');
   const greeting = name ? `${hi} ${name}!` : `${hi}!`;
   const studentId = profile?.schoolusername ?? '';
-  const memberSince = profile?.dateofjoin ?? '';
+  const memberSince = profile?.dateofjoin || t('screen.profile.n/a');
 
   return (
     <Column
@@ -37,8 +37,7 @@ export default function StudentProfileCard({
       accessibilityLabel={cardLabel(
         greeting,
         studentId && `${t('screen.profile.studentIdLabel')}: ${studentId}`,
-        memberSince &&
-          `${t('screen.profile.memberSinceLabel')}: ${memberSince}`,
+        `${t('screen.profile.memberSinceLabel')}: ${memberSince}`,
       )}
       style={{
         // 280 wide, or less where the parent is narrower.

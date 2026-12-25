@@ -166,6 +166,9 @@ jobs:
       - name: Kids design foundations (card grid and cards, button props and shape, tablet type, progress bar)
         run: yarn test:kidsfoundations
 
+      - name: Kids sign-in, menu, profile and dialogs
+        run: yarn test:kidsaccount
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 
