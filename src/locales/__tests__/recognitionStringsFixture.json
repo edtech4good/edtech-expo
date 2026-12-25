@@ -1,0 +1,294 @@
+{
+  "awards.title": {
+    "en": "Awards",
+    "km": "រង្វាន់"
+  },
+  "awards.detailTitle": {
+    "en": "Award",
+    "km": "រង្វាន់"
+  },
+  "awards.countLine": {
+    "en": "{{earned}} earned · {{toEarn}} still to earn",
+    "km": "ទទួលបាន {{earned}} · នៅសល់ {{toEarn}} ទៀត"
+  },
+  "awards.noneEarned": {
+    "en": "None earned yet",
+    "km": "មិនទាន់ទទួលបានរង្វាន់នៅឡើយ"
+  },
+  "awards.groupCount": {
+    "en": "{{done}} of {{total}} modules",
+    "km": "ម៉ូឌុល {{done}} ក្នុងចំណោម {{total}}"
+  },
+  "awards.earned": {
+    "en": "Earned {{date}}",
+    "km": "ទទួលបាននៅថ្ងៃទី {{date}}"
+  },
+  "awards.earnedBy": {
+    "en": "Earned by {{date}}",
+    "km": "ទទួលបានមុន ឬនៅថ្ងៃទី {{date}}"
+  },
+  "awards.earnedNoDate": {
+    "en": "Earned",
+    "km": "ទទួលបានហើយ"
+  },
+  "awards.newChip": {
+    "en": "New",
+    "km": "ថ្មី"
+  },
+  "awards.progressToEarn": {
+    "en": "{{percent}}% · {{threshold}}% earns it",
+    "km": "{{percent}}% · ត្រូវការ {{threshold}}% ដើម្បីទទួលរង្វាន់"
+  },
+  "awards.notStarted": {
+    "en": "Not started · {{threshold}}% earns it",
+    "km": "មិនទាន់ចាប់ផ្ដើម · ត្រូវការ {{threshold}}% ដើម្បីទទួលរង្វាន់"
+  },
+  "awards.emptyTitle": {
+    "en": "Your first award is one module away",
+    "km": "បញ្ចប់ម៉ូឌុលមួយ ដើម្បីទទួលរង្វាន់ដំបូងរបស់អ្នក"
+  },
+  "awards.emptyBody": {
+    "en": "Finish a module with {{threshold}}% of its points and the award appears here. It stays yours.",
+    "km": "បញ្ចប់ម៉ូឌុលដោយទទួលបានពិន្ទុយ៉ាងតិច {{threshold}}% នោះរង្វាន់នឹងបង្ហាញនៅទីនេះ។ រង្វាន់នោះជារបស់អ្នកជារៀងរហូត។"
+  },
+  "awards.loading": {
+    "en": "Loading your awards",
+    "km": "កំពុងផ្ទុករង្វាន់របស់អ្នក"
+  },
+  "awards.loadError": {
+    "en": "We couldn't load your awards.",
+    "km": "មិនអាចផ្ទុករង្វាន់របស់អ្នកបានទេ។"
+  },
+  "awards.retry": {
+    "en": "Retry",
+    "km": "ព្យាយាមម្តងទៀត"
+  },
+  "awards.staleNote": {
+    "en": "Showing saved awards from {{date}}",
+    "km": "កំពុងបង្ហាញរង្វាន់ដែលបានរក្សាទុកពី {{date}}"
+  },
+  "awards.a11yEarned": {
+    "en": "Award earned",
+    "km": "បានទទួលរង្វាន់"
+  },
+  "awards.a11yNotEarned": {
+    "en": "Not earned yet",
+    "km": "មិនទាន់ទទួលបាន"
+  },
+  "awards.openHint": {
+    "en": "Opens the award",
+    "km": "បើកមើលរង្វាន់"
+  },
+  "awards.complete": {
+    "en": "{{name}} complete",
+    "km": "បានបញ្ចប់ {{name}}"
+  },
+  "awards.programme": {
+    "en": "Programme",
+    "km": "កម្មវិធីសិក្សា"
+  },
+  "awards.module": {
+    "en": "Module",
+    "km": "ម៉ូឌុល"
+  },
+  "awards.moduleNumber": {
+    "en": "Module {{n}} of {{total}}",
+    "km": "ម៉ូឌុលទី {{n}} ក្នុងចំណោម {{total}}"
+  },
+  "awards.earnedLabel": {
+    "en": "Earned",
+    "km": "ទទួលបាន"
+  },
+  "awards.detailDateBy": {
+    "en": "by {{date}}",
+    "km": "មុន ឬនៅថ្ងៃទី {{date}}"
+  },
+  "awards.status": {
+    "en": "Status",
+    "km": "ស្ថានភាព"
+  },
+  "awards.statusValue": {
+    "en": "Earned, kept for good",
+    "km": "ទទួលបានហើយ ជារបស់អ្នកជារៀងរហូត"
+  },
+  "awards.approxNote": {
+    "en": "\"By\" means the exact day was not recorded for this older award.",
+    "km": "«មុន ឬនៅថ្ងៃទី» មានន័យថា មិនបានកត់ត្រាថ្ងៃពិតប្រាកដដែលទទួលបានរង្វាន់ចាស់នេះទេ។"
+  },
+  "awards.notFound": {
+    "en": "This award isn't available.",
+    "km": "មិនអាចបង្ហាញរង្វាន់នេះបានទេ។"
+  },
+  "awards.sheetTitle": {
+    "en": "Award earned",
+    "km": "បានទទួលរង្វាន់"
+  },
+  "awards.sheetPoints": {
+    "en": "You reached {{percent}}% of the module's points.",
+    "km": "អ្នកទទួលបាន {{percent}}% នៃពិន្ទុសរុបក្នុងម៉ូឌុលនេះ។"
+  },
+  "awards.viewAwards": {
+    "en": "View my awards",
+    "km": "មើលរង្វាន់របស់ខ្ញុំ"
+  },
+  "awards.sheetContinue": {
+    "en": "Continue",
+    "km": "បន្ត"
+  },
+  "certificates.title": {
+    "en": "Certificates",
+    "km": "វិញ្ញាបនបត្រ"
+  },
+  "certificates.detailTitle": {
+    "en": "Certificate",
+    "km": "វិញ្ញាបនបត្រ"
+  },
+  "certificates.countLine": {
+    "en": "{{n}} earned",
+    "km": "ទទួលបាន {{n}}"
+  },
+  "certificates.noneEarned": {
+    "en": "None earned yet",
+    "km": "មិនទាន់ទទួលបានវិញ្ញាបនបត្រនៅឡើយ"
+  },
+  "certificates.newChip": {
+    "en": "New",
+    "km": "ថ្មី"
+  },
+  "certificates.loading": {
+    "en": "Loading your certificates",
+    "km": "កំពុងផ្ទុកវិញ្ញាបនបត្ររបស់អ្នក"
+  },
+  "certificates.loadError": {
+    "en": "We couldn't load your certificates.",
+    "km": "មិនអាចផ្ទុកវិញ្ញាបនបត្ររបស់អ្នកបានទេ។"
+  },
+  "certificates.retry": {
+    "en": "Retry",
+    "km": "ព្យាយាមម្តងទៀត"
+  },
+  "certificates.staleNote": {
+    "en": "Showing saved certificates from {{date}}",
+    "km": "កំពុងបង្ហាញវិញ្ញាបនបត្រដែលបានរក្សាទុកពី {{date}}"
+  },
+  "certificates.miniTitle": {
+    "en": "Certificate of Completion",
+    "km": "វិញ្ញាបនបត្របញ្ជាក់ការបញ្ចប់"
+  },
+  "certificates.scopeProgramme": {
+    "en": "Programme",
+    "km": "កម្មវិធីសិក្សា"
+  },
+  "certificates.scopeModule": {
+    "en": "Module",
+    "km": "ម៉ូឌុល"
+  },
+  "certificates.scopeGrade": {
+    "en": "Grade",
+    "km": "ថ្នាក់"
+  },
+  "certificates.issuedLine": {
+    "en": "{{scope}} · Issued {{date}}",
+    "km": "{{scope}} · ចេញនៅថ្ងៃទី {{date}}"
+  },
+  "certificates.issuedNoDate": {
+    "en": "{{scope}} · Issued",
+    "km": "{{scope}} · បានចេញហើយ"
+  },
+  "certificates.notYetLine": {
+    "en": "{{scope}} · not yet",
+    "km": "{{scope}} · មិនទាន់ទទួលបាន"
+  },
+  "certificates.open": {
+    "en": "Open certificate",
+    "km": "បើកមើលវិញ្ញាបនបត្រ"
+  },
+  "certificates.openHint": {
+    "en": "Opens the certificate",
+    "km": "បើកមើលវិញ្ញាបនបត្រ"
+  },
+  "certificates.a11yIssued": {
+    "en": "Certificate issued",
+    "km": "បានចេញវិញ្ញាបនបត្រហើយ"
+  },
+  "certificates.a11yNotYet": {
+    "en": "Not earned yet",
+    "km": "មិនទាន់ទទួលបាន"
+  },
+  "certificates.stillToDo": {
+    "en": "Still to do: {{quiz}} (best {{best}}%, needs {{needs}}%)",
+    "km": "ត្រូវធ្វើទៀត៖ {{quiz}} (ពិន្ទុខ្ពស់បំផុត {{best}}% · ត្រូវការ {{needs}}%)"
+  },
+  "certificates.notTaken": {
+    "en": "{{quiz}}: not taken yet",
+    "km": "{{quiz}}៖ មិនទាន់ធ្វើនៅឡើយ"
+  },
+  "certificates.unverified": {
+    "en": "{{quiz}}: your pass wasn't checked by the server — take it again to count",
+    "km": "{{quiz}}៖ ប្រព័ន្ធមិនបានផ្ទៀងផ្ទាត់លទ្ធផលជាប់របស់អ្នកទេ។ សូមធ្វើម្តងទៀត ដើម្បីឱ្យបានរាប់បញ្ចូល។"
+  },
+  "certificates.ready": {
+    "en": "Ready — your organisation will issue it",
+    "km": "រួចរាល់ហើយ។ ស្ថាប័នរបស់អ្នកនឹងចេញវិញ្ញាបនបត្រនេះ។"
+  },
+  "certificates.noQuizzes": {
+    "en": "No quizzes yet",
+    "km": "មិនទាន់មានតេស្តនៅឡើយ"
+  },
+  "certificates.andMore": {
+    "en": "and {{n}} more",
+    "km": "និង {{n}} ទៀត"
+  },
+  "certificates.notFound": {
+    "en": "This certificate isn't available.",
+    "km": "មិនអាចបង្ហាញវិញ្ញាបនបត្រនេះបានទេ។"
+  },
+  "certificates.labelName": {
+    "en": "Name",
+    "km": "ឈ្មោះ"
+  },
+  "certificates.labelProgramme": {
+    "en": "Programme",
+    "km": "កម្មវិធីសិក្សា"
+  },
+  "certificates.labelIssued": {
+    "en": "Issued",
+    "km": "កាលបរិច្ឆេទចេញ"
+  },
+  "certificates.labelCode": {
+    "en": "Code",
+    "km": "លេខកូដ"
+  },
+  "certificates.savePdf": {
+    "en": "Save PDF",
+    "km": "រក្សាទុក PDF"
+  },
+  "certificates.shareLink": {
+    "en": "Share link",
+    "km": "ចែករំលែកតំណភ្ជាប់"
+  },
+  "certificates.noteOffline": {
+    "en": "Connect to the internet to save or share",
+    "km": "សូមភ្ជាប់អ៊ីនធឺណិត ដើម្បីរក្សាទុក ឬចែករំលែក"
+  },
+  "certificates.noteNoLink": {
+    "en": "Your organisation hasn't set up certificate links yet",
+    "km": "ស្ថាប័នរបស់អ្នកមិនទាន់បានរៀបចំតំណភ្ជាប់វិញ្ញាបនបត្រនៅឡើយទេ"
+  },
+  "certificates.shareFailed": {
+    "en": "Couldn't open sharing. Try again.",
+    "km": "មិនអាចចែករំលែកបានទេ។ សូមព្យាយាមម្តងទៀត។"
+  },
+  "certificates.readyLine": {
+    "en": "{{scope}} · ready to issue",
+    "km": "{{scope}} · រួចរាល់ រង់ចាំចេញវិញ្ញាបនបត្រ"
+  },
+  "certificates.labelClass": {
+    "en": "Cohort",
+    "km": "ជំនាន់"
+  },
+  "certificates.linkCopied": {
+    "en": "Link copied",
+    "km": "បានចម្លងតំណភ្ជាប់"
+  }
+}
