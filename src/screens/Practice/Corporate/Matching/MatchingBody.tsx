@@ -40,6 +40,7 @@ import {
   promptVisual,
   slotA11yLabel,
   slotState,
+  stackPlacedPicture,
   Tr,
 } from '../matchingLogic';
 import type { QuestionBodyProps } from '../types';
@@ -76,6 +77,7 @@ export default function MatchingBody({
   const small = useSmallText();
   const scale = useKitScale();
   const chipWidth = bankPictureWidth(scale, layout?.availableWidth);
+  const stacked = stackPlacedPicture(scale, layout?.availableWidth);
 
   const questionOptions = useMemo(
     () => _.get(question, 'questionobject.questionoptions', []) as QuestionOption[],
@@ -201,6 +203,7 @@ export default function MatchingBody({
                 drawn={drawn}
                 lifted={lifted}
                 locked={locked}
+                stacked={stacked}
                 onPress={dnd.guardPress(() => setTap(s => pressSlot(s, slotId)))}
               />
             </DropTarget>
@@ -320,6 +323,7 @@ function MatchRow({
   drawn,
   lifted,
   locked,
+  stacked,
   onPress,
 }: {
   option: QuestionOption;
@@ -335,6 +339,8 @@ function MatchRow({
   /** Its chip is the one being dragged. */
   lifted: boolean;
   locked: boolean;
+  /** A picture answer's words go under the picture. */
+  stacked: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -453,6 +459,7 @@ function MatchRow({
                 label={answerLabelText}
                 source={answerSrc}
                 showTakeBack={!locked}
+                stacked={stacked}
               />
             ) : (
               <Slot
@@ -504,12 +511,15 @@ function PlacedPicture({
   label,
   source,
   showTakeBack,
+  stacked,
 }: {
   state: MatchSlotState;
   label: string;
   source: string;
   /** Draw the ✕ cue (the parent Pressable is what takes the touch). */
   showTakeBack?: boolean;
+  /** The words under the picture and its mark, not beside them. */
+  stacked: boolean;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -519,11 +529,51 @@ function PlacedPicture({
   const frame = slotFrame(theme.colors, state as 'filled');
   const slot = useOptionImageSlot(source, label);
   const result = state === 'correct' || state === 'incorrect';
+  const picture = (
+    <OptionImage
+      source={source}
+      label={label}
+      slot={slot}
+      style={{ width: px(PICTURE), height: px(PICTURE), borderRadius: theme.radii.imageWell }}
+      contentFit="cover"
+    />
+  );
+  const words = (
+    <Text
+      style={{
+        flexShrink: 1,
+        flexGrow: stacked ? 0 : 1,
+        textAlign: stacked ? 'center' : undefined,
+        fontFamily: tile.fontFamily,
+        fontSize: px(15),
+        lineHeight: px(tile.km ? 26 : 22),
+        color: frame.textColor,
+      }}>
+      {slot.showPlaceholder ? '' : label}
+    </Text>
+  );
+  const mark = result ? (
+    <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={px(18)} />
+  ) : showTakeBack ? (
+    <View
+      style={[
+        styles.cue,
+        {
+          width: px(24),
+          height: px(24),
+          borderRadius: px(24) / 2,
+          backgroundColor: theme.colors.surfaceVariant,
+        },
+      ]}>
+      <CrossGlyph color={theme.colors.onSurfaceVariant} size={px(12)} />
+    </View>
+  ) : null;
   const body = (
     <View
       style={{
         flex: 1,
-        flexDirection: 'row',
+        flexDirection: stacked ? 'column' : 'row',
+        justifyContent: stacked ? 'center' : undefined,
         alignItems: 'center',
         columnGap: 8,
         minHeight: px(48),
@@ -533,40 +583,21 @@ function PlacedPicture({
         borderColor: frame.borderColor,
         backgroundColor: frame.backgroundColor,
       }}>
-      <OptionImage
-        source={source}
-        label={label}
-        slot={slot}
-        style={{ width: px(PICTURE), height: px(PICTURE), borderRadius: theme.radii.imageWell }}
-        contentFit="cover"
-      />
-      <Text
-        style={{
-          flexShrink: 1,
-          flexGrow: 1,
-          fontFamily: tile.fontFamily,
-          fontSize: px(15),
-          lineHeight: px(tile.km ? 26 : 22),
-          color: frame.textColor,
-        }}>
-        {slot.showPlaceholder ? '' : label}
-      </Text>
-      {result ? (
-        <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={px(18)} />
-      ) : showTakeBack ? (
-        <View
-          style={[
-            styles.cue,
-            {
-              width: px(24),
-              height: px(24),
-              borderRadius: px(24) / 2,
-              backgroundColor: theme.colors.surfaceVariant,
-            },
-          ]}>
-          <CrossGlyph color={theme.colors.onSurfaceVariant} size={px(12)} />
-        </View>
-      ) : null}
+      {stacked ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
+            {picture}
+            {mark}
+          </View>
+          {words}
+        </>
+      ) : (
+        <>
+          {picture}
+          {words}
+          {mark}
+        </>
+      )}
     </View>
   );
   // Drawn only: the parent Pressable is the one stop, so this is neither

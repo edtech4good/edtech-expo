@@ -344,6 +344,17 @@ export function instructionText(
 export const BANK_PICTURE_WIDTH = 150;
 
 /**
+ * At a larger kit scale a phone's slot is too narrow for a picture, its words
+ * and the mark side by side (a word would break in the middle), so the words
+ * go under the picture there. At scale 1 the slot keeps one line.
+ */
+export const STACKED_SLOT_BELOW = 480;
+
+export function stackPlacedPicture(scale: number, availableWidth: number | undefined): boolean {
+  return scale !== 1 && availableWidth !== undefined && availableWidth < STACKED_SLOT_BELOW;
+}
+
+/**
  * The width of a picture answer in the bank: 150, or at a larger kit scale that
  * much scaled but no wider than half the bank, so two still sit side by side on
  * a phone. `availableWidth` is the shell's measured width, unknown on the first

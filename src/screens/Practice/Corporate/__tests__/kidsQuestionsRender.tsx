@@ -19,7 +19,7 @@ import { KitScaleContext } from '../../../../components/kit/kitText';
 import { captionRowHeight } from '../../../../components/kit/compactTile';
 import { imageOrderingLayout, TILE_CHROME, tileChrome } from '../ImageOrdering/imageOrderingLayout';
 import { CARD_CAPTION, cardCaption, planHeight, planImageGrid, planWidth } from '../imageChoice/imageChoiceLogic';
-import { bankPictureWidth } from '../matchingLogic';
+import { bankPictureWidth, stackPlacedPicture } from '../matchingLogic';
 import { kitScaleFor } from '../shellLayout';
 
 extra['react-native-safe-area-context'] = { __esModule: true, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
@@ -153,6 +153,34 @@ check('Khmer line height is at least 1.5 times the text, at every scale', () => 
       }
     }
   }
+});
+
+// The box holding a placed picture answer, after a tap on the chip and its slot.
+function placedPictureBox(scale: number, availableWidth: number) {
+  const Matching = require('../Matching/MatchingBody').default;
+  const q = question([
+    opt('m1', 'ឆ្មា', { questionassociate: { questionassociatetext: '', questionassociatefile: img } }),
+    opt('m2', 'ឆ្កែ', { questionassociate: { questionassociatetext: 'មួក', questionassociatefile: null } }),
+  ]);
+  const layout = { availableWidth, availableHeight: 500, compact: false };
+  const r = render(h(KitScaleContext.Provider, { value: scale }, h(Matching, { ...body, showAnswer: true, layout, question: q })));
+  const thumbs = r.root.findAll((x: any) => x.type === 'img');
+  assert.equal(thumbs.length, 1, 'the revealed picture answer');
+  let node = thumbs[0].parent;
+  while (node && !(node.type === RN.View && RN.StyleSheet.flatten(node.props.style)?.borderRadius === 12)) node = node.parent;
+  const direction = RN.StyleSheet.flatten(node!.props.style).flexDirection;
+  r.unmount();
+  return direction;
+}
+
+check('matching: on a phone at a larger scale a picture answer has its words under it', () => {
+  assert.equal(stackPlacedPicture(1, 300), false);
+  assert.equal(stackPlacedPicture(1.2, 328), true);
+  assert.equal(stackPlacedPicture(1.35, 720), false);
+  assert.equal(stackPlacedPicture(1.2, undefined), false);
+  assert.equal(placedPictureBox(1.2, 328), 'column');
+  assert.equal(placedPictureBox(1, 328), 'row');
+  assert.equal(placedPictureBox(1.35, 720), 'row');
 });
 
 // ---- the shell --------------------------------------------------------------
