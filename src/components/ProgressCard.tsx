@@ -102,7 +102,6 @@ export default function ProgressCard({
       />
       <View style={{ flex: 1, padding }}>
         <Text
-          numberOfLines={3}
           style={{
             fontFamily: titleType.fontFamily,
             fontSize: titleType.fontSize,
@@ -115,6 +114,7 @@ export default function ProgressCard({
           <Text
             numberOfLines={2}
             style={{
+              marginTop: theme.layouts.tiny,
               fontFamily: descriptionType.fontFamily,
               fontSize: descriptionType.fontSize,
               lineHeight: descriptionType.lineHeight,

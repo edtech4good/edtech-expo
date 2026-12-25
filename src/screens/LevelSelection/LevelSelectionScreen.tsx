@@ -19,7 +19,7 @@ import {
   FlatList,
   Text,
   View,
-  } from 'react-native';
+} from 'react-native';
 import { Image } from 'expo-image';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import {

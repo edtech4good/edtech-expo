@@ -109,7 +109,6 @@ export default function DashboardCard({
       />
       <SizedBox.Large height />
       <Text
-        numberOfLines={phone ? 3 : undefined}
         style={{
           fontFamily: titleType.fontFamily,
           fontSize: titleType.fontSize,
@@ -123,6 +122,7 @@ export default function DashboardCard({
       <Text
         numberOfLines={2}
         style={{
+          marginTop: theme.layouts.tiny,
           fontFamily: bodyType.fontFamily,
           fontSize: bodyType.fontSize,
           lineHeight: bodyType.lineHeight,

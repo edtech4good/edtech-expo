@@ -171,10 +171,17 @@ check('progress card: descriptionLanguage picks the Khmer font and leading for t
   assert.equal(km.lineHeight, '28px');
   assert.equal(textStyle(progressCard({ description: DESCRIPTION }), DESCRIPTION).fontFamily, 'PoppinsRegular');
 });
-check('progress card: the title takes 3 lines at most, the description 2', () => {
+check('progress card: the name has no line limit, so it is never cut', () => {
+  for (const w of [360, 768, 1280]) {
+    width = w;
+    assert.equal(lineLimit(progressCard(), 'Shapes around us.'), undefined, `at ${w}`);
+  }
+  width = 390;
+});
+check('progress card: the description takes 2 lines, 4px under the name', () => {
   const r = progressCard();
-  assert.equal(lineLimit(r, 'Shapes around us.'), 3);
   assert.equal(lineLimit(r, 'Circles and squares។'), 2);
+  assert.equal(textStyle(r, 'Circles and squares។').marginTop, '4px');
 });
 check('progress card: an empty description is left out', () => {
   const r = progressCard({ description: '' });
@@ -237,14 +244,20 @@ check('dashboard card: descriptionLanguage picks the Khmer font and leading, at 
   }
   width = 390;
 });
-check('dashboard card: the title takes 3 lines on a phone and all it needs from 768; the description 2', () => {
-  const r = dashboardCard();
-  assert.equal(lineLimit(r, 'Numbers'), 3);
-  assert.equal(lineLimit(r, 'Counting to ten.'), 2);
-  width = 768;
-  const wide = dashboardCard();
-  assert.equal(lineLimit(wide, 'Numbers'), undefined);
-  assert.equal(lineLimit(wide, 'Counting to ten.'), 2);
+check('dashboard card: the name has no line limit, so it is never cut', () => {
+  for (const w of [360, 768, 1280]) {
+    width = w;
+    assert.equal(lineLimit(dashboardCard(), 'Numbers'), undefined, `at ${w}`);
+  }
+  width = 390;
+});
+check('dashboard card: the description takes 2 lines, 4px under the name', () => {
+  for (const w of [390, 768]) {
+    width = w;
+    const r = dashboardCard();
+    assert.equal(lineLimit(r, 'Counting to ten.'), 2);
+    assert.equal(textStyle(r, 'Counting to ten.').marginTop, '4px');
+  }
   width = 390;
 });
 check('dashboard card: the title and description are ink, and the pictures are hidden', () => {
