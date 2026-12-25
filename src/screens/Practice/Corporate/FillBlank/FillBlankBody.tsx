@@ -115,6 +115,8 @@ export default function FillBlankBody({
   // Each bank word's size as last laid out. A long word wraps in its tile;
   // once placed, its ghost and the copy under the finger keep that shape.
   const tileSizes = useRef(new Map<string, TileSize>()).current;
+  // And each blank's width: a copy dragged out of one is as wide as it.
+  const blankWidths = useRef(new Map<number, number>()).current;
 
   // ---- Drag. Draggable ids: `bank:<tile>` and `blank:<index>`; target ids:
   // `blank:<index>` and `bank`.
@@ -181,8 +183,9 @@ export default function FillBlankBody({
           ? id.slice(5)
           : (view.filled[Number(id.slice(6))] ?? '');
         const tile = tileById.get(tileId);
+        const blankWidth = id.startsWith('blank:') ? blankWidths.get(Number(id.slice(6))) : undefined;
         return tile ? (
-          <View style={{ maxWidth: liftedWidth(tileSizes.get(tileId)), transform: [{ rotate: '-3deg' }] }}>
+          <View style={{ maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
             <MovableTile label={tile.questionoptiontext} state="dragging" />
           </View>
         ) : null;
@@ -256,6 +259,7 @@ export default function FillBlankBody({
                       lifted={dragging?.id === `blank:${piece.index}`}
                       draggable={canDrag && view.filled[piece.index] !== null}
                       locked={locked}
+                      onWidth={width => blankWidths.set(piece.index, width)}
                       onPress={dnd.guardPress(() => setState(s => tapBlank(s, piece.index)))}
                     />
                   ),
@@ -319,9 +323,13 @@ interface TileSize {
   height: number;
 }
 
-/** The widest the copy under the finger may be: its bank tile, plus the thicker border's rounding. */
-function liftedWidth(size: TileSize | undefined): number | undefined {
-  return size ? size.width + 2 : undefined;
+/**
+ * The widest the copy under the finger may be: its bank tile, plus the
+ * thicker border's rounding. A copy out of a blank may also be as wide as
+ * the blank, as it was before there was a limit.
+ */
+function liftedWidth(size: TileSize | undefined, blankWidth = 0): number | undefined {
+  return size ? Math.max(size.width + 2, blankWidth) : undefined;
 }
 
 function parseTarget(target: string | null): BlankDropTo {
@@ -339,6 +347,7 @@ function BlankSlot({
   lifted,
   draggable,
   locked,
+  onWidth,
   onPress,
 }: {
   index: number;
@@ -350,6 +359,7 @@ function BlankSlot({
   lifted: boolean;
   draggable: boolean;
   locked: boolean;
+  onWidth: (width: number) => void;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -362,7 +372,9 @@ function BlankSlot({
       {/* A placed word can be dragged out. Draggable adds no element a
           screen reader or the keyboard reaches: the Slot stays the control. */}
       <Draggable id={`blank:${index}`} enabled={draggable}>
-        <View style={lifted ? styles.hidden : undefined}>
+        <View
+          style={lifted ? styles.hidden : undefined}
+          onLayout={e => onWidth(e.nativeEvent.layout.width)}>
           <Slot
             testID={`fill-blank-${index}`}
             variant="blank"

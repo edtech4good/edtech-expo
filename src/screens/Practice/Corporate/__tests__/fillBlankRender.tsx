@@ -218,6 +218,16 @@ function main() {
     tap(r, 'fill-tile-in');
     assert.equal(ghostHeight(), 48);
     assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
+    // A short word in a wider blank: the copy may still be as wide as the blank.
+    const blankLaidOut = (width: number) => {
+      const wrapper = r.root
+        .findAll(n => n.type === View && typeof n.props.onLayout === 'function' && n.findAll(c => c.props?.testID === 'fill-blank-0').length > 0)
+        .pop()!;
+      act(() => wrapper.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } }));
+    };
+    blankLaidOut(150);
+    assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 150);
+    blankLaidOut(96);
     // Wrapped onto three lines: the ghost is that tall.
     tap(r, 'fill-blank-0');
     laidOut(320, 112);
