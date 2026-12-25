@@ -1,6 +1,7 @@
 /**
  * WCAG contrast of the colour pairs the kit draws, computed from the real
- * corporate tokens (not copied hex). Text needs 4.5:1; borders, icons and
+ * tokens of both designs (not copied hex), plus the pairs only the kids
+ * design draws. Text needs 4.5:1; borders, icons and
  * glyphs that identify a control or a state need 3:1 (1.4.11). Tints are
  * composited on white first, as in the design page's contrast table.
  *
@@ -44,11 +45,16 @@ function over(fg: string, alpha: number, bg: string): string {
   );
 }
 
-const mint = over(C.success, CORRECT_TINT_ALPHA, C.surface);
-const orange = over(C.error, INCORRECT_TINT_ALPHA, C.surface);
+const tints = (colors: typeof C) => ({
+  mint: over(colors.success, CORRECT_TINT_ALPHA, colors.surface),
+  orange: over(colors.error, INCORRECT_TINT_ALPHA, colors.surface),
+});
 
 // [name, foreground, background, minimum]
-const PAIRS: Array<[string, string, string, number]> = [
+type Pair = [string, string, string, number];
+const kitPairs = (C: typeof corporate.colors): Pair[] => {
+  const { mint, orange } = tints(C);
+  return [
   ['Tile text on white', C.onBackground, C.surface, 4.5],
   ['Picked text on picked fill', C.primaryDark, C.primaryLight, 4.5],
   ['Picked border (UI) on white', C.primary, C.surface, 3],
@@ -72,16 +78,42 @@ const PAIRS: Array<[string, string, string, number]> = [
   ['Tile text on orange tint', C.onBackground, orange, 4.5],
   ['Selected option text on white (MCQ fix)', C.selectionText, C.surface, 4.5],
   ['Selection ring (UI) on white', C.selection, C.surface, 3],
+  ];
+};
+
+const K = kids.colors;
+/** The warning banner's tint: the warning colour at 18% over the page. */
+const banner = over(K.warning, 0.18, K.background);
+const KIDS_PAIRS: Pair[] = [
+  ['Muted text on the page', K.onSurfaceVariant, K.background, 4.5],
+  ['Muted text on the variant surface', K.onSurfaceVariant, K.surfaceVariant, 4.5],
+  ...K.cards.map((card, i): Pair => [`Muted text on card ${i}`, K.onSurfaceVariant, card.light, 4.5]),
+  ...K.cards.map((card, i): Pair => [`Ink on card panel ${i}`, K.onSurface, card.primary, 4.5]),
+  ['Placeholder text on white', K.placeholder, K.surface, 4.5],
+  ['White on the error fill', K.onPrimary, K.error, 4.5],
+  ['White on the lesson chip', K.onPrimary, K.lessonChip, 4.5],
+  ['Warning text on white', K.warningText, K.surface, 4.5],
+  ['Warning text on the banner tint', K.warningText, banner, 4.5],
+  ['Progress fill (UI) on its track', K.success, K.progressTrack, 3],
+  ['Progress bar fill (UI) on its track', K[kids.progressBar.fill], K[kids.progressBar.track], 3],
+  ['Progress bar edge (UI) on white', K[kids.progressBar.outline], K.surface, 3],
+  ['Progress bar edge (UI) on the page', K[kids.progressBar.outline], K.background, 3],
 ];
 
-for (const [name, fg, bg, min] of PAIRS) {
-  const r = ratio(fg, bg);
-  assert.ok(r >= min, `${name}: ${fg} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
-  console.log(`ok  ${r.toFixed(2)}:1 (min ${min})  ${name}`);
+for (const [theme, pairs] of [
+  ['corporate', kitPairs(corporate.colors)],
+  ['kids', kitPairs(kids.colors)],
+  ['kids only', KIDS_PAIRS],
+] as const) {
+  for (const [name, fg, bg, min] of pairs) {
+    const r = ratio(fg, bg);
+    assert.ok(r >= min, `${theme}, ${name}: ${fg} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1`);
+    console.log(`ok  ${r.toFixed(2)}:1 (min ${min})  ${theme}: ${name}`);
+  }
 }
 
 // The tint case that needed a new token: plain `error` misses 4.5 there.
-assert.ok(ratio(C.error, orange) < 4.5, 'error on the orange tint should be under 4.5 (that is why errorText exists)');
+assert.ok(ratio(C.error, tints(C).orange) < 4.5, 'error on the orange tint should be under 4.5 (that is why errorText exists)');
 
 // The MCQ fix, stated as numbers.
 const before = ratio('#078A95', C.surface);

@@ -23,9 +23,13 @@ export default function ProgressBar({
 }: ProgressBarProps) {
   const theme = useTheme();
   const clamped = Math.min(1, Math.max(0, progress));
-  const resolvedHeight = height ?? (variant === 'quiz' ? 4 : 6);
+  const look = theme.progressBar;
+  const resolvedHeight = height ?? (variant === 'quiz' ? 4 : look.height);
+  const outlineWidth = variant === 'quiz' ? 0 : look.outlineWidth;
   const fillColor =
-    variant === 'quiz' ? theme.colors.primary : theme.colors.success;
+    variant === 'quiz' ? theme.colors.primary : theme.colors[look.fill];
+  // The fill sits inside the edge, where there is one.
+  const fillHeight = resolvedHeight - 2 * outlineWidth;
 
   const widthValue = useSharedValue(clamped);
 
@@ -49,18 +53,20 @@ export default function ProgressBar({
         height: resolvedHeight,
         width: '100%',
         borderRadius: theme.radii.pill,
-        // The quiz variant keeps the hairline `divider` track because its blue
-        // fill would be ~1.4:1 against the darker `progressTrack` slate.
+        // The default variant takes its look from the theme. The quiz variant
+        // keeps the hairline `divider` track because its blue fill would be
+        // ~1.4:1 against the darker `progressTrack` slate.
         backgroundColor:
-          variant === 'quiz'
-            ? theme.colors.divider
-            : theme.colors.progressTrack,
+          variant === 'quiz' ? theme.colors.divider : theme.colors[look.track],
         overflow: 'hidden',
+        ...(outlineWidth > 0
+          ? { borderWidth: outlineWidth, borderColor: theme.colors[look.outline] }
+          : null),
       }}>
       <Animated.View
         style={[
           {
-            height: resolvedHeight,
+            height: fillHeight,
             borderRadius: theme.radii.pill,
             backgroundColor: fillColor,
           },

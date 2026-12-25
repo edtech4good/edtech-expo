@@ -29,6 +29,20 @@ export function navShellFor(input: {
 }
 
 /**
+ * Whether the kids design sets its text at tablet sizes: a window at least
+ * `defaultMinWidth` wide that is not a phone. A phone turned sideways for a
+ * full-screen video is that wide and stays a phone. (Corporate goes by its
+ * permanent nav instead, see useNavShell.)
+ */
+export function kidsUsesTabletType(input: {
+  width: number;
+  isPhone: boolean;
+  defaultMinWidth: number;
+}): boolean {
+  return !input.isPhone && input.width >= input.defaultMinWidth;
+}
+
+/**
  * While a lesson's video screen is mounted (full screen or not) the shell is
  * frozen at the value it had when the lesson opened: turning a phone (or
  * resizing a browser) across the rail threshold would otherwise swap Tabs for

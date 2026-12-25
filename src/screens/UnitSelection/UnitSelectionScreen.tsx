@@ -5,14 +5,15 @@ import {
   ProgressCard,
   SizedBox,
 } from '@/components';
+import useKidsGrid from '@/components/useKidsGrid';
 import { useEffect } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
 import { UnitCardColors } from '@/constants';
-import { FlatList, useWindowDimensions } from 'react-native';
+import { FlatList } from 'react-native';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
-import { useBreakpoint, useDesign, useProgressSummary } from '@/services';
+import { useDesign, useProgressSummary } from '@/services';
 import {
   Redirect,
   router,
@@ -76,15 +77,7 @@ export default function UnitSelectionScreen() {
     '';
   const { fetch, units, selectUnit, clear, unavailable } = useUnit(gradeId);
 
-  const { width } = useWindowDimensions();
-  const numOfColumn = useBreakpoint({
-    mobile: 2,
-    tablet: 3,
-    phablet: 2,
-    desktop: Math.floor(
-      (width - theme.layouts.large) / (395 + theme.layouts.large),
-    ),
-  });
+  const numOfColumn = useKidsGrid('progress').columns;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.unit.header') });

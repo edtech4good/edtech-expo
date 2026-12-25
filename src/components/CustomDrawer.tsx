@@ -2,148 +2,214 @@ import { MaterialIcons } from '@expo/vector-icons';
 import {
   DrawerContentComponentProps,
   DrawerContentScrollView,
+  useDrawerStatus,
 } from '@react-navigation/drawer';
-import { Image } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  ViewStyle,
+} from 'react-native';
 import { useTheme } from 'styled-components/native';
-import BaseButton from './buttons/BaseButton';
 import SizedBox from './layouts/SizedBox';
-import Column from './layouts/Column';
 import { Images } from '@/assets_edtech';
-import H5 from './texts/H5';
-import H4 from './texts/H4';
-import H6 from './texts/H6';
-import { router } from 'expo-router';
-import { useAuth, useSyncContent } from '@/services';
+import { router, usePathname } from 'expo-router';
+import {
+  useAuth,
+  useFont,
+  useSyncContent,
+  useTypeRole,
+} from '@/services';
 import { useTranslation } from 'react-i18next';
-import { useMemo } from 'react';
-import _ from 'lodash';
-import { studentNavItems, teacherNavItems } from '@/constants';
+import {
+  drawerNavItems,
+  isNavItemCurrent,
+  NavItem,
+} from '@/constants/NavItems';
+import useConfirmedLogout from './ui/LogoutConfirm';
+import { cardLabel } from './cardLabel';
+import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
 
-interface DrawerItemProps {
-  title: string;
-  icon: string;
-  url?: string;
-  index?: number;
-  onPress?: () => void;
+// Learners reach this drawer in the kids design only; teachers in both
+// designs. It returns an element because teacher/_layout.tsx calls it as a
+// plain function, and the menu's hooks need a component of their own.
+export default function CustomDrawer(props: DrawerContentComponentProps) {
+  return <KidsDrawer {...props} />;
 }
 
-export default function CustomDrawer(props: DrawerContentComponentProps) {
+function KidsDrawerRow({
+  item,
+  label,
+  current,
+  onPress,
+}: {
+  item: Pick<NavItem, 'icon'>;
+  label: string;
+  current?: boolean;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const type = useTypeRole('cardTitle');
+  const boldFont = useFont('bold');
+  const semiFont = useFont('semi');
+  const color = current
+    ? theme.colors.onSurface
+    : theme.colors.onSurfaceVariant;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // The logout row is not a page, so it has no selected state.
+      accessibilityState={
+        current === undefined ? undefined : { selected: current }
+      }
+      // What a web screen reader is told.
+      {...(current ? ({ 'aria-current': 'page' } as object) : null)}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        minHeight: theme.layouts.defaultComponentSize,
+        paddingHorizontal: theme.layouts.xlarge,
+        paddingVertical: theme.layouts.pageVerticalPadding,
+        gap: theme.layouts.large,
+        backgroundColor: current ? theme.colors.primaryLight : 'transparent',
+        // The bar is there on every row, so the text does not shift.
+        borderLeftWidth: 4,
+        borderLeftColor: current ? theme.colors.primary : 'transparent',
+      }}>
+      <View {...HIDE_FROM_SCREEN_READERS}>
+        <MaterialIcons
+          name={item.icon as keyof typeof MaterialIcons.glyphMap}
+          size={theme.fontSizes.h4}
+          color={color}
+        />
+      </View>
+      <Text
+        style={{
+          flex: 1,
+          fontFamily: current ? boldFont : semiFont,
+          fontSize: type.fontSize,
+          lineHeight: type.lineHeight,
+          color,
+        }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * What keeps a closed menu out of reach: it is only parked off screen, so
+ * without this the keyboard (web) and the screen reader still walk into it.
+ */
+function closedMenuProps(closed: boolean) {
+  if (Platform.OS === 'web')
+    return {
+      style: {
+        flex: 1,
+        visibility: closed ? 'hidden' : 'visible',
+      } as unknown as ViewStyle,
+    };
+  return {
+    style: { flex: 1 },
+    importantForAccessibility: closed
+      ? ('no-hide-descendants' as const)
+      : ('auto' as const),
+    accessibilityElementsHidden: closed,
+  };
+}
+
+function KidsDrawer(_props: DrawerContentComponentProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { profile, logout } = useAuth();
+  const { profile } = useAuth();
   const { downloadContentFromRpi } = useSyncContent();
+  const { requestLogout, logoutDialog } = useConfirmedLogout();
+  const pathname = usePathname();
+  const closed = useDrawerStatus() === 'closed';
+  const nameType = useTypeRole('cardTitle');
+  const idType = useTypeRole('body');
+  const nameFont = useFont('bold');
+  const idFont = useFont('semi');
 
-  const drawerContentList = useMemo(
-    () =>
-      profile?.schooluserrole === 4
-        ? studentNavItems
-        : teacherNavItems,
-    [profile],
-  );
-
-  const handleDrawerPress = (url: string) => {
-    if (url.includes('downloadRpi')) {
-      downloadContentFromRpi();
-    } else router.navigate(url);
-  };
-
-  const handleLogOut = () => {
-    // router.replace('/login');
-    logout();
-  };
-
-  const renderDrawerItem = ({
-    icon,
-    title,
-    url,
-    index,
-    onPress,
-  }: DrawerItemProps) => {
-    return (
-      <BaseButton
-        key={title}
-        paddingHorizontal={theme.layouts.pageHorizontalPadding}
-        paddingVertical={theme.layouts.pageVerticalPadding}
-        justifyContent="flex-start"
-        alignItems="center"
-        // style={drawerItemAdditionalStyle}
-        style={{
-          minHeight: theme.layouts.defaultComponentSize,
-        }}
-        onPress={onPress}>
-        <SizedBox.Large width />
-        <MaterialIcons
-          name={icon}
-          size={theme.fontSizes.h4}
-          color={theme.colors.onSurfaceVariant}
-        />
-        <SizedBox.Large width />
-        <H5
-          color={theme.colors.onSurfaceVariant}
-          fontWeight="semi"
-          textVerticalAlign="bottom">
-          {title}
-        </H5>
-      </BaseButton>
-    );
-  };
-
-  const renderDrawerContentList = () => {
-    return _.map(drawerContentList, dcl =>
-      renderDrawerItem({
-        icon: dcl.icon,
-        title: t(`${dcl.title}`),
-        url: dcl.url,
-        onPress: () => handleDrawerPress(dcl.route),
-      }),
-    );
-  };
-
-  const renderProfile = () => {
-    return (
-      <Column
-        backgroundColor={theme.colors.primaryLight}
-        justifyContent="center"
-        alignItems="center"
-        paddingTop={theme.layouts.large}
-        paddingBottom={theme.layouts.large}>
-        <SizedBox.Large height />
-        <Image source={Images.SampleProfile} />
-        <SizedBox.Large height />
-        <H4 color={theme.colors.onSurface} fontWeight="bold">
-          {`${profile?.studentfirstname} ${profile?.studentlastname}`}
-        </H4>
-        <H6 color={theme.colors.onSurfaceVariant} fontWeight="semi">
-          {`${t('screen.profile.studentIdLabel')}: ${profile?.schoolusername}`}
-        </H6>
-        <SizedBox.Large height />
-      </Column>
-    );
-  };
+  const items = drawerNavItems(profile?.schooluserrole);
+  const idLabel =
+    profile?.schooluserrole === 4
+      ? 'screen.profile.studentIdLabel'
+      : 'screen.profile.teacherIdLabel';
+  const name = [profile?.studentfirstname, profile?.studentlastname]
+    .filter(Boolean)
+    .join(' ');
+  const idLine = profile?.schoolusername
+    ? `${t(idLabel)}: ${profile.schoolusername}`
+    : '';
 
   return (
-    <DrawerContentScrollView>
-      {renderProfile()}
-      <SizedBox.Large height />
-      {/* {renderDrawerItem({
-        title: t('drawer.home'),
-        icon: 'home',
-        url: '/home/courses',
-        onPress: () => handleDrawerPress('/home/subjects'),
-      })}
-      {renderDrawerItem({
-        title: t('drawer.profile'),
-        icon: 'account-circle',
-        url: '/dashboard',
-        onPress: () => handleDrawerPress('/profile'),
-      })} */}
-      {renderDrawerContentList()}
-      {renderDrawerItem({
-        title: t('drawer.logout'),
-        icon: 'logout',
-        url: '/login',
-        onPress: handleLogOut,
-      })}
-    </DrawerContentScrollView>
+    <>
+      <View testID="kids-menu" {...closedMenuProps(closed)}>
+        <DrawerContentScrollView>
+          <View
+            accessible
+            accessibilityLabel={cardLabel(name, idLine)}
+            style={{
+              backgroundColor: theme.colors.primaryLight,
+              alignItems: 'center',
+              paddingVertical: theme.layouts.xlarge,
+              paddingHorizontal: theme.layouts.large,
+              gap: theme.layouts.small,
+            }}>
+            <Image {...DECORATIVE_IMAGE} source={Images.SampleProfile} />
+            {name ? (
+              <Text
+                style={{
+                  alignSelf: 'stretch',
+                  textAlign: 'center',
+                  fontFamily: nameFont,
+                  fontSize: nameType.fontSize,
+                  lineHeight: nameType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {name}
+              </Text>
+            ) : null}
+            {idLine ? (
+              <Text
+                style={{
+                  alignSelf: 'stretch',
+                  textAlign: 'center',
+                  fontFamily: idFont,
+                  fontSize: idType.fontSize,
+                  lineHeight: idType.lineHeight,
+                  color: theme.colors.onSurfaceVariant,
+                }}>
+                {idLine}
+              </Text>
+            ) : null}
+          </View>
+          <SizedBox.Large height />
+          {items.map(item => (
+            <KidsDrawerRow
+              key={item.title}
+              item={item}
+              label={t(item.title)}
+              current={isNavItemCurrent(item, pathname)}
+              onPress={() => {
+                if (item.route.includes('downloadRpi')) downloadContentFromRpi();
+                else router.navigate(item.route);
+              }}
+            />
+          ))}
+          <KidsDrawerRow
+            item={{ icon: 'logout' }}
+            label={t('drawer.logout')}
+            onPress={requestLogout}
+          />
+        </DrawerContentScrollView>
+      </View>
+      {logoutDialog}
+    </>
   );
 }

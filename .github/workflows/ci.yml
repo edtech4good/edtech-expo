@@ -115,6 +115,12 @@ jobs:
       - name: Profile date of birth (shows dateofbirth, not the join date)
         run: yarn test:profile
 
+      - name: Session rules (where a restored session belongs, how a session ends)
+        run: yarn test:session
+
+      - name: Tier chip (a long tier name fits the row, no clipping)
+        run: yarn test:tierchip
+
       - name: Curriculum card progress pill (contrast, no drop shadow)
         run: yarn test:cardpill
 
@@ -156,6 +162,12 @@ jobs:
 
       - name: Offline polish (video screen, queued lesson quiz badge, picture prefetch fallback)
         run: yarn test:offlinepolish
+
+      - name: Kids design foundations (card grid and cards, button props and shape, tablet type, progress bar)
+        run: yarn test:kidsfoundations
+
+      - name: Kids sign-in, menu, profile and dialogs
+        run: yarn test:kidsaccount
 
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export

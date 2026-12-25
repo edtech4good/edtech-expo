@@ -1,10 +1,11 @@
 import { useRef } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { navShellFor, resolveShell, NavShell } from '../navShell';
 import { useLessonMounted } from '../lessonMounted';
 import { useVideoFullScreen } from '../videoFullScreen';
-import useDeviceClass from './useDeviceClass';
+import useIsPhone from './useIsPhone';
+import useKidsTabletType from './useKidsTabletType';
 import useDesign from './useDesign';
 
 export type { NavShell };
@@ -30,6 +31,10 @@ export type { NavShell };
  * a permanent left nav" (and its width, or the tablet type scale) want
  * `hasPermanentNav`, which covers both the rail and the sidebar.
  *
+ * `usesTabletType` says which half of the type scale to read: corporate takes
+ * the tablet half with its permanent nav; the kids design, which has none,
+ * takes it on a wide window that is not a phone.
+ *
  * Centralizing this in one hook keeps app/(app)/(home)/_layout.tsx and
  * app/(app)/(home)/home/_layout.tsx (and any nested navigator that can be
  * mounted as a screen inside either) from computing the same breakpoint
@@ -42,15 +47,14 @@ export default function useNavShell(): {
   isTabs: boolean;
   isDrawer: boolean;
   hasPermanentNav: boolean;
+  usesTabletType: boolean;
 } {
   const { isCorporate } = useDesign();
   const { width } = useWindowDimensions();
   const theme = useTheme();
 
-  // Native only: on the web `screen` is whatever the browser reports (a test
-  // viewport is its own screen), so width alone keeps deciding there.
-  const { isPhone: isPhoneDevice } = useDeviceClass();
-  const isPhone = Platform.OS !== 'web' && isPhoneDevice;
+  const isPhone = useIsPhone();
+  const kidsTabletType = useKidsTabletType();
 
   const live = navShellFor({
     isCorporate,
@@ -77,6 +81,8 @@ export default function useNavShell(): {
   const isTabs = shell === 'tabs';
   const isDrawer = !isSidebar && !isRail && !isTabs;
   const hasPermanentNav = isSidebar || isRail;
+  const usesTabletType =
+    hasPermanentNav || (!isCorporate && kidsTabletType());
 
   return {
     shell,
@@ -85,5 +91,6 @@ export default function useNavShell(): {
     isTabs,
     isDrawer,
     hasPermanentNav,
+    usesTabletType,
   } as const;
 }

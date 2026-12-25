@@ -5,10 +5,7 @@ import {
   DefaultBackgroundImage,
   Expanded,
   EyebrowText,
-  FilledButton,
   FormAppTextField,
-  FormInput,
-  FormPassword,
   GenericModal,
   LayoutScrollView,
   PoweredBy,
@@ -22,7 +19,13 @@ import {
   getSelectedLanguage,
   SettingActions,
 } from '@/redux/slices';
-import { useAuth, useDesign, useFont, useSetting } from '@/services';
+import {
+  useAuth,
+  useDesign,
+  useFont,
+  useSetting,
+  useTypeRole,
+} from '@/services';
 import { isOnlineOnly } from '@/utils';
 import { useLocalSearchParams } from 'expo-router';
 import { loginErrorMessageKey } from './loginErrorMessage';
@@ -30,10 +33,20 @@ import _ from 'lodash';
 import { useEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Image, Platform, Pressable, Text, View } from 'react-native';
+import {
+  Image,
+  Platform,
+  Pressable,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
-import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
+import {
+  DECORATIVE_IMAGE,
+  HIDE_FROM_SCREEN_READERS,
+} from '@/components/ui/a11yHidden';
 
 // Corporate branch's language-switch face for "ភាសាខ្មែរ" — the corporate
 // Latin faces (Space Grotesk/Plus Jakarta) have no Khmer glyphs, same
@@ -43,12 +56,16 @@ const KHMER_LABEL_FONT_FAMILY = 'NotoSansKhmerSemiBold';
 // Handoff §1/v2.1: 44pt segmented English/ភាសាខ្មែរ switch, top-right,
 // active segment white on `#F4F6F9`. Replaces the old two-chip row.
 // role="radiogroup"/"radio" per the assignment's accessibility ask.
+// `large` is the kids size: 48 high segments, 16 text, the kids button's
+// corners, and an edge around the chosen one so it does not rest on colour.
 function LoginLanguageSwitch({
   selectedLanguage,
   onChangeLanguage,
+  large = false,
 }: {
   selectedLanguage: string;
   onChangeLanguage: (lng: string) => void;
+  large?: boolean;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -77,7 +94,7 @@ function LoginLanguageSwitch({
         flexDirection: 'row',
         padding: 3,
         gap: 2,
-        borderRadius: theme.radii.pill,
+        borderRadius: large ? theme.button.radius : theme.radii.pill,
         backgroundColor: theme.colors.surfaceVariant,
         minHeight: 44,
         alignItems: 'center',
@@ -90,13 +107,21 @@ function LoginLanguageSwitch({
             testID={segment.testID}
             accessibilityRole="radio"
             accessibilityState={{ checked: active, selected: active }}
+            // What a web screen reader is told.
+            aria-checked={active}
             accessibilityLabel={segment.label}
             hitSlop={{ top: 3, bottom: 3 }}
             onPress={() => onChangeLanguage(segment.code)}
             style={{
-              minHeight: 38,
+              minHeight: large ? 48 : 38,
               paddingHorizontal: 16,
-              borderRadius: theme.radii.pill,
+              borderRadius: large ? theme.button.radius : theme.radii.pill,
+              ...(large
+                ? {
+                    borderWidth: 2,
+                    borderColor: active ? theme.colors.primary : 'transparent',
+                  }
+                : null),
               justifyContent: 'center',
               alignItems: 'center',
               backgroundColor: active ? theme.colors.surface : 'transparent',
@@ -116,7 +141,8 @@ function LoginLanguageSwitch({
                 // Khmer glyphs read small at the English 13px used for this
                 // control — v2.1 spec calls for 14px on the Khmer segment
                 // label specifically; English stays 13px.
-                fontSize: segment.code === 'km' ? 14 : 13,
+                fontSize: large ? 16 : segment.code === 'km' ? 14 : 13,
+                ...(large && segment.code === 'km' ? { lineHeight: 28 } : null),
                 color: active
                   ? theme.colors.onSurface
                   : theme.colors.onSurfaceVariant,
@@ -127,6 +153,209 @@ function LoginLanguageSwitch({
         );
       })}
     </View>
+  );
+}
+
+// Below this window height a phone has no room for the mascot.
+const KIDS_MASCOT_MIN_HEIGHT = 700;
+// The logo file is 320 x 72.
+const LOGO_RATIO = 72 / 320;
+
+/**
+ * The kids sign-in page. Under 768 wide: one scrolling column (language,
+ * logo, form, mascot on the scenery). From 768: three columns (mascot, form,
+ * empty). Must be drawn inside the form's FormProvider.
+ */
+function KidsLoginForm({
+  selectedLanguage,
+  onChangeLanguage,
+  loading,
+  onSubmit,
+}: {
+  selectedLanguage: string;
+  onChangeLanguage: (lng: string) => void;
+  loading: boolean;
+  onSubmit: () => void;
+}) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const titleType = useTypeRole('screenTitle');
+  const { width, height } = useWindowDimensions();
+  const isWide = width >= theme.breakpoints.DEFAULT_MIN_WIDTH;
+  const logoWidth = isWide ? 320 : Math.min(280, width - 40);
+
+  const languageSwitch = (
+    <View style={{ alignSelf: 'flex-end' }}>
+      <LoginLanguageSwitch
+        large
+        selectedLanguage={selectedLanguage}
+        onChangeLanguage={onChangeLanguage}
+      />
+    </View>
+  );
+
+  const form = (
+    <View
+      style={{
+        width: '100%',
+        maxWidth: 480,
+        alignSelf: 'center',
+        alignItems: 'stretch',
+      }}>
+      <Image
+        {...DECORATIVE_IMAGE}
+        source={Images.BrandLogo}
+        resizeMethod="resize"
+        resizeMode="contain"
+        style={{
+          alignSelf: 'center',
+          width: logoWidth,
+          height: logoWidth * LOGO_RATIO,
+        }}
+      />
+      <SizedBox.Large height />
+      <Text
+        accessibilityRole="header"
+        style={{
+          fontFamily: titleType.fontFamily,
+          fontSize: titleType.fontSize,
+          lineHeight: titleType.lineHeight,
+          color: theme.colors.onSurface,
+          textAlign: 'center',
+        }}>
+        {t('screen.login.welcomeTitle')}
+      </Text>
+      <SizedBox.Large height />
+      <FormAppTextField
+        name="username"
+        label={t('screen.login.usernameLabel')}
+        rules={{
+          // The i18n key: FormAppTextField translates it at render.
+          required: {
+            value: true,
+            message: 'screen.login.usernameRequiredError',
+          },
+        }}
+        autoCapitalize="none"
+        textContentType="username"
+        autoComplete="username"
+        testID="login-username"
+        errorTestID="login-error-username"
+      />
+      <SizedBox.Medium height />
+      <FormAppTextField
+        name="password"
+        label={t('screen.login.passwordLabel')}
+        secureTextEntry
+        rules={{
+          required: {
+            value: true,
+            message: 'screen.login.passwordRequiredError',
+          },
+        }}
+        textContentType="password"
+        autoComplete="password"
+        testID="login-password"
+        errorTestID="login-error-password"
+      />
+      <SizedBox.Large height />
+      <AppButton
+        label={t('screen.login.loginButton')}
+        loading={loading}
+        fullWidth
+        testID="login-submit"
+        onPress={onSubmit}
+      />
+    </View>
+  );
+
+  // The powered-by mark is a picture of words that carry no action. It has its
+  // own strip under the page, so it can never lie over the form.
+  const poweredBy = (
+    <View
+      {...HIDE_FROM_SCREEN_READERS}
+      pointerEvents="none"
+      style={{ height: 60, alignSelf: 'stretch' }}>
+      <PoweredBy />
+    </View>
+  );
+
+  const paddingTop = 20 + (Platform.OS === 'android' ? insets.top : 0);
+
+  if (isWide) {
+    return (
+      <>
+        <DefaultBackgroundImage />
+        <View
+          style={{
+            flexGrow: 1,
+            alignSelf: 'stretch',
+            flexDirection: 'row',
+            paddingTop,
+            paddingBottom: 20,
+          }}>
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'flex-end',
+              alignItems: 'flex-end',
+              paddingRight: theme.layouts.defaultComponentSize,
+              paddingBottom: theme.layouts.defaultComponentSize,
+            }}>
+            <Image
+              {...DECORATIVE_IMAGE}
+              resizeMethod="resize"
+              resizeMode="contain"
+              source={Images.DefaultCharacter}
+            />
+          </View>
+          <View
+            style={{
+              flex: 1,
+              maxWidth: 480,
+              minWidth: 320,
+              justifyContent: 'center',
+              gap: theme.layouts.large,
+            }}>
+            {languageSwitch}
+            {form}
+          </View>
+          <View style={{ flex: 1 }} />
+        </View>
+        {poweredBy}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <DefaultBackgroundImage />
+      <View
+        style={{
+          flexGrow: 1,
+          alignSelf: 'stretch',
+          paddingHorizontal: 20,
+          paddingTop,
+          paddingBottom: 20 + (Platform.OS === 'android' ? insets.bottom : 0),
+          gap: theme.layouts.large,
+        }}>
+        {languageSwitch}
+        {form}
+        <View style={{ marginTop: 'auto', alignItems: 'center' }}>
+          {height >= KIDS_MASCOT_MIN_HEIGHT && (
+            <Image
+              {...DECORATIVE_IMAGE}
+              resizeMethod="resize"
+              resizeMode="contain"
+              source={Images.DefaultCharacter}
+              style={{ width: 140, height: 140 }}
+            />
+          )}
+        </View>
+        {poweredBy}
+      </View>
+    </>
   );
 }
 
@@ -198,11 +427,11 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
 
   useEffect(() => {
     if (error === '' || !modalRef.current) return;
-    // Corporate wrong-credentials is shown as the field-level error state
-    // per the v2.1 handoff (see the effect below) instead of the modal.
-    // Every other failure — network/unreachable, 5xx, 429, and non-credential
-    // 400s — keeps the existing modal here, for both themes.
-    if (isCorporate && isWrongCredentialsError) return;
+    // Wrong credentials are shown as the field-level error state (see the
+    // effect below) instead of the modal. Every other failure —
+    // network/unreachable, 5xx, 429, and non-credential 400s — keeps the
+    // modal here.
+    if (isWrongCredentialsError) return;
     // A 429 and a request that got no response at all both carry text
     // that isn't fit for this modal (axios' "Request failed with status
     // code 429"; Api.ts's English developer hint) — show the localized
@@ -212,10 +441,10 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
       problem: errorProblem,
     });
     modalRef.current.show(messageKey ? t(messageKey) : error);
-  }, [error, errorStatus, errorProblem, isWrongCredentialsError, isCorporate, t]);
+  }, [error, errorStatus, errorProblem, isWrongCredentialsError, t]);
 
-  // Corporate-only: rpi-api's wrong-credentials failure becomes the
-  // handoff's combined field error state instead of the modal above — both
+  // rpi-api's wrong-credentials failure becomes the handoff's combined field
+  // error state instead of the modal above — both
   // fields get the 2px error border, but the message renders once, under
   // password (AppTextField's `showErrorBorder` border-only field lets
   // username carry the border with no message of its own). react-hook-form
@@ -232,12 +461,12 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
   >(undefined);
 
   useEffect(() => {
-    if (!isCorporate || error === '' || !isWrongCredentialsError) {
+    if (error === '' || !isWrongCredentialsError) {
       setWrongCredentialsErrorKey(undefined);
       return;
     }
     setWrongCredentialsErrorKey('screen.login.invalidCredentialsError');
-  }, [error, isWrongCredentialsError, isCorporate]);
+  }, [error, isWrongCredentialsError]);
 
   // Once the learner edits either field, the wrong-credentials state is
   // over: drop the key so it can't be re-applied later. Both fields'
@@ -441,114 +670,15 @@ export default function LoginScreen({ devPassword, devUsername }: Props) {
   }
 
   return (
-    <LayoutScrollView
-      flexDirection="column-reverse"
-      backgroundColor={theme.colors.surface}>
-      <DefaultBackgroundImage />
+    <LayoutScrollView backgroundColor={theme.colors.surface} useScroll>
       <FormProvider {...methods}>
-        <Expanded flexDirection="row">
-          <Expanded
-            flexDirection="row"
-            justifyContent="flex-end"
-            alignItems="flex-end"
-            paddingRight={theme.layouts.defaultComponentSize}
-            paddingBottom={theme.layouts.defaultComponentSize}>
-            <Image
-              resizeMethod="resize"
-              resizeMode="contain"
-              source={Images.DefaultCharacter}
-            />
-          </Expanded>
-          <Expanded
-            justifyContent="center"
-            alignItems="center"
-            style={{ maxWidth: 480, minWidth: 256 }}>
-            <Image
-              source={Images.BrandLogo}
-              resizeMethod="resize"
-              resizeMode="contain"
-              style={{
-                maxWidth: 480,
-                minWidth: 256,
-              }}
-            />
-            <SizedBox.Large height />
-            <FormInput
-              name="username"
-              placeholder="Email"
-              rules={{ required: true }}
-            />
-            <SizedBox.Large height />
-            <FormPassword
-              name="password"
-              placeholder="Password"
-              rules={{ required: true }}
-            />
-            <SizedBox.Large height />
-            <FilledButton
-              isLoading={isLogginIn}
-              onPress={methods.handleSubmit(handleLogin)}
-              borderColor={theme.colors.surface}
-              borderWidth={3}
-              style={{
-                elevation: 7,
-                shadowColor: theme.colors.shadow,
-                shadowOffset: {
-                  width: 0,
-                  height: 0,
-                },
-                shadowOpacity: 0.25,
-                shadowRadius: 15,
-              }}>
-              {t('screen.login.loginButton')}
-            </FilledButton>
-            <SizedBox.Large height />
-            <Row justifyContent="center">
-              <FilledButton
-                onPress={() => handleChangeLanguage('en')}
-                backgroundColor={theme.colors.secondary}
-                borderColor={theme.colors.surface}
-                fontFamily="PoppinsSemiBold"
-                borderWidth={3}
-                style={{
-                  minWidth: 120,
-                  elevation: 7,
-                  shadowColor: theme.colors.shadow,
-                  shadowOffset: {
-                    width: 0,
-                    height: 0,
-                  },
-                  shadowOpacity: 0.25,
-                  shadowRadius: 15,
-                }}>
-                English
-              </FilledButton>
-              <SizedBox.Large width />
-              <FilledButton
-                onPress={() => handleChangeLanguage('km')}
-                backgroundColor={theme.colors.secondary}
-                borderColor={theme.colors.surface}
-                fontFamily="NotoSansKhmerSemiBold"
-                borderWidth={3}
-                style={{
-                  minWidth: 120,
-                  elevation: 7,
-                  shadowColor: theme.colors.shadow,
-                  shadowOffset: {
-                    width: 0,
-                    height: 0,
-                  },
-                  shadowOpacity: 0.25,
-                  shadowRadius: 15,
-                }}>
-                ភាសាខ្មែរ
-              </FilledButton>
-            </Row>
-          </Expanded>
-          <Expanded />
-        </Expanded>
+        <KidsLoginForm
+          selectedLanguage={selectedLanguage}
+          onChangeLanguage={handleChangeLanguage}
+          loading={isLogginIn}
+          onSubmit={methods.handleSubmit(handleLogin)}
+        />
       </FormProvider>
-      <PoweredBy />
       <GenericModal ref={modalRef} onConfirm={handleCloseModal} />
       {__DEV__ && <DebugDisplay />}
     </LayoutScrollView>

@@ -170,6 +170,24 @@ const shadows: ThemeTokens['shadows'] = {
   card: 'rgba(9,16,29,0.05)',
 };
 
+const kitScale: ThemeTokens['kitScale'] = { phone: 1, tablet: 1 };
+
+const button: ThemeTokens['button'] = {
+  radius: radii.pill,
+  outlineWidth: 1.5,
+  glow: true,
+  height: { lg: 52, md: 44, sm: 36 },
+  fontSize: { lg: 16, md: 14, sm: 13 },
+};
+
+const progressBar: ThemeTokens['progressBar'] = {
+  height: 6,
+  track: 'progressTrack',
+  fill: 'success',
+  outlineWidth: 0,
+  outline: 'progressTrack',
+};
+
 const corporateTokens: ThemeTokens = {
   name: 'corporate',
   colors,
@@ -177,6 +195,9 @@ const corporateTokens: ThemeTokens = {
   radii,
   shadows,
   typeScale,
+  kitScale,
+  button,
+  progressBar,
 };
 
 export default corporateTokens;

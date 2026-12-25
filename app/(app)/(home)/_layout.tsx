@@ -224,6 +224,7 @@ function HomeShell() {
           color: theme.colors.customHeaderTitle,
         },
         drawerPosition: hasPermanentNav ? 'left' : 'right',
+        overlayAccessibilityLabel: t('button.close'),
         headerLeft: () => null,
         ...(hasPermanentNav
           ? {

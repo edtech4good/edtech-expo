@@ -1,4 +1,8 @@
-import { Insets } from 'react-native';
+import {
+  AccessibilityRole,
+  AccessibilityState,
+  Insets,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import styled, { useTheme } from 'styled-components/native';
 
@@ -52,6 +56,13 @@ interface Props extends ButtonProps {
   badgeCount?: number;
 
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityState?: AccessibilityState;
+  // The web does not read accessibilityState; a button that opens something
+  // says so with this.
+  'aria-expanded'?: boolean;
+  testID?: string;
 
   // Forwarded to the underlying Pressable untouched — lets a caller (e.g.
   // BackButton) grow the touch target past the visual icon without
@@ -76,6 +87,11 @@ export default function IconButton({
   badgeCount = 0,
   style = {},
   accessibilityLabel,
+  accessibilityHint,
+  accessibilityRole = 'button',
+  accessibilityState,
+  'aria-expanded': ariaExpanded,
+  testID,
   hitSlop,
   onPress = () => undefined,
 }: Props) {
@@ -92,8 +108,12 @@ export default function IconButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ ...accessibilityState, disabled }}
+      aria-expanded={ariaExpanded}
+      testID={testID}
       hitSlop={hitSlop}
-      accessibilityRole="button">
+      accessibilityRole={accessibilityRole}>
       {/* <Icon IconAsset={icon} color={iconColor} size={iconSize} /> */}
       <MaterialCommunityIcons
         name={icon}

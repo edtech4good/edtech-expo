@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import styled, { useTheme } from 'styled-components/native';
+import { useTheme } from 'styled-components/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Expanded from './layouts/Expanded';
 import Row from './layouts/Row';
@@ -14,17 +14,6 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 import { ModalHandler, ModalState } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { useDesign } from '@/services';
-
-const ModalWrapper = styled.View`
-  background-color: ${props => props.theme.colors.surface};
-  border-radius: ${props => props.theme.layouts.defaultRadius}px;
-  padding: ${props => props.theme.layouts.large}px;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-  min-height: 320px;
-  min-width: 528px;
-`;
 
 interface Props {
   type?: 'inform' | 'prompt';
@@ -92,16 +81,24 @@ export default forwardRef<ModalHandler, Props>(function GenericModal(
         </Row>
       );
     }
+    // Side by side; the second button takes its own line when the two texts
+    // do not fit one.
+    const half = { flexGrow: 1, flexShrink: 1, minWidth: 120 };
     return (
-      <Row>
-        <Expanded>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignSelf: 'stretch',
+          gap: theme.layouts.large,
+        }}>
+        <View style={half}>
           <OutlineButton onPress={onCancel}>{t('button.no')}</OutlineButton>
-        </Expanded>
-        <SizedBox.Large width />
-        <Expanded>
+        </View>
+        <View style={half}>
           <FilledButton onPress={onConfirm}>{t('button.yes')}</FilledButton>
-        </Expanded>
-      </Row>
+        </View>
+      </View>
     );
   };
 
@@ -150,7 +147,22 @@ export default forwardRef<ModalHandler, Props>(function GenericModal(
 
   return (
     <ScrimModal visible={visible} onRequestClose={handleBack}>
-      <ModalWrapper>{ModalContentChildren}</ModalWrapper>
+      <View
+        style={{
+          backgroundColor: theme.colors.surface,
+          borderRadius: theme.layouts.defaultRadius,
+          padding: theme.layouts.large,
+          justifyContent: 'center',
+          alignItems: 'center',
+          flexDirection: 'column',
+          minHeight: 320,
+          // Fits a phone; no wider than it was on a tablet.
+          width: '90%',
+          maxWidth: 528,
+          alignSelf: 'center',
+        }}>
+        {ModalContentChildren}
+      </View>
     </ScrimModal>
   );
 });

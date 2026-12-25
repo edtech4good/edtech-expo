@@ -47,6 +47,12 @@ export default function FilledButton({
   style,
   textStyle,
   fontFamily,
+  accessibilityRole = 'button',
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityState,
+  testID,
+  hitSlop,
 }: FilledButtonProps) {
   const theme = useTheme();
   return (
@@ -57,7 +63,20 @@ export default function FilledButton({
       borderWidth={borderWidth}
       disabled={disabled || isLoading}
       style={style}
-      onPress={onPress}>
+      onPress={onPress}
+      accessibilityRole={accessibilityRole}
+      // While loading the label is replaced by a spinner; the name stays.
+      accessibilityLabel={
+        accessibilityLabel ?? (isLoading ? children : undefined)
+      }
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        ...accessibilityState,
+        disabled: disabled || isLoading,
+        ...(isLoading ? { busy: true } : {}),
+      }}
+      testID={testID}
+      hitSlop={hitSlop}>
       {isLoading && <ActivityIndicator color={theme.colors.primaryDark} />}
       {!isLoading && (
         <ButtonText
