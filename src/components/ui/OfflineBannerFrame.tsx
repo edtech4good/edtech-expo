@@ -59,7 +59,10 @@ export default function OfflineBannerFrame({
         onHeightChange={setMeasuredHeight}
       />
       <OfflineBannerHeightContext.Provider value={bannerHeight}>
-        {children}
+        {/* The screen's content gets its own box, a sibling of the banner, so a
+            picture the screen draws (the scenery, a loading state's) fills this
+            box and cannot paint over the banner. */}
+        <View style={{ flex: 1 }}>{children}</View>
       </OfflineBannerHeightContext.Provider>
     </View>
   );

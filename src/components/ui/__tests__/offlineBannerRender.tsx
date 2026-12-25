@@ -21,7 +21,7 @@
  * the first failure.
  */
 import React from 'react';
-import { act, assert, check, done, h, hostWithText, render, services, state } from './a11yHarness';
+import { act, assert, check, done, extra, h, hostWithText, render, services, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
 
 // The kids banner takes its text size from useTypeRole('caption'); this stand-in
@@ -32,6 +32,24 @@ services.useTypeRole = (role: string) => {
   return state.captionType;
 };
 state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 14, lineHeight: 20 };
+
+// Words. By default the stand-in t returns the key, as the other checks expect. A check
+// that sets state.realWords gets the real sentence from the locale file for the current
+// language, so the exact words are asserted, not just the key.
+const messages: Record<string, any> = {
+  en: require('../../../locales/en.json'),
+  km: require('../../../locales/km.json'),
+};
+const realT = (key: string) => {
+  const found = key.split('.').reduce((o: any, k) => o?.[k], messages[state.language === 'km' ? 'km' : 'en']);
+  return typeof found === 'string' ? found : key;
+};
+extra['react-i18next'] = {
+  __esModule: true,
+  useTranslation: () => ({ t: state.realWords ? realT : (key: string) => key }),
+};
+const SENTENCE_KM: string = messages.km.offline.banner;
+const SENTENCE_EN: string = messages.en.offline.banner;
 
 const unmount = (r: ReactTestRenderer) => act(() => r.unmount());
 const Banner = () => require('../OfflineBanner').default;
@@ -172,19 +190,60 @@ const fontOf = (r: ReactTestRenderer) =>
   r.root.findAll(n => n.props?.style && typeof n.props.style === 'object' && 'fontSize' in n.props.style && 'color' in n.props.style)[0].props.style;
 state.isCorporate = false;
 
-check('kids: offline shows the banner with the Khmer words in a Khmer interface', () => {
+check('kids: offline shows the banner with the exact Khmer sentence in a Khmer interface', () => {
   fresh('android');
+  state.realWords = true;
   state.language = 'km';
   const r = render(h(Banner(), { visible: true }));
   assert.equal(bannerNodes(r)[0].props['aria-hidden'], false);
-  hostWithText(r, 'offline.banner');
+  hostWithText(r, SENTENCE_KM);
   state.language = 'en';
+  state.realWords = false;
 });
-check('kids: offline shows the banner with the English words in an English interface', () => {
+check('kids: offline shows the banner with the exact English sentence in an English interface', () => {
   fresh('android');
+  state.realWords = true;
   const r = render(h(Banner(), { visible: true }));
   assert.equal(bannerNodes(r)[0].props['aria-hidden'], false);
-  hostWithText(r, 'offline.banner');
+  hostWithText(r, SENTENCE_EN);
+  state.realWords = false;
+});
+check('kids frame: offline shows the banner in place with the sentence, in both languages', () => {
+  for (const lang of ['en', 'km']) {
+    fresh('android');
+    state.realWords = true;
+    state.language = lang;
+    state.isCorporate = false;
+    const r = frameWith(true);
+    assert.equal(bannerNodes(r)[0].props['aria-hidden'], false);
+    hostWithText(r, lang === 'km' ? SENTENCE_KM : SENTENCE_EN);
+  }
+  state.language = 'en';
+  state.realWords = false;
+});
+check('kids frame: online keeps the banner hidden', () => {
+  fresh('android');
+  state.isCorporate = false;
+  const r = frameWith(false);
+  assert.equal(bannerNodes(r)[0].props['aria-hidden'], true);
+});
+check('the frame: the content sits in its own flex:1 box, a sibling of the banner, for both designs', () => {
+  const Child = () => h('span', { 'data-child': 'yes' });
+  const BannerType = require('../OfflineBanner').default;
+  for (const corporate of [true, false]) {
+    fresh('android');
+    state.isCorporate = corporate;
+    state.offline = true;
+    const r = render(h(Frame(), null, h(Child)));
+    const banner: any = r.root.findAll(n => n.type === BannerType)[0];
+    const child: any = r.root.findAll(n => n.type === Child)[0];
+    let box: any = child.parent;
+    while (box && !(box.props.style && box.props.style.flex === 1)) box = box.parent;
+    assert.ok(box, 'no flex:1 box above the content');
+    assert.equal(box.findAll((n: any) => n === banner).length, 0, 'the content box holds the banner');
+    assert.equal(banner.parent.findAll((n: any) => n === box).length, 1, 'the content box is not beside the banner');
+  }
+  state.isCorporate = false;
 });
 check('kids: online shows no banner and the frame publishes 0', () => {
   fresh('android');
