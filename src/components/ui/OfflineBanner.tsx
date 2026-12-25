@@ -92,6 +92,9 @@ export default function OfflineBanner({
   // `overflow: hidden`. Seed with BANNER_HEIGHT + topInset so the very
   // first (English-shaped) frame renders at the same height as before,
   // before the first onLayout measurement lands.
+  // The row is taken out of the flow (position absolute) because native layout
+  // never gives a child more height than its parent has: inside a box fixed at
+  // 36 a two-line sentence would be measured, and drawn, as one.
   const [contentHeight, setContentHeight] = useState(
     () => BANNER_HEIGHT + topInset,
   );
@@ -161,6 +164,10 @@ export default function OfflineBanner({
         // screen readers, on top of the live region: native only.
         accessibilityRole={isWeb ? undefined : 'alert'}
         style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
           flexDirection: 'row',
           alignItems: 'center',
           width: '100%',

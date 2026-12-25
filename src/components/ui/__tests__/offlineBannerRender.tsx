@@ -293,6 +293,76 @@ check('corporate text size is unchanged (12 with no line height in English, 13 o
   state.isCorporate = false;
 });
 
+// ------------------------------------------------------------------ native layout
+// Native never gives a child in the flow more height than its parent has; only a
+// child taken out of the flow measures its own.
+const measuredAsNative = (row: Record<string, any>, boxHeight: number, natural: number) => {
+  const outOfFlow = row.position === 'absolute' && row.height === undefined && row.bottom === undefined;
+  return outOfFlow ? natural : Math.min(natural, boxHeight);
+};
+const flat = (s: any): Record<string, any> => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : (s ?? {}));
+/** Renders the frame with shared values and animated styles that work, so the box height can be read. */
+const nativeFrame = (offline: boolean) => {
+  state.os = 'android';
+  state.offline = offline;
+  const reanimated = extra['react-native-reanimated'] as any;
+  const Fresh = () => React.createElement(Frame(), null, h(Probe));
+  const element = h(Fresh);
+  reanimated.useSharedValue = (v: unknown) => React.useRef({ value: v }).current;
+  reanimated.useAnimatedStyle = (f: () => unknown) => f();
+  const r = render(element);
+  /** The box's height follows the shared value on the render after the effect. */
+  const settle = () => act(() => r.update(h(Fresh)));
+  const rowProps = () => r.root.findAll(n => typeof n.props.onLayout === 'function' && n.props.style?.paddingBottom === 10)[0].props;
+  const box = () =>
+    flat(r.root.findAll(n => n.props.testID === 'offline-banner' && n.props.style)[0].props.style);
+  const layout = (natural: number) => {
+    const height = measuredAsNative(flat(rowProps().style), Number(box().height), natural);
+    act(() => rowProps().onLayout({ nativeEvent: { layout: { height } } }));
+    settle();
+  };
+  return { r, box, layout, rowStyle: () => flat(rowProps().style), settle };
+};
+
+check('native: the measured row does not take its height from the box around it', () => {
+  for (const corporate of [true, false]) {
+    fresh('android');
+    state.isCorporate = corporate;
+    const f = nativeFrame(true);
+    const row = f.rowStyle();
+    assert.equal(row.position, 'absolute');
+    assert.deepEqual([row.top, row.left, row.right], [0, 0, 0]);
+    assert.equal(row.height, undefined);
+    assert.equal(row.bottom, undefined);
+    assert.equal(f.box().overflow, 'hidden');
+  }
+  state.isCorporate = false;
+});
+check('native: a two-line sentence makes the box as tall as it needs, and the screens are told', () => {
+  for (const corporate of [true, false]) {
+    fresh('android');
+    state.isCorporate = corporate;
+    const f = nativeFrame(true);
+    assert.equal(f.box().height, BANNER_HEIGHT);
+    f.layout(60);
+    assert.equal(f.box().height, 60);
+    assert.equal(published(f.r), 60);
+    // Another language, a shorter line: the box follows it back.
+    f.layout(36);
+    assert.equal(f.box().height, 36);
+    assert.equal(published(f.r), 36);
+  }
+  state.isCorporate = false;
+});
+check('native: hidden, the box stays 0 and the screens are told 0, whatever the row measures', () => {
+  fresh('android');
+  const f = nativeFrame(false);
+  assert.equal(f.box().height, 0);
+  f.layout(60);
+  assert.equal(f.box().height, 0);
+  assert.equal(published(f.r), 0);
+});
+
 
 state.isCorporate = true;
 
