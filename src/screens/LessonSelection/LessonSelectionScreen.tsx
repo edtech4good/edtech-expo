@@ -13,7 +13,7 @@ import {
 import { useEffect } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
-import { ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import LessonItem from './components/LessonItem';
 import KidsFooter from '@/screens/LevelSelection/Components/KidsFooter';
@@ -130,7 +130,15 @@ export default function LessonSelectionScreen() {
     return isCorporate ? (
       <View style={{ flex: 1, backgroundColor: theme.colors.background }} />
     ) : (
-      <DefaultBackgroundImage />
+      // Loading for the first time: the module screen's small spinner.
+      <LayoutScrollView backgroundColor={theme.colors.surface}>
+        <DefaultBackgroundImage />
+        <View
+          testID="lesson-loading"
+          style={{ width: '100%', padding: theme.layouts.large }}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+        </View>
+      </LayoutScrollView>
     );
 
   // The rules (order, next step, the words for each step) are lessonPlan's,

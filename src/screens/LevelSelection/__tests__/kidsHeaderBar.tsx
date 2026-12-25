@@ -47,7 +47,7 @@ check('module and lesson screens have no title text in the bar, in both designs'
       assert.equal(typeof options.headerTitle, 'function', `corporate=${corporate}`);
       assert.equal(options.headerTitle(), null);
     }
-    // Still set, for the browser tab.
+    // Still set: native uses it, though the bar draws no text.
     assert.equal(levels().title, 'screen.level.header');
     assert.equal(levels('library').title, 'screen.level.header');
   }

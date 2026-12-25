@@ -11,6 +11,7 @@
  * on the first failure.
  */
 import {
+  act,
   assert,
   check,
   done,
@@ -137,12 +138,83 @@ const fontOf = (r: ReactTestRenderer, text: string) => {
   return flat(nodes[0].props.style).fontFamily as string;
 };
 
+/**
+ * Presses, waits for the handler (it selects, then navigates) and says where
+ * the screen went. The presses run first; the checks over them are synchronous.
+ */
+const press = async (arrange: () => void, find: (r: ReactTestRenderer) => () => unknown) => {
+  reset();
+  arrange();
+  const run = find(draw());
+  await act(async () => {
+    await run();
+  });
+  return { navigated: scenario.navigated, selected: scenario.selected };
+};
+const toLesson = (id: string) => ({ pathname: '/home/lessons', params: { lessonid: id } });
+const toModuleQuiz = { pathname: '/home/quizzes/1', params: { kind: 'level', levelid: 'L1' } };
+const pressCard = (id: string) => (r: ReactTestRenderer) => card(r, id).props.onPress;
+const pressFooter = (r: ReactTestRenderer) => footerButtons(r)[0].props.onClick;
+const allDone = () => {
+  scenario.lessons = [lesson(1, true)];
+};
+
+(async () => {
+const fromLessonCard = await press(() => undefined, pressCard('lesson-row-ls3'));
+const fromQuizCard = await press(() => undefined, pressCard('module-quiz-row'));
+const fromLessonFooter = await press(() => undefined, pressFooter);
+const fromQuizFooter = await press(allDone, pressFooter);
+
+check('a lesson card selects its lesson and opens it', () => {
+  assert.deepEqual(fromLessonCard, { selected: ['ls3'], navigated: [toLesson('ls3')] });
+});
+
+check('the module quiz card opens the module quiz', () => {
+  assert.deepEqual(fromQuizCard, { selected: [], navigated: [toModuleQuiz] });
+});
+
+check('the footer opens the next lesson', () => {
+  assert.deepEqual(fromLessonFooter, { selected: ['ls2'], navigated: [toLesson('ls2')] });
+});
+
+check('with every lesson done the footer opens the module quiz', () => {
+  assert.deepEqual(fromQuizFooter, { selected: [], navigated: [toModuleQuiz] });
+});
+
 check('the module name is the one header, set in the Khmer font in an English interface', () => {
   reset();
   const r = draw();
   assert.deepEqual(headings(r), [NAME]);
   assert.match(fontOf(r, NAME), /^NotoSansKhmer/);
   assert.match(fontOf(r, 'មេរៀន 2'), /^NotoSansKhmer/);
+});
+
+check('the header has no width cap: it is as wide as the row of cards', () => {
+  reset();
+  const r = draw();
+  let node: ReactTestInstance | null = r.root.findAll(
+    n => typeof n.type === 'string' && n.props.role === 'heading',
+  )[0];
+  let seen = 0;
+  while (node && node.type !== RN.FlatList) {
+    if (typeof node.type === 'string') {
+      seen += 1;
+      assert.equal(flat(node.props.style).maxWidth, undefined);
+    }
+    node = node.parent;
+  }
+  assert.ok(seen > 1 && node, 'walked from the title up to the list');
+});
+
+check("a lesson's description is set in its own language", () => {
+  reset();
+  scenario.lessons = [
+    { ...lesson(1), lessondescription: 'ពិពណ៌នាមួយ' },
+    { ...lesson(2), lessondescription: 'Plain words.', textLanguage: {} },
+  ];
+  const r = draw();
+  assert.match(fontOf(r, 'ពិពណ៌នាមួយ'), /^NotoSansKhmer/);
+  assert.doesNotMatch(fontOf(r, 'Plain words.'), /^NotoSansKhmer/);
 });
 
 check('the header counts lessons and shows the percent; the certificate wording when the module has one', () => {
@@ -196,13 +268,6 @@ check('the step marks differ by shape: done, started and not started are three i
   assert.deepEqual(marks('lesson-row-ls2'), ['step-mark-learning-done', 'step-mark-practice-current', 'step-mark-quiz-todo']);
 });
 
-check('a lesson card opens its lesson', async () => {
-  reset();
-  const r = draw();
-  card(r, 'lesson-row-ls3').props.onPress();
-  assert.deepEqual(scenario.selected, ['ls3']);
-});
-
 check('the footer is the next lesson, on screen outside the list', () => {
   reset();
   const r = draw();
@@ -214,7 +279,7 @@ check('the footer is the next lesson, on screen outside the list', () => {
   assert.equal(list.findAll(n => n.type === 'button' && n.props['data-testid'] === undefined).length, 0, 'the button is not in the list');
 });
 
-check('the module quiz card shows only with a quiz, after the lessons, and opens the module quiz', () => {
+check('the module quiz card shows only with a quiz, after the lessons, as wide as a lesson card', () => {
   reset();
   scenario.moduleQuiz = null;
   assert.equal(hosts(draw(), 'module-quiz-row').length, 0);
@@ -235,8 +300,6 @@ check('the module quiz card shows only with a quiz, after the lessons, and opens
     flat(card(r, 'lesson-row-ls1').props.style).width,
     'the same width as a lesson card',
   );
-  quizCard.props.onPress();
-  assert.deepEqual(scenario.navigated, [{ pathname: '/home/quizzes/1', params: { kind: 'level', levelid: 'L1' } }]);
 });
 
 check('every lesson done: the quiz card is next and the footer starts the quiz', () => {
@@ -250,8 +313,6 @@ check('every lesson done: the quiz card is next and the footer starts the quiz',
   assert.ok(quizCard.props.accessibilityLabel.includes(', cta.continue, '));
   const button = footerButtons(r)[0];
   assert.equal(textOf(button), 'cta.startModuleQuiz');
-  button.props.onClick();
-  assert.deepEqual(scenario.navigated, [{ pathname: '/home/quizzes/1', params: { kind: 'level', levelid: 'L1' } }]);
 });
 
 check('everything done: no footer and no pill', () => {
@@ -298,3 +359,4 @@ check('a module with no lessons never reads "0 of 0"', () => {
 });
 
 done();
+})();

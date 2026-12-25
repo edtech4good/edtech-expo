@@ -11,6 +11,7 @@
  * on the first failure.
  */
 import {
+  act,
   assert,
   check,
   done,
@@ -118,6 +119,79 @@ const headings = (r: ReactTestRenderer) =>
 const pictures = (n: ReactTestInstance) => n.findAll(x => x.type === 'img');
 const playDiscs = (n: ReactTestInstance) => n.findAll(x => x.type === 'path' && x.props.d === 'M5 3l12 7-12 7V3z');
 
+/**
+ * Presses, waits for the handler (it selects, then navigates) and says where
+ * the screen went. The presses run first; the checks over them are synchronous.
+ */
+const press = async (arrange: () => void, find: (r: ReactTestRenderer) => () => unknown) => {
+  reset();
+  arrange();
+  const run = find(draw());
+  await act(async () => {
+    await run();
+  });
+  return { navigated: scenario.navigated, selected: scenario.selected };
+};
+const pressCard = (id: string) => (r: ReactTestRenderer) => card(r, id).props.onPress;
+const pressFooter = (r: ReactTestRenderer) => footerButtons(r)[0].props.onClick;
+/** The item pressed and the one route it goes to (these routes take no parameters). */
+const opened = (item: unknown, route: string) => ({ selected: [item], navigated: [route] });
+
+(async () => {
+const fromVideo = await press(() => undefined, pressCard('activity-row-learning-v1'));
+const fromPractice = await press(() => undefined, pressCard('activity-row-practice-p1'));
+const fromQuiz = await press(() => undefined, pressCard('activity-row-quiz-q1'));
+const fromFooter = await press(() => {
+  scenario.statuses = { v1: 'done' };
+}, pressFooter);
+const { lessonlearnings, lessonpractices, lessonquizzes } = makeLesson();
+
+check('a video card selects the video and opens the video screen', () => {
+  assert.deepEqual(fromVideo, opened(lessonlearnings[0], 'home/lessons/1'));
+});
+
+check('a practice card selects the practice and opens the practice screen', () => {
+  assert.deepEqual(fromPractice, opened(lessonpractices[0], 'home/practices/1'));
+});
+
+check('a quiz card selects the quiz and opens the quiz screen', () => {
+  assert.deepEqual(fromQuiz, opened(lessonquizzes[0], 'home/quizzes/1'));
+});
+
+check('the footer opens the next item', () => {
+  assert.deepEqual(fromFooter, opened(lessonpractices[0], 'home/practices/1'));
+});
+
+check('loading for the first time: the small spinner in the kids design only', () => {
+  reset();
+  scenario.lesson = {};
+  const r = draw();
+  assert.equal(hosts(r, 'lesson-loading').length, 1);
+  assert.equal(r.root.findAll(n => typeof n.type === 'string' && n.props.role === 'progressbar').length, 1);
+  assert.equal(footerButtons(r).length, 0);
+  state.isCorporate = true;
+  const corporate = draw();
+  assert.equal(corporate.root.findAll(n => typeof n.type === 'string' && n.props.role === 'progressbar').length, 0);
+  assert.equal(hosts(corporate, 'lesson-loading').length, 0);
+});
+
+check("a practice's name and a quiz's name are set in their own language", () => {
+  reset();
+  scenario.lesson = makeLesson({
+    lessonpractices: [
+      { lessonpracticeid: 'p1', lessonpracticename: 'លំហាត់', lessonpracticeorder: 1, textLanguage: { lessonpracticename: 'km' } },
+    ],
+    lessonquizzes: [
+      { lessonquizid: 'q1', lessonquizname: 'តេស្ត', lessonquizorder: 1, textLanguage: { lessonquizname: 'km' } },
+    ],
+  });
+  const r = draw();
+  for (const text of ['លំហាត់', 'តេស្ត']) {
+    const node = r.root.findAll(n => typeof n.type === 'string' && n.children.length === 1 && n.children[0] === text)[0];
+    assert.match(flat(node.props.style).fontFamily, /^NotoSansKhmer/, text);
+  }
+});
+
 check('one header for the lesson and one for each group, in order', () => {
   reset();
   assert.deepEqual(headings(draw()), [
@@ -176,13 +250,6 @@ check('only the next item has the pill and the border; labels follow the corpora
   assert.equal(card(r, 'activity-row-practice-p1').props.accessibilityHint, 'screen.level.upNextHint');
 });
 
-check('pressing a card selects the item and opens its screen', async () => {
-  reset();
-  const r = draw();
-  card(r, 'activity-row-quiz-q1').props.onPress();
-  assert.equal((scenario.selected[0] as { lessonquizid: string }).lessonquizid, 'q1');
-});
-
 check('the footer is corporate\'s, for the next item', () => {
   reset();
   scenario.statuses = { v1: 'done', p1: 'inProgress' };
@@ -235,3 +302,4 @@ check('an item this build cannot play shows its notice and cannot be opened', ()
 });
 
 done();
+})();

@@ -136,8 +136,8 @@ export default function HomeStack() {
           if (fromLibrary) {
             // Both designs: no title text in the bar (the page has its own,
             // handoff §3, amended 26 Sep), and back navigates to Library
-            // instead of the drill-down stack. `title` stays set for the
-            // browser tab.
+            // instead of the drill-down stack. `title` stays set: native
+            // uses it (the browser tab does not).
             return {
               title: t('screen.level.header'),
               headerTitle: () => null,

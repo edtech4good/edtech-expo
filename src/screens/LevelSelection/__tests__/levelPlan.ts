@@ -72,6 +72,10 @@ check('one done and one in progress: that one is next with "Continue", 1 of 3 is
   assert.equal(p.upNext?.lessonid, 'ls2');
 });
 
+check('the percent is rounded to the nearest whole number: 2 of 3 is 67', () => {
+  assert.equal(plan([done(1), done(2), lesson(3)]).percent, 67);
+});
+
 check('the cached steps decide the status over the server rule', () => {
   const steps: Record<string, LessonSteps> = {
     ls1: {

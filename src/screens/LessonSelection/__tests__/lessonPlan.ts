@@ -110,6 +110,30 @@ check('an unsupported item first: shown with its notice, never next, not counted
   ]);
 });
 
+check('two practices and two quizzes come in their own order, spoken "1 of 2"', () => {
+  const p = plan({}, {}, lesson({
+    lessonlearnings: [],
+    lessonpractices: [
+      { lessonpracticeid: 'p2', lessonpracticename: 'Second', lessonpracticeorder: 2 },
+      { lessonpracticeid: 'p1', lessonpracticename: 'First', lessonpracticeorder: 1 },
+    ],
+    lessonquizzes: [
+      { lessonquizid: 'q2', lessonquizname: 'Later', lessonquizorder: 2 },
+      { lessonquizid: 'q1', lessonquizname: 'Sooner', lessonquizorder: 1 },
+    ],
+  }));
+  assert.deepEqual(p.steps.map(s => s.id), ['p1', 'p2', 'q1', 'q2']);
+  assert.deepEqual(p.steps.map(s => s.indexInType), [1, 2, 1, 2]);
+  assert.equal(
+    p.steps[0].spokenAs('First'),
+    'screen.lesson.stepA11yLabel{"type":"screen.lesson.stepType.practice","i":1,"n":2,"title":"First","status":"cta.start"}',
+  );
+  assert.equal(
+    p.steps[3].spokenAs('Later'),
+    'screen.lesson.stepA11yLabel{"type":"screen.lesson.stepType.quiz","i":2,"n":2,"title":"Later","status":"screen.lesson.status.quizTodo"}',
+  );
+});
+
 check('counts leave out zeros', () => {
   const p = plan({}, {}, lesson({ lessonlearnings: [], lessonquizzes: [] }));
   assert.deepEqual(p.counts, ['screen.lesson.metaPractices{"count":1}']);

@@ -80,9 +80,9 @@ export default function LevelSelectionScreen() {
   const { fetch, clear, selectLesson, lessons, lessonsLoadedFor, unavailable } =
     useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
-  // setting. Read from the cached awards overview (fetched in the background
-  // only when nothing is cached; corporate only, a no-op in the kids app);
-  // unknown reads as the plain count.
+  // setting. Read from the cached awards overview, which useAwardsOverview
+  // fetches in the background when nothing is cached and the design shows
+  // awards; unknown reads as the plain count.
   const { overview: awardsOverview, refresh: refreshAwards } =
     useAwardsOverview({ onlyIfMissing: true });
   // An overview cached before the server sent recognition is refreshed once
@@ -110,8 +110,8 @@ export default function LevelSelectionScreen() {
   const uiBodyType = useTypeRole('body');
   const levelDescriptionFont = useFont('normal', 'body', headerUnit?.textLanguage?.leveldescription);
   // Real per-step dots (§ new lesson/level/:levelid/steps endpoint), with a
-  // per-lesson fallback to the coarse `approximateSteps` guess below when
-  // that lesson's structure hasn't been cached yet (first load offline,
+  // per-lesson fallback to the coarse `approximateSteps` guess in
+  // levelPlan.ts when that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
   const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(levelId);
   // Keep the module quiz on the device while online (quietly, once per
@@ -445,11 +445,10 @@ export default function LevelSelectionScreen() {
   // house card for each lesson, the module quiz as a last card, and the one
   // button that starts what comes next.
   const kidsHeader = (
+    // As wide as the row of cards under it.
     <View
       style={{
         width: '100%',
-        maxWidth: 1024,
-        alignSelf: 'center',
         padding: theme.layouts.large,
         gap: theme.layouts.small,
       }}>

@@ -1,9 +1,9 @@
 import { Image, ImageProps } from 'expo-image';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import BaseButton from '@/components/buttons/BaseButton';
 import { cardLabel } from '@/components/cardLabel';
-import { kidsGrid } from '@/components/kidsGrid';
+import useKidsGrid from '@/components/useKidsGrid';
 import { CardPill, CardStatus, NEXT_CARD_BORDER } from '@/components/ProgressCard';
 import {
   ClipboardCheckIcon,
@@ -49,9 +49,8 @@ export default function LessonItem({
   onPress,
 }: LessonItemProps) {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
   const gap = theme.layouts.large;
-  const { cardWidth } = kidsGrid('progress', width, gap);
+  const { cardWidth } = useKidsGrid('progress');
   const nameType = useTypeRole('cardTitle', step.nameLanguage);
   const countType = useTypeRole('body');
   const tint = theme.colors.cards[TINT[step.type]];

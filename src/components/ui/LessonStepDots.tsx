@@ -5,26 +5,12 @@ import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import StatusIcon from './StatusIcon';
+import { toStepInfo } from './stepInfo';
+import type { StepInfo, StepInput, StepState } from './stepInfo';
 
-export type StepState = 'done' | 'current' | 'todo';
-
-/**
- * v2.1: a lesson can hold more than one item per type (e.g. two Practice
- * sets). `done`/`total` let the dot's label show progress ("Practice
- * 1/2"); `total` defaults to 1, and the count is only shown when it's
- * greater than 1 (a plain "1/1" would be noise). `state` still drives the
- * dot fill/label color and is derived from the items of that type: done
- * when every item is done, current if any item has been started.
- */
-export interface StepInfo {
-  state: StepState;
-  done?: number;
-  total?: number;
-}
-
-/** Either a bare state (the pre-v2.1 shape, still used by the level screen's
- * coarse `approximateSteps` estimate) or a full `StepInfo` with counts. */
-export type StepInput = StepState | StepInfo;
+// Re-exported: the dots' callers import the step types and toStepInfo from here.
+export { toStepInfo };
+export type { StepInfo, StepInput, StepState };
 
 export interface LessonStepDotsProps {
   steps: { learning: StepInput; practice: StepInput; quiz: StepInput };
@@ -62,13 +48,6 @@ const STEP_I18N_KEYS: Record<keyof LessonStepDotsProps['steps'], string> = {
   practice: 'screen.lesson.practiceTitle',
   quiz: 'screen.lesson.quizTitle',
 };
-
-// Exported for reuse by LevelSelectionScreen, which needs the same
-// bare-state/full-StepInfo normalization to derive a lesson's status.
-export function toStepInfo(input: StepInput): Required<StepInfo> {
-  if (typeof input === 'string') return { state: input, done: 0, total: 1 };
-  return { state: input.state, done: input.done ?? 0, total: input.total ?? 1 };
-}
 
 /**
  * F-05: Build an accessible text description of step states for screen readers.

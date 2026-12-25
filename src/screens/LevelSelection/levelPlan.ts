@@ -3,6 +3,7 @@
 // LevelSelectionScreen only render what this returns.
 import type { Lesson } from '../../models/Lesson';
 import type { LessonStepDotsProps } from '../../components/ui/LessonStepDots';
+import { toStepInfo } from '../../components/ui/stepInfo';
 import { LevelNextStep, pickLevelNextStep } from '../LessonSelection/nextStep';
 import {
   MODULE_QUIZ_KEYS,
@@ -25,14 +26,7 @@ export type LessonStatus = 'done' | 'inProgress' | 'todo';
 const isLessonDone = (lesson: Lesson): boolean =>
   lesson.completed === true || (lesson.progress ?? 0) >= 100;
 
-// A dot's state and how many items of its type the lesson has (a bare state
-// counts as one item).
-const stateAndTotal = (input: LessonSteps[keyof LessonSteps]) =>
-  typeof input === 'string'
-    ? { state: input, total: 1 }
-    : { state: input.state, total: input.total ?? 1 };
-
-// Jesse, 26 Sep: a lesson row's status must follow its step dots, not the
+// A lesson row's status must follow its step dots, not the
 // server's lesson-level rule — a row could say "Done" with a hollow dot, or
 // show three green dots and not be "done", because `isLessonDone` (points
 // >= 80%) and the per-step dots were computed independently. This is the
@@ -59,7 +53,7 @@ function lessonStatusFor(
 ): LessonStatus {
   if (steps) {
     const withItems = (Object.keys(steps) as Array<keyof LessonSteps>)
-      .map(key => stateAndTotal(steps[key]))
+      .map(key => toStepInfo(steps[key]))
       .filter(info => info.total > 0);
     if (withItems.length > 0) {
       if (withItems.every(info => info.state === 'done')) return 'done';
@@ -174,7 +168,7 @@ export function levelPlan({
       ? Math.min(100, Math.round((doneCount / lessons.length) * 100))
       : 0;
 
-  // Footer CTA per Jesse's rule: "Start" only when the up-next lesson's
+  // Footer CTA: "Start" only when the up-next lesson's
   // derived status is `todo`; any started work (`inProgress`) reads
   // "Continue". `upNextEntry` is undefined once every lesson is done, so
   // this only matters while the footer is actually shown.

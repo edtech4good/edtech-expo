@@ -210,7 +210,11 @@ export { assert };
 let passed = 0;
 export function check(name: string, fn: () => void) {
   try {
-    fn();
+    const result: unknown = fn();
+    // Nothing waits for a promise here, so its assertions could never fail a run.
+    if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') {
+      throw new Error(`check "${name}" returned a promise: make it synchronous`);
+    }
     passed += 1;
     console.log(`ok  ${name}`);
   } catch (e) {
