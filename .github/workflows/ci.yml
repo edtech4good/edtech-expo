@@ -178,6 +178,9 @@ jobs:
       - name: Kids module and lesson screens (shared rules, cards, footer, header bar)
         run: yarn test:kidslesson
 
+      - name: Module and lesson pictures (lists, files, sizes, which card shows which)
+        run: yarn test:cardpictures
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 
