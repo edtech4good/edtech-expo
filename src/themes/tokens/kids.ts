@@ -39,10 +39,13 @@ const colors: ThemeTokens['colors'] = {
   customAppBar: '#F8FAFC',
   customHeaderTitle: '#334155',
 
-  // Selection ring: 4.14:1 on white (UI floor is 3:1).
-  selection: '#078A95',
-  // Text on a selected option: 4.77:1 on white.
-  selectionText: '#067F89',
+  // A picked answer is blue, so that it never reads as the green of a right
+  // one. Selection ring: 5.13:1 on white (UI floor is 3:1).
+  selection: '#0B5FFF',
+  // Text on a selected option: 8.45:1 on white.
+  selectionText: '#0843B2',
+  // Picked option border: 5.13:1 on white.
+  selectionBorder: '#0B5FFF',
   success: '#22DB8D',
   // Same value and same rationale as corporate: #064E32 on #22DB8D is 5.40:1.
   onSuccess: '#064E32',

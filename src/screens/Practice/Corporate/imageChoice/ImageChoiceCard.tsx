@@ -93,7 +93,7 @@ export default function ImageChoiceCard({
   let borderColor = theme.colors.divider;
   let borderWidth = 1;
   if (state === 'selected') {
-    borderColor = theme.colors.success;
+    borderColor = theme.colors.selectionBorder;
     borderWidth = 2;
   } else if (state === 'correct') {
     backgroundColor = hexAlpha(theme.colors.success, 0.1);

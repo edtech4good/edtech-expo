@@ -7,7 +7,9 @@
  *
  * Also proves the MCQ fix: the old selected-text colour (`selection`,
  * #078A95) is 4.14:1 on white, under 4.5, and the new `selectionText` token
- * passes, in both themes.
+ * passes, in both themes. And pins the picked-answer colours: corporate's
+ * border is its success mint; the kids ones are blue, never the green of a
+ * right answer.
  *
  * Plain script run by `tsx` (package.json `test:kit`).
  */
@@ -98,6 +100,7 @@ const KIDS_PAIRS: Pair[] = [
   ['Progress bar fill (UI) on its track', K[kids.progressBar.fill], K[kids.progressBar.track], 3],
   ['Progress bar edge (UI) on white', K[kids.progressBar.outline], K.surface, 3],
   ['Progress bar edge (UI) on the page', K[kids.progressBar.outline], K.background, 3],
+  ['Picked option border (UI) on white', K.selectionBorder, K.surface, 3],
 ];
 
 for (const [theme, pairs] of [
@@ -122,6 +125,13 @@ assert.ok(before < 4.5, `the old teal should fail as text (${before.toFixed(2)})
 assert.ok(after >= 4.5);
 assert.equal(C.selection, '#078A95', 'the ring keeps the original teal');
 assert.ok(ratio(kids.colors.selectionText, kids.colors.surface) >= 4.5, 'kids token passes on white too');
+assert.equal(C.selectionBorder, '#22DB8D', 'corporate keeps its picked border');
+assert.equal(C.selectionBorder, C.success);
+assert.equal(C.selectionText, '#067F89');
+assert.equal(kids.colors.selectionBorder, '#0B5FFF');
+assert.equal(kids.colors.selection, '#0B5FFF');
+assert.equal(kids.colors.selectionText, '#0843B2');
+assert.notEqual(kids.colors.selectionBorder, kids.colors.success, 'kids: picked is not right');
 console.log(`ok  MCQ selected text: ${before.toFixed(2)}:1 -> ${after.toFixed(2)}:1`);
 
 console.log('\nall contrast checks passed');

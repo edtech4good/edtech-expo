@@ -42,6 +42,8 @@ export interface ThemeColors {
   customHeaderTitle: string;
 
   selection: string;
+  /** The border of a picked, not yet graded answer option. The kids design keeps it apart from `success`, so a choice never looks like a right answer. */
+  selectionBorder: string;
   /** Text on a selected option (the label beside the selection ring). `selection` itself is 4.14:1 on white, fine for the ring (3:1) but under 4.5:1 for 14px text; this darker teal is 4.77:1. */
   selectionText: string;
   success: string;

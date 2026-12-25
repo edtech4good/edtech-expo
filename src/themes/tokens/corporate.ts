@@ -47,6 +47,9 @@ const colors: ThemeTokens['colors'] = {
   // Selected-option TEXT on white: #078A95 is 4.14:1 (< 4.5 for 14px), this
   // is 4.77:1. Same hue; the radio ring keeps `selection` (UI floor 3:1).
   selectionText: '#067F89',
+  // Picked option border: the same mint as `success` (the radio ring is what
+  // carries the state at 3:1).
+  selectionBorder: '#22DB8D',
   success: '#22DB8D',
   // StatusIcon's done-check mark on the mint `success` disc: #064E32 on
   // #22DB8D is 5.40:1 (WCAG UI-component floor is 3:1).

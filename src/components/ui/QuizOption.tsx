@@ -105,15 +105,14 @@ export default function QuizOption({
     scale.value = withTiming(1, { duration: 100 });
   };
 
-  // NOTE: per the design spec, the "selected" state's border deliberately
-  // reuses colors.success (not colors.selection) — colors.selection is
-  // reserved for the radio ring accent. Implemented literally as specified.
+  // The picked border has its own token: corporate's design draws it in the
+  // success mint, the kids design in blue (a choice is not a right answer).
   let backgroundColor = theme.colors.surface;
   let borderColor = theme.colors.divider;
   let borderWidth = 1;
 
   if (state === 'selected') {
-    borderColor = theme.colors.success;
+    borderColor = theme.colors.selectionBorder;
     borderWidth = 2;
   } else if (state === 'correct') {
     backgroundColor = hexAlpha(theme.colors.success, 0.12);

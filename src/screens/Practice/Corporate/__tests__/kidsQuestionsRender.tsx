@@ -15,6 +15,8 @@
 import React from 'react';
 import { act, assert, check, done, extra, h, render, RN, state, THEME } from '../../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion } from '../../../../transforms/__tests__/contentFixtures';
+import corporateTokens from '../../../../themes/tokens/corporate';
+import kidsTokens from '../../../../themes/tokens/kids';
 import { KitScaleContext } from '../../../../components/kit/kitText';
 import { captionRowHeight } from '../../../../components/kit/compactTile';
 import { imageOrderingLayout, TILE_CHROME, tileChrome } from '../ImageOrdering/imageOrderingLayout';
@@ -181,6 +183,44 @@ check('matching: on a phone at a larger scale a picture answer has its words und
   assert.equal(placedPictureBox(1.2, 328), 'column');
   assert.equal(placedPictureBox(1, 328), 'row');
   assert.equal(placedPictureBox(1.35, 720), 'row');
+});
+
+/** The border colours a text option and a picture card draw in a state, in a design's colours. */
+function answerBorders(tokens: typeof kidsTokens, chosen: 'selected' | 'correct' | 'incorrect') {
+  const before = (THEME as any).colors;
+  (THEME as any).colors = tokens.colors;
+  const edges = (element: React.ReactElement) => {
+    const r = render(element);
+    const found = r.root
+      .findAll((x: any) => x.type === RN.View || x.type === require('react-native-reanimated').default.View)
+      .map((x: any) => RN.StyleSheet.flatten(x.props.style) ?? {});
+    r.unmount();
+    // The option's own frame (2 wide in every chosen state), then its radio ring.
+    return {
+      frame: found.filter((s: any) => s.borderWidth === 2).map((s: any) => s.borderColor),
+      ring: found.filter((s: any) => s.borderWidth >= 5).map((s: any) => s.borderColor),
+    };
+  };
+  const text = edges(h(require('../../../../components/ui/QuizOption').default, { label: 'ពាក្យ', state: chosen, onPress: () => undefined }));
+  const picture = edges(h(require('../imageChoice/ImageChoiceCard').default, { option: opt('a', 'pic', { questionoptionfile: img }), index: 0, count: 2, side: 120, frame: 8, compact: false, state: chosen, selected: true, indicator: 'radio', role: 'radio', showAnswer: false, disabled: false, onPress: () => undefined }));
+  (THEME as any).colors = before;
+  return { text, picture };
+}
+
+check('a picked answer: blue in the kids design, as it was in corporate, right and wrong unchanged', () => {
+  const kids = answerBorders(kidsTokens, 'selected');
+  assert.deepEqual(kids.text, { frame: ['#0B5FFF'], ring: ['#0B5FFF'] });
+  assert.deepEqual(kids.picture, { frame: ['#0B5FFF'], ring: ['#0B5FFF'] });
+  const corporate = answerBorders(corporateTokens, 'selected');
+  assert.deepEqual(corporate.text, { frame: ['#22DB8D'], ring: ['#078A95'] });
+  assert.deepEqual(corporate.picture, { frame: ['#22DB8D'], ring: ['#078A95'] });
+  for (const tokens of [kidsTokens, corporateTokens]) {
+    for (const [state_, edge] of [['correct', '#22DB8D'], ['incorrect', tokens.colors.error]] as const) {
+      const drawn = answerBorders(tokens, state_);
+      assert.deepEqual(drawn.text.frame, [edge], `text ${state_}`);
+      assert.deepEqual(drawn.picture.frame, [edge], `picture ${state_}`);
+    }
+  }
 });
 
 // ---- the shell --------------------------------------------------------------
