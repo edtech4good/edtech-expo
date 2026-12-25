@@ -29,7 +29,8 @@ Stack.Screen = (p: { name: string; options?: unknown }) => {
 };
 extra['expo-router'] = { ...(extra['expo-router'] as object), Stack };
 extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getResourcePath: () => 'path' };
-extra['@/components'] = { __esModule: true, BackButton: Pass, DrawerButton: Pass, LearnerBackButton: Pass };
+const BackButton = () => null;
+extra['@/components'] = { __esModule: true, BackButton, DrawerButton: Pass, LearnerBackButton: Pass };
 let drawer = true;
 services.useNavShell = () => ({ isDrawer: drawer });
 
