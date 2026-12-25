@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
 /**
- * Height (in px) the visible corporate OfflineBanner adds above a route's
+ * Height (in px) the visible OfflineBanner adds above a route's
  * content — BANNER_HEIGHT plus any safe-area top inset it also covers (see
  * OfflineBannerFrame's `safeAreaTop` prop) — 0 when the banner isn't shown.
  *

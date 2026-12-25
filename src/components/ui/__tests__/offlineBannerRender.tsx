@@ -20,7 +20,8 @@
  * Plain script run by `tsx` (package.json `test:dialogs`). Exits non-zero on
  * the first failure.
  */
-import { act, assert, check, done, h, render, state } from './a11yHarness';
+import React from 'react';
+import { act, assert, check, done, h, hostWithText, render, services, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
 
 const unmount = (r: ReactTestRenderer) => act(() => r.unmount());
@@ -139,6 +140,83 @@ check('native keeps role=alert; web has none on the banner node', () => {
   fresh('web');
   assert.equal(mount(false).root.findAll(n => typeof n.type === 'string' && n.props.role === 'alert').length, 0);
 });
+
+// ------------------------------------------------------------------ kids
+// Kids learners get the same banner, under the same header, and the frame publishes
+// its height for the layouts that subtract it. Corporate cases above are unchanged.
+const { OfflineBannerHeightContext } = require('../../../services/offlineBannerHeight');
+const Frame = () => require('../OfflineBannerFrame').default;
+const { BANNER_HEIGHT } = require('../OfflineBanner');
+services.useConnectivity = () => ({ isOffline: state.offline });
+services.OfflineBannerHeightContext = OfflineBannerHeightContext;
+const Probe = () =>
+  h('span', { 'data-probe': 'height' }, String(React.useContext(OfflineBannerHeightContext)));
+const bannerNodes = (r: ReactTestRenderer) =>
+  r.root.findAll(n => n.props.testID === 'offline-banner' && typeof n.type === 'string');
+const published = (r: ReactTestRenderer) =>
+  Number(r.root.findAll(n => n.props['data-probe'] === 'height' && typeof n.type === 'string')[0].children.join(''));
+const frameWith = (offline: boolean) => {
+  state.offline = offline;
+  return render(h(Frame(), null, h(Probe)));
+};
+const fontOf = (r: ReactTestRenderer) =>
+  r.root.findAll(n => n.props?.style && typeof n.props.style === 'object' && 'fontSize' in n.props.style && 'color' in n.props.style)[0].props.style;
+state.isCorporate = false;
+
+check('kids: offline shows the banner with the Khmer words in a Khmer interface', () => {
+  fresh('android');
+  state.language = 'km';
+  const r = render(h(Banner(), { visible: true }));
+  assert.equal(bannerNodes(r)[0].props['aria-hidden'], false);
+  hostWithText(r, 'offline.banner');
+  state.language = 'en';
+});
+check('kids: offline shows the banner with the English words in an English interface', () => {
+  fresh('android');
+  const r = render(h(Banner(), { visible: true }));
+  assert.equal(bannerNodes(r)[0].props['aria-hidden'], false);
+  hostWithText(r, 'offline.banner');
+});
+check('kids: online shows no banner and the frame publishes 0', () => {
+  fresh('android');
+  const r = frameWith(false);
+  assert.equal(bannerNodes(r)[0].props['aria-hidden'], true);
+  assert.equal(published(r), 0);
+});
+check('kids: offline the frame publishes the measured height, and a new onLayout height replaces it', () => {
+  fresh('android');
+  const r = frameWith(true);
+  assert.equal(published(r), BANNER_HEIGHT);
+  const content = r.root.findAll(n => typeof n.props.onLayout === 'function')[0];
+  act(() => content.props.onLayout({ nativeEvent: { layout: { height: 52 } } }));
+  assert.equal(published(r), 52);
+});
+check('kids: the text is 14 on 20 in English and 14 on 24 in Khmer', () => {
+  fresh('android');
+  const en = render(h(Banner(), { visible: true }));
+  assert.equal(fontOf(en).fontSize, 14);
+  assert.equal(fontOf(en).lineHeight, 20);
+  state.language = 'km';
+  const km = render(h(Banner(), { visible: true }));
+  assert.equal(fontOf(km).fontSize, 14);
+  assert.equal(fontOf(km).lineHeight, 24);
+  state.language = 'en';
+});
+check('corporate text size is unchanged: 12 with no line height in English, 13 on 20 in Khmer', () => {
+  state.isCorporate = true;
+  fresh('android');
+  const en = render(h(Banner(), { visible: true }));
+  assert.equal(fontOf(en).fontSize, 12);
+  assert.equal(fontOf(en).lineHeight, undefined);
+  state.language = 'km';
+  const km = render(h(Banner(), { visible: true }));
+  assert.equal(fontOf(km).fontSize, 13);
+  assert.equal(fontOf(km).lineHeight, 20);
+  state.language = 'en';
+  state.isCorporate = false;
+});
+
+state.isCorporate = true;
 
 // ------------------------------------------------------------------ web
 const Region = () => require('../OfflineAnnouncerRegion').default;

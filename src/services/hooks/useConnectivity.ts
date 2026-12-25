@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { initialOffline } from '../connectivityInitial';
 
 /**
- * Runtime connectivity signal that drives the corporate OfflineBanner
+ * Runtime connectivity signal that drives the OfflineBanner
  * (src/components/ui/OfflineBanner.tsx, wired via
  * src/components/ui/OfflineBannerFrame.tsx into the learner routes under
  * app/(app)/(home)/).

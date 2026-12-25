@@ -62,7 +62,7 @@ export default function LessonScreen() {
   const video = React.useRef<Video>(null);
   const { width, height } = useWindowDimensions();
   const headerHeight = useHeaderHeight();
-  // The visible corporate OfflineBanner (OfflineBannerFrame, safeAreaTop on
+  // The visible OfflineBanner (OfflineBannerFrame, safeAreaTop on
   // this route) adds its own height above the screen; subtract it in
   // landscape so the full-window player (and its controls) doesn't drop
   // below the fold on the tablet rail when offline.
