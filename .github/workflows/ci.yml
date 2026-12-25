@@ -157,6 +157,9 @@ jobs:
       - name: Offline polish (video screen, queued lesson quiz badge, picture prefetch fallback)
         run: yarn test:offlinepolish
 
+      - name: Kids design foundations (card grid and cards, button props and shape, tablet type)
+        run: yarn test:kidsfoundations
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

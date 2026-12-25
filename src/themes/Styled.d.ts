@@ -6,6 +6,8 @@ import type {
   ThemeRadii,
   ThemeShadows,
   ThemeTypeScale,
+  ThemeKitScale,
+  ThemeButton,
 } from './tokens/types';
 
 export interface FontWeight {
@@ -37,6 +39,8 @@ declare module 'styled-components/native' {
     radii: ThemeRadii;
     shadows: ThemeShadows;
     typeScale: ThemeTypeScale;
+    kitScale: ThemeKitScale;
+    button: ThemeButton;
 
     fontSizes: {
       // header: number;

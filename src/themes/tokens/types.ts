@@ -96,8 +96,8 @@ export type TypeScaleForFormFactor = Record<TypeScaleRole, TypeRoleSpec>;
 
 export interface TypeScaleForLanguage {
   phone: TypeScaleForFormFactor;
-  /** Titles promote one step on tablet; other roles are unchanged from
-   * phone per the handoff (only screenTitle/cardTitle get tablet values). */
+  /** Corporate promotes only the titles on tablet (per the handoff); kids
+   * promotes every role. */
   tablet: TypeScaleForFormFactor;
 }
 
@@ -120,6 +120,30 @@ export interface ThemeShadows {
   card: string;
 }
 
+/** How much the question kit's tile and caption text is enlarged, per form
+ * factor. */
+export interface ThemeKitScale {
+  phone: number;
+  tablet: number;
+}
+
+export interface ThemeButtonSizes {
+  lg: number;
+  md: number;
+  sm: number;
+}
+
+/** The shape of AppButton. */
+export interface ThemeButton {
+  radius: number;
+  /** Border of the outlined (secondary) variant. */
+  outlineWidth: number;
+  /** Whether filled buttons cast a coloured glow. */
+  glow: boolean;
+  height: ThemeButtonSizes;
+  fontSize: ThemeButtonSizes;
+}
+
 export interface ThemeTokens {
   name: 'kids' | 'corporate';
   colors: ThemeColors;
@@ -127,4 +151,6 @@ export interface ThemeTokens {
   radii: ThemeRadii;
   shadows: ThemeShadows;
   typeScale: ThemeTypeScale;
+  kitScale: ThemeKitScale;
+  button: ThemeButton;
 }

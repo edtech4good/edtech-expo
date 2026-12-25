@@ -40,16 +40,13 @@ export interface AppButtonProps {
   testID?: string;
 }
 
-const HEIGHTS: Record<AppButtonSize, number> = { lg: 52, md: 44, sm: 36 };
-const FONT_SIZES: Record<AppButtonSize, number> = { lg: 16, md: 14, sm: 13 };
+// Heights, font sizes, corner radius, outline width and glow are the theme's
+// (`theme.button`).
 const HORIZONTAL_PADDING: Record<AppButtonSize, number> = {
   lg: 24,
   md: 20,
   sm: 16,
 };
-// sm is visually 36pt tall; hitSlop pads it back out to a 44pt hit target.
-const SM_HIT_SLOP = { top: 4, bottom: 4, left: 4, right: 4 };
-
 const PRESS_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const PRESS_DURATION = 180;
 
@@ -57,6 +54,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface ShapeProps {
   $height: number;
+  $radius: number;
   $paddingHorizontal: number;
   $backgroundColor: string;
   $borderColor: string;
@@ -74,7 +72,7 @@ const ButtonShape = styled(AnimatedPressable)<ShapeProps>`
   align-items: center;
   justify-content: center;
   align-self: ${p => (p.$fullWidth ? 'stretch' : 'flex-start')};
-  border-radius: ${p => p.theme.radii.pill}px;
+  border-radius: ${p => p.$radius}px;
   background-color: ${p => p.$backgroundColor};
   border-width: ${p => p.$borderWidth}px;
   border-color: ${p => p.$borderColor};
@@ -125,11 +123,10 @@ export default function AppButton({
 }: AppButtonProps) {
   const theme = useTheme();
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
-  // 'button' role (design v2.1 Khmer type scale): 600 weight; en 15/22,
-  // km 15/26. AppButton keeps its own lg/md/sm English sizes (16/14/13 —
-  // pre-existing, out of scope here) but borrows this role's family and
-  // locale-correct leading ratio so Khmer labels get the spec's 1.6–1.7x
-  // line height at every size, not just 'lg'.
+  // 'button' role (design v2.1 Khmer type scale): 600 weight. AppButton takes
+  // its lg/md/sm sizes from `theme.button` and borrows this role's family and
+  // locale-correct leading ratio, so Khmer labels get Khmer line height at
+  // every size.
   const buttonRole = useTypeRole('button');
   const lineHeightRatio = buttonRole.lineHeight / buttonRole.fontSize;
   const fontFamily = buttonRole.fontFamily;
@@ -154,7 +151,7 @@ export default function AppButton({
           backgroundColor: 'transparent',
           pressedBackgroundColor: theme.colors.primaryLight,
           borderColor: theme.colors.primary,
-          borderWidth: 1.5,
+          borderWidth: theme.button.outlineWidth,
           textColor: theme.colors.primary,
         };
       case 'tertiary':
@@ -172,7 +169,9 @@ export default function AppButton({
           borderColor: 'transparent',
           borderWidth: 0,
           textColor: theme.colors.onPrimary,
-          shadowColor: `${theme.colors.error}40`,
+          shadowColor: theme.button.glow
+            ? `${theme.colors.error}40`
+            : undefined,
         };
       case 'primary':
       default:
@@ -182,14 +181,21 @@ export default function AppButton({
           borderColor: 'transparent',
           borderWidth: 0,
           textColor: theme.colors.onPrimary,
-          shadowColor: theme.shadows.glow,
+          shadowColor: theme.button.glow ? theme.shadows.glow : undefined,
         };
     }
   }, [variant, disabled, theme]);
 
-  const height = HEIGHTS[size];
-  // Khmer floor: never below 13px (all three sizes already clear it).
-  const fontSize = Math.max(FONT_SIZES[size], 13);
+  const height = theme.button.height[size];
+  // sm is the only size that can sit under the hit target (the theme's md
+  // height, never under 44pt); hitSlop pads it back out.
+  const slop = Math.max(0, (theme.button.height.md - height) / 2);
+  const hitSlop =
+    size === 'sm' && slop > 0
+      ? { top: slop, bottom: slop, left: slop, right: slop }
+      : undefined;
+  // Khmer floor: never below 13px (all sizes already clear it).
+  const fontSize = Math.max(theme.button.fontSize[size], 13);
   const lineHeight = Math.round(fontSize * lineHeightRatio);
   const paddingHorizontal = HORIZONTAL_PADDING[size];
 
@@ -232,12 +238,13 @@ export default function AppButton({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={!isInteractive}
-      hitSlop={size === 'sm' ? SM_HIT_SLOP : undefined}
+      hitSlop={hitSlop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !isInteractive, busy: loading }}
       testID={testID}
       $height={height}
+      $radius={theme.button.radius}
       $paddingHorizontal={paddingHorizontal}
       $backgroundColor={backgroundColor}
       $borderColor={palette.borderColor}

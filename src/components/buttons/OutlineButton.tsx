@@ -39,6 +39,13 @@ export default function OutlineButton({
   onPress,
   style,
   textStyle,
+  isLoading = false,
+  accessibilityRole = 'button',
+  accessibilityLabel,
+  accessibilityHint,
+  accessibilityState,
+  testID,
+  hitSlop,
 }: OutlineButtonProps) {
   const theme = useTheme();
   return (
@@ -49,7 +56,17 @@ export default function OutlineButton({
       borderWidth={borderWidth}
       disabled={disabled}
       style={style}
-      onPress={onPress}>
+      onPress={onPress}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{
+        ...accessibilityState,
+        disabled: !!disabled,
+        ...(isLoading ? { busy: true } : {}),
+      }}
+      testID={testID}
+      hitSlop={hitSlop}>
       <ButtonText
         color={textColor ?? theme.colors.primary}
         style={textStyle}

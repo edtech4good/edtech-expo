@@ -5,6 +5,7 @@ import {
   LayoutScrollView,
   SizedBox,
 } from '@/components';
+import { kidsGrid } from '@/components/kidsGrid';
 import {
   Redirect,
   router,
@@ -17,7 +18,7 @@ import { goBackOrHome } from '@/screens/goBackOrHome';
 import { DashboardCardColors } from '@/constants';
 import { useTheme } from 'styled-components/native';
 import { FlatList, useWindowDimensions } from 'react-native';
-import { useBreakpoint, useDesign, useProgressSummary } from '@/services';
+import { useDesign, useProgressSummary } from '@/services';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import { useCourse } from '@/services';
 import { useAppSelector } from '@/redux';
@@ -78,14 +79,7 @@ export default function CourseSelectionScreen() {
     useCourse(curriculumId);
 
   const { width } = useWindowDimensions();
-  const numOfColumn = useBreakpoint({
-    mobile: 2,
-    phablet: 3,
-    tablet: 5,
-    desktop: Math.floor(
-      (width - theme.layouts.large) / (227 + theme.layouts.large),
-    ),
-  });
+  const numOfColumn = kidsGrid('dashboard', width).columns;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.course.header') });

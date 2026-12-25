@@ -1,115 +1,162 @@
-import { useBreakpoint } from '@/services';
-import { Image, useWindowDimensions, View } from 'react-native';
+import { Image, Text, useWindowDimensions, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
-import BaseButton from './buttons/BaseButton';
-import { useMemo } from 'react';
-import { ProgressCardColors } from '@/constants';
-import SizedBox from './layouts/SizedBox';
-import Expanded from './layouts/Expanded';
-import H6 from './texts/H6';
-import SH3 from './texts/SH3';
 import { useTranslation } from 'react-i18next';
+import { useMemo } from 'react';
+import { useFont, useTypeRole } from '@/services';
+import { ProgressCardColors } from '@/constants';
+import BaseButton from './buttons/BaseButton';
+import { DECORATIVE_IMAGE } from './ui/a11yHidden';
+import { kidsGrid } from './kidsGrid';
+import { cardLabel } from './cardLabel';
 
 interface Props {
   themeIndex: number;
   title: string;
   description: string;
-  progress: number;
+  /** 0-100. Left out: no progress line and no bar. */
+  progress?: number;
   onPress?: () => void;
-  numberOfColumn?: { tablet: number; phablet: number; mobile: number };
+  /** The language of the title when it is not the interface's own. */
+  titleLanguage?: string | null;
+  descriptionLanguage?: string | null;
+  /** Replaces the "Progress N%" line. */
+  progressLabel?: string;
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+  testID?: string;
 }
 
-const MAX_CARD_WIDTH_SIZE = 395;
-const MAX_CARD_HEIGHT_SIZE = 176;
+const MIN_CARD_HEIGHT = 176;
+/** From this window width the picture and the padding are full size. */
+const WIDE_FROM = 768;
 
 export default function ProgressCard({
   title,
   description,
   progress,
   themeIndex,
-  numberOfColumn = { mobile: 2, phablet: 2, tablet: 3 },
   onPress = () => undefined,
+  titleLanguage,
+  descriptionLanguage,
+  progressLabel,
+  accessibilityLabel,
+  accessibilityHint,
+  testID,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
-  const { mobile, phablet, tablet } = numberOfColumn;
-  const cardWidth = useBreakpoint({
-    desktop: MAX_CARD_WIDTH_SIZE,
-    tablet: Math.min(
-      (width - theme.layouts.large * (tablet + 1)) / tablet,
-      MAX_CARD_WIDTH_SIZE,
-    ),
-    phablet: Math.min(
-      (width - theme.layouts.large * (phablet + 1)) / phablet,
-      MAX_CARD_WIDTH_SIZE,
-    ),
-    mobile: width - theme.layouts.large * mobile,
-  });
+  const gap = theme.layouts.large;
+  const { cardWidth } = kidsGrid('progress', width, gap);
+  const wide = width >= WIDE_FROM;
+  const pictureSize = wide ? 145 : 110;
+  const padding = wide ? theme.layouts.large : theme.layouts.medium;
 
-  const { background, image, primary, foreground } = useMemo(
+  const titleType = useTypeRole('cardTitle', titleLanguage);
+  const descriptionType = useTypeRole('body', descriptionLanguage);
+  const progressType = useTypeRole('caption');
+  const progressFont = useFont('semi', 'body');
+
+  const { background, image, primary } = useMemo(
     () => ProgressCardColors[themeIndex],
     [themeIndex],
   );
 
+  const percent =
+    progress == null || !Number.isFinite(Number(progress))
+      ? undefined
+      : Math.round(Math.min(100, Math.max(0, Number(progress))));
+  const progressLine =
+    percent === undefined
+      ? undefined
+      : progressLabel ?? `${t('screen.level.progressLabel')} ${percent}%`;
+
   return (
     <BaseButton
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={
+        accessibilityLabel ?? cardLabel(title, description, progressLine)
+      }
+      accessibilityHint={accessibilityHint}
+      testID={testID}
       backgroundColor={background}
       borderRadius={16}
+      justifyContent="flex-start"
       style={{
         flexDirection: 'row',
         width: cardWidth,
-        height: MAX_CARD_HEIGHT_SIZE,
+        minHeight: MIN_CARD_HEIGHT,
         overflow: 'hidden',
-        marginLeft: theme.layouts.large,
-        marginBottom: theme.layouts.large,
-        paddingLeft: theme.layouts.large,
+        marginLeft: gap,
+        marginBottom: gap,
+        paddingLeft: padding,
       }}>
       <Image
+        {...DECORATIVE_IMAGE}
         source={image}
         resizeMethod="resize"
         resizeMode="contain"
-        style={{ width: 145, height: 145 }}
+        style={{ width: pictureSize, height: pictureSize }}
       />
-      <SizedBox.Small width />
-      <Expanded
-        justifyContent="center"
-        paddingLeft={theme.layouts.large}
-        paddingRight={theme.layouts.large}>
-        <H6
-          color={theme.colors.onSurface}
-          fontWeight="bold"
-          alignSelf="flex-start"
-          textAlign="left">
-          {title}
-        </H6>
-        <SH3
-          color={theme.colors.onSurfaceVariant}
-          alignSelf="flex-start"
-          textAlign="left"
-          numberOfLines={2}>
-          {description}
-        </SH3>
-        <SizedBox.Large height />
-        <SH3 color={primary} alignSelf="flex-start">{`${t(
-          'screen.level.progressLabel',
-        )} ${progress}%`}</SH3>
-        <View
+      <View style={{ flex: 1, padding }}>
+        <Text
+          numberOfLines={3}
           style={{
-            height: 5,
-            width: '100%',
-            backgroundColor: theme.colors.surface,
+            fontFamily: titleType.fontFamily,
+            fontSize: titleType.fontSize,
+            lineHeight: titleType.lineHeight,
+            color: theme.colors.onSurface,
           }}>
-          <View
+          {title}
+        </Text>
+        {!!description && (
+          <Text
+            numberOfLines={2}
             style={{
-              height: 5,
-              width: `${progress}%`,
-              backgroundColor: primary,
-            }}
-          />
-        </View>
-      </Expanded>
+              fontFamily: descriptionType.fontFamily,
+              fontSize: descriptionType.fontSize,
+              lineHeight: descriptionType.lineHeight,
+              color: theme.colors.onSurfaceVariant,
+            }}>
+            {description}
+          </Text>
+        )}
+        {percent !== undefined && (
+          <View style={{ marginTop: theme.layouts.medium }}>
+            <Text
+              style={{
+                fontFamily: progressFont,
+                fontSize: progressType.fontSize,
+                lineHeight: progressType.lineHeight,
+                color: theme.colors.onSurface,
+                marginBottom: theme.layouts.tiny,
+              }}>
+              {progressLine}
+            </Text>
+            <View
+              testID="progress-card-track"
+              style={{
+                height: 8,
+                width: '100%',
+                overflow: 'hidden',
+                borderWidth: 1,
+                borderColor: theme.colors.divider,
+                borderRadius: 4,
+                backgroundColor: theme.colors.surface,
+              }}>
+              <View
+                testID="progress-card-bar"
+                style={{
+                  height: '100%',
+                  width: `${percent}%`,
+                  backgroundColor: primary,
+                }}
+              />
+            </View>
+          </View>
+        )}
+      </View>
     </BaseButton>
   );
 }

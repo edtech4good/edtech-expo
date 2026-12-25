@@ -24,6 +24,8 @@ const kidsTheme: DefaultTheme = {
   radii: kidsTokens.radii,
   shadows: kidsTokens.shadows,
   typeScale: kidsTokens.typeScale,
+  kitScale: kidsTokens.kitScale,
+  button: kidsTokens.button,
 };
 
 const corporateTheme: DefaultTheme = {
@@ -36,6 +38,8 @@ const corporateTheme: DefaultTheme = {
   radii: corporateTokens.radii,
   shadows: corporateTokens.shadows,
   typeScale: corporateTokens.typeScale,
+  kitScale: corporateTokens.kitScale,
+  button: corporateTokens.button,
 };
 
 const themes = { kids: kidsTheme, corporate: corporateTheme };

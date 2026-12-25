@@ -8,6 +8,7 @@ import {
   ProgressCard,
   SizedBox,
 } from '@/components';
+import { kidsGrid } from '@/components/kidsGrid';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
@@ -24,7 +25,6 @@ import { Image } from 'expo-image';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import {
   useAwardsOverview,
-  useBreakpoint,
   useDesign,
   useFont,
   useTypeRole,
@@ -189,14 +189,7 @@ export default function LevelSelectionScreen() {
   useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
 
   const { width } = useWindowDimensions();
-  const numOfColumn = useBreakpoint({
-    mobile: 2,
-    tablet: 3,
-    phablet: 2,
-    desktop: Math.floor(
-      (width - theme.layouts.large) / (395 + theme.layouts.large),
-    ),
-  });
+  const numOfColumn = kidsGrid('progress', width).columns;
   // Tracks whether the remote hero image failed to load, so we can fall
   // back to the static asset. Declared unconditionally alongside the other
   // hooks — this screen has an early `if (!levelId) return <Redirect …>`
@@ -590,7 +583,6 @@ export default function LevelSelectionScreen() {
         title={item.lessonname}
         description={item.lessondescription}
         progress={item.progress}
-        // numberOfColumn={numOfColumn}
         onPress={() => handleItemPress(item)}
       />
     );

@@ -30,17 +30,16 @@ export interface TypeRoleResult {
 }
 
 /**
- * Locale- (and, for corporate at tablet width, form-factor-) aware type
+ * Locale- and form-factor-aware type
  * scale per the v2.1 "Khmer type scale" handoff. Reads
  * `theme.typeScale[language][phone|tablet][role]` and resolves the concrete
  * font family via useFont, so callers get one object with everything a
  * <Text> needs: `{ fontFamily, fontSize, lineHeight }`.
  *
- * Tablet promotion reuses useNavShell's `hasPermanentNav` (corporate at
- * `theme.breakpoints.DEFAULT_MIN_WIDTH` or wider — the rail, or the desktop
- * sidebar, which keeps the tablet scale) — the same signal the app already
- * uses to distinguish phone vs. tablet layout elsewhere. Everything else
- * (kids, or corporate below that width) resolves the phone scale.
+ * Which half of the scale is read is useNavShell's `usesTabletType`: for
+ * corporate, having a permanent nav (the rail or the desktop sidebar); for
+ * kids, a wide window that is not a phone. Everything else reads the phone
+ * scale.
  */
 export default function useTypeRole(
   role: TypeScaleRole,
@@ -48,9 +47,9 @@ export default function useTypeRole(
 ): TypeRoleResult {
   const theme = useTheme();
   const selectedLanguage = useAppSelector(getSelectedLanguage);
-  const { hasPermanentNav } = useNavShell();
+  const { usesTabletType } = useNavShell();
 
-  const formFactor: 'phone' | 'tablet' = hasPermanentNav ? 'tablet' : 'phone';
+  const formFactor: 'phone' | 'tablet' = usesTabletType ? 'tablet' : 'phone';
   // `selectedLanguage` comes back typed `any` (RootState is inferred from a
   // reducer typed `state: any`), so without an explicit narrowing step here
   // `theme.typeScale[selectedLanguage]` indexes with `any` and TS can't catch
