@@ -168,6 +168,33 @@ for (const design of DESIGNS) {
     q.r.unmount();
   });
 
+  check(`${design}: a new question takes no press for its first 500 ms`, () => {
+    const q = open(design, 'practice');
+    const shownAt = clock - 5000; // open() moved the clock on
+    clock = shownAt;
+    q.pick('7');
+    const before = q.snapshot();
+    for (const at of [0, 120, 250, 499]) {
+      clock = shownAt + at;
+      q.press('footer-submit');
+      q.press('footer-retry');
+      assert.deepEqual(q.snapshot(), before, `a press at ${at} ms changes nothing`);
+    }
+    clock = shownAt + 500;
+    q.press('footer-submit');
+    assert.equal(q.snapshot().resultState, 'incorrect', 'Submit works at 500 ms');
+    q.r.unmount();
+  });
+
+  check(`${design}: a clock set back an hour leaves the buttons working`, () => {
+    const q = open(design, 'practice');
+    q.pick('7');
+    clock -= 3_600_000;
+    q.press('footer-submit');
+    assert.equal(q.snapshot().resultState, 'incorrect');
+    q.r.unmount();
+  });
+
   check(`${design}: Show answer, a double tap leaves the answer on screen`, () => {
     const q = open(design, 'practice');
     // Kids offers Show answer after the third wrong answer, corporate after the first.
