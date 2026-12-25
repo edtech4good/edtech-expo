@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
 <ellipse cx="262" cy="484" rx="226" ry="27" fill="#B9B9A6" fill-opacity="0.27"/>
 <g id="paper">
-<path d="M41 433H210L230 486H10Z" fill="#D2D2D2"/>
-<path d="M46 436H206L224 478H18Z" fill="#FFFFFF"/>
-<path d="M44 462C56 444 70 480 86 462" fill="none" stroke="#9B52A0" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M48 422H138L160 494H6Z" fill="#D2D2D2"/>
+<path d="M53 425H134L154 486H14Z" fill="#FFFFFF"/>
+<path d="M42 462C54 444 70 480 86 462" fill="none" stroke="#9B52A0" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <g id="tail">
 <path d="M384 452C446 460 488 418 470 366C462 342 476 324 492 326" fill="none" stroke="#AFAFAF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>

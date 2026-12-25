@@ -1,14 +1,14 @@
 /**
- * Which picture each kids card shows, and which uploaded picture it asks for:
- * the REAL lists of subjects, courses, modules and lessons and the library,
- * drawn over react-native-web (see src/components/ui/__tests__/a11yHarness.ts)
- * with the real lists of constants/CardColor.ts, every picture standing in
- * under its own name.
+ * Which picture each kids card shows, which uploaded picture it asks for, and
+ * how much room that one has: the REAL lists of subjects, courses, modules and
+ * lessons and the library, drawn over react-native-web (see
+ * src/components/ui/__tests__/a11yHarness.ts) with the real lists of
+ * constants/CardColor.ts, every picture standing in under its own name.
  *
  * Plain script run by `tsx` (package.json `test:kidspictures`). Exits non-zero
  * on the first failure.
  */
-import { assert, check, done, extra, h, isHidden, real, render, services, state, THEME } from '../ui/__tests__/a11yHarness';
+import { assert, check, done, extra, h, isHidden, real, render, RN, services, state, THEME } from '../ui/__tests__/a11yHarness';
 import kidsTokens from '../../themes/tokens/kids';
 
 state.isCorporate = false;
@@ -124,6 +124,16 @@ const askedOn = (path: string): string[] =>
   render(h(require(path).default))
     .root.findAll(n => (n.type as string) === 'uploaded')
     .map(n => n.props.source.uri.replace('https://media.test/', ''));
+/** The room each uploaded picture fills on its card: the sized box around it. */
+const roomsOn = (path: string): [unknown, unknown][] =>
+  render(h(require(path).default))
+    .root.findAll(n => (n.type as string) === 'uploaded')
+    .map(n => {
+      const style = (box: any) => RN.StyleSheet.flatten(box.props.style) ?? {};
+      let box: any = n.parent;
+      while (box.type !== RN.View || !style(box).width) box = box.parent;
+      return [style(box).width, style(box).height];
+    });
 const byPosition = (list: { uri: string }[]) => cardsOf(n => names(list)[(n - 1) % list.length]);
 
 check('the module list: each card has the module picture of its position', () => {
@@ -166,6 +176,16 @@ check('each card of the library asks for the picture of its module', () => {
 });
 check('a module: each lesson card asks for the picture of its lesson, the module quiz for none', () => {
   assert.deepEqual(askedOn('../../screens/LevelSelection/LevelSelectionScreen'), cardsOf(n => `lesson-ls${n}.jpg`));
+});
+check('an uploaded picture is as wide as a subject or course card, and a square on a module or lesson card', () => {
+  // The animals of the wide cards are 108 across: a photo would be cut to a strip.
+  for (const path of ['../../screens/SubjectSelection/SubjectSelectionScreen', '../../screens/CourseSelection/CourseSelectionScreen'])
+    assert.deepEqual(roomsOn(path), cardsOf(() => ['100%', 182]), path);
+  for (const path of ['../../screens/UnitSelection/UnitSelectionScreen', '../../screens/LevelSelection/LevelSelectionScreen', '../../screens/Library/LibraryScreen']) {
+    const rooms = roomsOn(path);
+    assert.equal(rooms.length, COUNT, path);
+    assert.ok(rooms.every(([width, height]) => typeof width === 'number' && width === height), path);
+  }
 });
 
 done();

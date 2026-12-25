@@ -15,7 +15,8 @@ text, a score or a button, and it works in every language.
 
 Customs of the Khmer classroom hold in every picture:
 
-- Books are treated with respect. Nobody sits, stands or steps on one.
+- Books are treated with respect. Nobody sits, stands or steps on one, and no
+  foot or knee rests on a page, a slate or a map.
 - Nobody shows the soles of the feet. Whoever sits on the floor sits as children
   do at school: legs crossed or folded to one side, the feet tucked away or seen
   from above. No soles and no paw pads.
@@ -52,6 +53,9 @@ not look alike.
 
 A school can upload a picture of its own for a module or a lesson. The card
 shows the drawing until that one has loaded (`src/components/CardPicture.tsx`).
+As in corporate, it is asked for only on the web and in an app built for online
+use (`src/utils/remoteResource.ts`); an app built for offline use always shows
+the drawing.
 
 ## Other pictures
 
@@ -62,6 +66,11 @@ shows the drawing until that one has loaded (`src/components/CardPicture.tsx`).
 | `nothing_here` | A rabbit turning its bag upside down: only a leaf falls out | A screen or list with nothing in it |
 | `needs_connection` | An elephant holding a phone up high, the signal broken | A screen that needs a connection |
 | `profile` | A deer in school clothes, head and shoulders in a round frame | The learner in the menu, the profile and My progress |
+
+In a browser `well_done` and `try_again` are loaded when the first question
+opens. A quiz saved on the device and opened when the browser is already offline
+can leave their 72 px place empty; the words and the mark beside it still give
+the result.
 
 ## Changing or adding one
 
