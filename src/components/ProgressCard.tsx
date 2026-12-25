@@ -40,8 +40,8 @@ interface Props {
   ctaLabel?: string;
   /** Done on this device, not sent yet: the amber badge on the status icon. */
   unsynced?: boolean;
-  /** A picture in place of the house. */
-  image?: ImageSourcePropType;
+  /** The picture: from `ModulePictures` or `LessonPictures`, by position. */
+  image: ImageSourcePropType;
 }
 
 type CardStatusValue = 'done' | 'inProgress' | 'todo';
@@ -147,7 +147,7 @@ export default function ProgressCard({
   isNext = false,
   ctaLabel,
   unsynced,
-  image: picture,
+  image,
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -169,7 +169,7 @@ export default function ProgressCard({
   const progressType = useTypeRole('caption');
   const progressFont = useFont('semi', 'body');
 
-  const { background, image, primary } = useMemo(
+  const { background, primary } = useMemo(
     () => ProgressCardColors[themeIndex],
     [themeIndex],
   );
@@ -208,7 +208,7 @@ export default function ProgressCard({
       }}>
       <Image
         {...DECORATIVE_IMAGE}
-        source={picture ?? image}
+        source={image}
         resizeMethod="resize"
         resizeMode="contain"
         style={{ width: pictureSize, height: pictureSize }}

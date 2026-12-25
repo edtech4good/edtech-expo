@@ -9,13 +9,21 @@ import CharacterSevenImage from './images/characters/character_7.png';
 import CharacterEightImage from './images/characters/character_8.png';
 import CharacterNineImage from './images/characters/Character_9.png';
 
-// Houses
-import HouseOneImage from './images/houses/house_1.png';
-import HouseTwoImage from './images/houses/house_2.png';
-import HouseThreeImage from './images/houses/house_3.png';
-import HouseFourImage from './images/houses/house_4.png';
-import HouseFiveImage from './images/houses/house_5.png';
-import HouseSixImage from './images/houses/house_6.png';
+// Learning: module and lesson cards (see images/learning/README.md)
+import ModuleTigerImage from './images/learning/module_tiger.png';
+import ModuleRabbitImage from './images/learning/module_rabbit.png';
+import ModuleElephantImage from './images/learning/module_elephant.png';
+import ModuleDogImage from './images/learning/module_dog.png';
+import ModuleLionImage from './images/learning/module_lion.png';
+import ModuleBearImage from './images/learning/module_bear.png';
+import LessonBookImage from './images/learning/lesson_book.png';
+import LessonPencilImage from './images/learning/lesson_pencil.png';
+import LessonBeadsImage from './images/learning/lesson_beads.png';
+import LessonGlobeImage from './images/learning/lesson_globe.png';
+import LessonBlocksImage from './images/learning/lesson_blocks.png';
+import LessonPaintImage from './images/learning/lesson_paint.png';
+import LessonLeafImage from './images/learning/lesson_leaf.png';
+import LessonSlateImage from './images/learning/lesson_slate.png';
 
 // Video Related
 import ForwardButtonImage from './images/videos/forward_btn.png';
@@ -58,13 +66,23 @@ export const Images = {
   CharacterEight: CharacterEightImage,
   CharacterNine: CharacterNineImage,
 
-  // House
-  HouseOne: HouseOneImage,
-  HouseTwo: HouseTwoImage,
-  HouseThree: HouseThreeImage,
-  HouseFour: HouseFourImage,
-  HouseFive: HouseFiveImage,
-  HouseSix: HouseSixImage,
+  // Module cards
+  ModuleTiger: ModuleTigerImage,
+  ModuleRabbit: ModuleRabbitImage,
+  ModuleElephant: ModuleElephantImage,
+  ModuleDog: ModuleDogImage,
+  ModuleLion: ModuleLionImage,
+  ModuleBear: ModuleBearImage,
+
+  // Lesson cards
+  LessonBook: LessonBookImage,
+  LessonPencil: LessonPencilImage,
+  LessonBeads: LessonBeadsImage,
+  LessonGlobe: LessonGlobeImage,
+  LessonBlocks: LessonBlocksImage,
+  LessonPaint: LessonPaintImage,
+  LessonLeaf: LessonLeafImage,
+  LessonSlate: LessonSlateImage,
 
   // Video
   ForwardButton: ForwardButtonImage,

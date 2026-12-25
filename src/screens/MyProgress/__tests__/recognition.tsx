@@ -129,9 +129,10 @@ extra['@/constants'] = {
     SpaceGrotesk: weights,
     JetBrainsMono: weights,
   },
-  ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight, image: 1 })),
-  UnitCardColors: [{}],
+  ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight })),
   DashboardCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, foreground: c.primary, primary: c.highlight, image: 1 })),
+  ModulePictures: [1],
+  LessonPictures: [1],
 };
 extra['@/assets_edtech'] = { __esModule: true, Icons: { Bush: () => null } };
 extra['@/transforms/Content'] = { __esModule: true, carryContent: () => ({}) };

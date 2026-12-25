@@ -8,7 +8,7 @@ import {
 } from '@/components';
 import { useEffect } from 'react';
 import { useTheme } from 'styled-components/native';
-import { UnitCardColors } from '@/constants';
+import { ModulePictures, ProgressCardColors } from '@/constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -373,7 +373,8 @@ export default function LibraryScreen() {
             showsVerticalScrollIndicator={false}
             renderItem={({ item: { curriculum, grade, level }, index }) => (
               <ProgressCard
-                themeIndex={index % UnitCardColors.length}
+                themeIndex={index % ProgressCardColors.length}
+                image={ModulePictures[index % ModulePictures.length]}
                 title={level.levelname}
                 titleLanguage={level.textLanguage?.levelname}
                 description={level.leveldescription ?? ''}

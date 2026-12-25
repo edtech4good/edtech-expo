@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
-import { UnitCardColors } from '@/constants';
+import { ModulePictures, ProgressCardColors } from '@/constants';
 import { FlatList } from 'react-native';
 import { KeyExtractorHelper, getRemoteResourceUrl } from '@/utils';
 import { useDesign, useProgressSummary } from '@/services';
@@ -79,10 +79,10 @@ function KidsUnitList({
   const renderItemSeparator = () => <SizedBox.Large height />;
 
   const renderItem = ({ item, index }: { item: Unit; index: number }) => {
-    const imageIndex = index % UnitCardColors.length;
     return (
       <ProgressCard
-        themeIndex={imageIndex}
+        themeIndex={index % ProgressCardColors.length}
+        image={ModulePictures[index % ModulePictures.length]}
         title={item.levelname}
         titleLanguage={item.textLanguage?.levelname}
         description={item.leveldescription}
