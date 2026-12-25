@@ -355,7 +355,8 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
           testID="question-scroll"
           style={{ flex: 1 }}
           onLayout={onViewportLayout}
-          contentContainerStyle={{ paddingVertical: spacing.scrollPadding }}>
+          // flexGrow: Android clips to the content's box, so a word carried below a short question vanished.
+          contentContainerStyle={{ flexGrow: 1, paddingVertical: spacing.scrollPadding }}>
           <QuestionColumn>
             {/* onLayout is on a plain wrapper: on the web it fires from a
                 ResizeObserver, which watches the content box, so on the card
