@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<ellipse cx="256" cy="482" rx="210" ry="29.2" fill="#B9B9A6" fill-opacity="0.27"/>
+<ellipse cx="256" cy="482" rx="210" ry="29" fill="#B9B9A6" fill-opacity="0.27"/>
 <g id="things">
 <g transform="translate(62 184) rotate(-12)">
 <path d="M6 0H72Q76 0 76 5V22H0V6Q0 0 6 0Z" fill="#863C96"/>

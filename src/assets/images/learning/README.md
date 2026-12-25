@@ -8,6 +8,15 @@ belongs to the animals: no people, no human hands, no buildings. There are no
 letters, numbers, ticks, stars or arrows either, so a picture is never read as
 text, a score or a button, and it works in every language.
 
+Customs of the Khmer classroom hold in every picture:
+
+- Books are treated with respect. Nobody sits, stands or steps on one.
+- Nobody shows the soles of the feet. Whoever sits on the floor sits as children
+  do at school: legs crossed or folded to one side, the feet tucked away or seen
+  from above. No soles and no paw pads.
+- An animal that children tease each other with (the monkey) never stands beside
+  an answer that was not right.
+
 ## Module cards: a school bag and its owner
 
 | File | Shows |
@@ -24,7 +33,7 @@ text, a score or a button, and it works in every language.
 | File | Shows |
 |---|---|
 | `lesson_book` | A rabbit reading a big picture book |
-| `lesson_pencil` | A mouse writing with a giant pencil |
+| `lesson_pencil` | A mouse on the floor, writing on a sheet of paper with a giant pencil |
 | `lesson_beads` | A monkey with a counting frame |
 | `lesson_globe` | A sun bear with a globe |
 | `lesson_blocks` | A lion stacking blocks |
@@ -42,7 +51,7 @@ Drawn and exported, not yet on a screen.
 
 | File | Shows | Meant for |
 |---|---|---|
-| `try_again` | A monkey scratching its head, curious, a thought on its way | The answer strip after an answer that was not right |
+| `try_again` | A rabbit at a low table, a paw at its chin, looking up, a thought on its way | The answer strip after an answer that was not right |
 | `well_done` | A tiger and a rabbit holding paws and cheering | The answer strip after a right answer, and a passed result |
 | `nothing_here` | A rabbit turning its bag upside down: only a leaf falls out | A screen or list with nothing in it |
 | `needs_connection` | An elephant holding a phone up high, the signal broken | A screen that needs a connection |

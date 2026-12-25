@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<ellipse cx="256" cy="490" rx="214" ry="29.7" fill="#B9B9A6" fill-opacity="0.27"/>
+<ellipse cx="256" cy="490" rx="214" ry="21" fill="#B9B9A6" fill-opacity="0.27"/>
 <g id="tiger-tail">
 <path d="M98 430C44 440 24 404 38 372" fill="none" stroke="#F57C00" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M98 430C44 440 24 404 38 372" fill="none" stroke="#201600" stroke-width="23" stroke-dasharray="0 30 9 15 9 15 9 200"/>
