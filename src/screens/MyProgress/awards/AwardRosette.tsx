@@ -7,7 +7,8 @@ import { useTheme } from 'styled-components/native';
 // Everything is drawn in a 100 x 100 box and stays inside it: Android cuts off
 // what sticks out. The middle of the rosette is at 50, 45.
 const MIDDLE = 45;
-const HOLE = 29;
+/** Half the width of the white plate that carries the number. */
+const PLATE = 29;
 const EARS = [23, 77];
 const EAR_Y = 16;
 
@@ -52,7 +53,7 @@ export default function AwardRosette({
   const { colors } = useTheme();
   const font = useFont('bold', 'display');
   const unit = size / 100;
-  const hole = 2 * HOLE * unit;
+  const plate = 2 * PLATE * unit;
   const confetti: Array<[x: number, y: number, r: number, fill: string]> = [
     [4.5, 33, 3.6, colors.warning],
     [95.5, 33, 3.6, colors.cards[1].highlight],
@@ -86,7 +87,7 @@ export default function AwardRosette({
               />
             ))}
             <Path d={PETALS} fill={color} />
-            <Circle cx={50} cy={MIDDLE} r={HOLE} fill={colors.surface} />
+            <Circle cx={50} cy={MIDDLE} r={PLATE} fill={colors.surface} />
             {isNew &&
               confetti.map(([x, y, r, fill]) => (
                 <Circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={fill} />
@@ -110,14 +111,14 @@ export default function AwardRosette({
             position: 'absolute',
             left: 0,
             right: 0,
-            top: (MIDDLE - HOLE) * unit,
+            top: (MIDDLE - PLATE) * unit,
             textAlign: 'center',
             textAlignVertical: 'center',
             includeFontPadding: false,
             fontFamily: font,
             // Two digits a little smaller, so that they keep clear of the edge.
             fontSize: (number > 9 ? 33 : 38) * unit,
-            lineHeight: hole,
+            lineHeight: plate,
             color: earned ? colors.onSurface : colors.onSurfaceVariant,
           }}>
           {number}

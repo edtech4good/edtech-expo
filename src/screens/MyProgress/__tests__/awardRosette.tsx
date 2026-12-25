@@ -74,15 +74,15 @@ check('new: the same rosette with confetti, and only when it is earned', () => {
   assert.equal(fresh.length - plain.length, 6);
   assert.equal(shapes(draw({ earned: false, isNew: true })).length, 1);
 });
-check('the number: at least 14 px at the smallest size, on one line inside the hole, none for 0', () => {
+check('the number: at least 14 px at the smallest size, on one line inside the white plate, none for 0', () => {
   for (const [number, text] of [[7, '7'], [12, '12']] as const)
     for (const earned of [true, false]) {
       const r = draw({ number, earned });
       const { style } = numberOf(r, text);
       assert.ok(style.fontSize >= 14, `${text}: ${style.fontSize}`);
-      const hole = shapes(draw()).find(p => p.fill === colors.surface && !p.fillOpacity)!;
-      assert.ok(Math.abs(style.top + style.lineHeight / 2 - (hole.cy * 44) / 100) < 0.01, 'in the middle of the hole');
-      assert.ok(style.lineHeight <= (2 * hole.r * 44) / 100 + 0.01);
+      const plate = shapes(draw()).find(p => p.fill === colors.surface && !p.fillOpacity)!;
+      assert.ok(Math.abs(style.top + style.lineHeight / 2 - (plate.cy * 44) / 100) < 0.01, 'in the middle of the plate');
+      assert.ok(style.lineHeight <= (2 * plate.r * 44) / 100 + 0.01);
     }
   assert.equal(propsOf(draw({ number: 0 }), p => !!p.style?.fontSize).length, 0);
 });
