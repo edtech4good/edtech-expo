@@ -1,4 +1,6 @@
+import { Images } from '@/assets';
 import { ProgressRing } from '@/components';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 import { ProgressBar } from '@/components/ui';
 import { FontRole, FontWeight } from '@/constants';
 import type { CurriculumProgressRow, ProgressSummary } from '@/models';
@@ -9,6 +11,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Image,
   Pressable,
   StyleProp,
   Text,
@@ -435,6 +438,7 @@ export default function MyProgressSection({
 }: MyProgressSectionProps) {
   const { t, i18n } = useTranslation();
   const { text, theme, isKhmer } = useMpText();
+  const { isCorporate } = useDesign();
   const [expanded, setExpanded] = useState(false);
   const size = SIZES[variant];
   const isTablet = variant === 'tablet';
@@ -476,25 +480,34 @@ export default function MyProgressSection({
   // --- Greeting ------------------------------------------------------------
   const greeting = (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <View
-        style={{
-          width: size.avatar,
-          height: size.avatar,
-          borderRadius: theme.radii.pill,
-          backgroundColor: theme.colors.primaryLight,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}>
-        <Text
-          style={text(
-            'display',
-            'bold',
-            size.avatarText,
-            theme.colors.primary,
-          )}>
-          {initials}
-        </Text>
-      </View>
+      {isCorporate ? (
+        <View
+          style={{
+            width: size.avatar,
+            height: size.avatar,
+            borderRadius: theme.radii.pill,
+            backgroundColor: theme.colors.primaryLight,
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}>
+          <Text
+            style={text(
+              'display',
+              'bold',
+              size.avatarText,
+              theme.colors.primary,
+            )}>
+            {initials}
+          </Text>
+        </View>
+      ) : (
+        <Image
+          {...DECORATIVE_IMAGE}
+          testID="learner-picture"
+          source={Images.Profile}
+          style={{ width: size.avatar, height: size.avatar }}
+        />
+      )}
       <View
         style={{
           flex: 1,

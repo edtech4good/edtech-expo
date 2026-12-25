@@ -86,6 +86,7 @@ function KidsCourseList({
         titleLanguage={item.textLanguage?.gradename}
         description={item.gradedescription}
         descriptionLanguage={item.textLanguage?.gradedescription}
+        uploadedImage={getRemoteResourceUrl(`grade-${item.gradeid}.jpg`)}
         progress={findGradeProgress(curricula, item.gradeid)?.percent}
         onPress={() => onPress(item)}
       />

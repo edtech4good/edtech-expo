@@ -256,8 +256,8 @@ const QuestionShell = forwardRef<PracticeHandler, CorporateQuestionShellProps>(
       isCorporate || compact || !kind
         ? undefined
         : kind === 'correct'
-          ? Images.CorrectExpression
-          : Images.IncorrectExpression;
+          ? Images.WellDone
+          : Images.TryAgain;
     // A short screen with the result showing: the question gives the
     // pictures back some room (one line, the Listen disc, tighter padding).
     const clamped = questionClamped(compact, kind !== null);

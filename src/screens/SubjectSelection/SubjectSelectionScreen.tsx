@@ -108,6 +108,9 @@ function KidsSubjectList({
         titleLanguage={item.textLanguage?.curriculumname}
         description={item.curriculumdescription}
         descriptionLanguage={item.textLanguage?.curriculumdescription}
+        uploadedImage={getRemoteResourceUrl(
+          `curriculum-${item.curriculumid}.jpg`,
+        )}
         progress={row?.percent}
         onPress={() => onPress(item)}
       />

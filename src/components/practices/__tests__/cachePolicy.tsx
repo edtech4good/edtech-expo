@@ -92,6 +92,7 @@ const SCREEN_ART = new Set([
   'src/components/ui/LessonStepRow.tsx',
   'src/components/ui/ContinueLearningRow.tsx',
   'src/components/ui/CurriculumCard.tsx',
+  'src/components/CardPicture.tsx',
 ]);
 const CONTENT = 'src/components/practices/OptionImage.tsx';
 

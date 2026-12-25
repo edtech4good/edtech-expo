@@ -36,9 +36,10 @@ extra['@/constants'] = {
     Poppins: { normal: 'Regular', semi: 'SemiBold', bold: 'Bold' },
     NotoSansKhmer: { normal: 'Regular', semi: 'SemiBold', bold: 'Bold' },
   },
-  ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight, image: 1 })),
+  ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight })),
   DashboardCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, foreground: c.primary, primary: c.highlight, image: 1 })),
-  UnitCardColors: [{}],
+  ModulePictures: [1],
+  LessonPictures: [1],
 };
 extra['@/assets_edtech'] = { __esModule: true, Icons: { Bush: Picture } };
 
@@ -89,7 +90,7 @@ const byTestId = (r: ReactTestRenderer, id: string) =>
   r.root.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === id);
 
 const progressCard = (props: Record<string, unknown> = {}) =>
-  render(h(ProgressCard, { themeIndex: 0, title: 'Shapes around us.', description: 'Circles and squares។', ...props }));
+  render(h(ProgressCard, { themeIndex: 0, image: 1, title: 'Shapes around us.', description: 'Circles and squares។', ...props }));
 const dashboardCard = (props: Record<string, unknown> = {}) =>
   render(h(DashboardCard, { themeIndex: 3, title: 'Numbers', description: 'Counting to ten.', ...props }));
 

@@ -4,6 +4,7 @@ import { resolveQuestionModule } from '@/screens/Practice/Corporate/registry';
 import _ from 'lodash';
 import { forwardRef, useEffect, useMemo } from 'react';
 import SizedBox from '../layouts/SizedBox';
+import AnswerPicturesAhead from './AnswerPicturesAhead';
 import { questionRenderKey } from './questionKey';
 
 export default forwardRef<PracticeHandler, PracticeProps>(
@@ -63,6 +64,11 @@ export default forwardRef<PracticeHandler, PracticeProps>(
     if (_.isEmpty(question))
       return <SizedBox.Large width backgroundColor="red" />;
 
-    return ModuleToRender;
+    return (
+      <>
+        {ModuleToRender}
+        <AnswerPicturesAhead />
+      </>
+    );
   },
 );

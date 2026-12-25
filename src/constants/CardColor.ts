@@ -48,68 +48,61 @@ export const DashboardCardColors = [
   },
 ] as Array<CardColorProps>;
 
+/** The tints of the module and lesson cards, by position. Their pictures are the two lists below. */
 export const ProgressCardColors = [
   {
     background: Colors.cards[0].light,
     primary: Colors.cards[0].highlight,
-    image: Images.HouseOne,
   },
   {
     background: Colors.cards[1].light,
     primary: Colors.cards[1].highlight,
-    image: Images.HouseTwo,
   },
   {
     background: Colors.cards[2].light,
     primary: Colors.cards[2].highlight,
-    image: Images.HouseThree,
   },
   {
     background: Colors.cards[3].light,
     primary: Colors.cards[3].highlight,
-    image: Images.HouseFour,
   },
   {
     background: Colors.cards[4].light,
     primary: Colors.cards[4].highlight,
-    image: Images.HouseFive,
   },
   {
     background: Colors.cards[5].light,
     primary: Colors.cards[5].highlight,
-    image: Images.HouseSix,
   },
-] as Array<CardColorProps>;
+] as Array<Omit<CardColorProps, 'image'>>;
 
-export const UnitCardColors = [
-  {
-    background: Colors.cards[0].light,
-    primary: Colors.cards[0].highlight,
-    image: Images.HouseOne,
-  },
-  {
-    background: Colors.cards[1].light,
-    primary: Colors.cards[1].highlight,
-    image: Images.HouseTwo,
-  },
-  {
-    background: Colors.cards[2].light,
-    primary: Colors.cards[2].highlight,
-    image: Images.HouseThree,
-  },
-  {
-    background: Colors.cards[3].light,
-    primary: Colors.cards[3].highlight,
-    image: Images.HouseFour,
-  },
-  {
-    background: Colors.cards[4].light,
-    primary: Colors.cards[4].highlight,
-    image: Images.HouseFive,
-  },
-  {
-    background: Colors.cards[5].light,
-    primary: Colors.cards[5].highlight,
-    image: Images.HouseSix,
-  },
-] as Array<CardColorProps>;
+/**
+ * The pictures of the module cards (a school bag and the animal it belongs to)
+ * and of the lesson cards (an animal busy with one thing). They are two lists
+ * with nothing in common, so a module never looks like a lesson.
+ *
+ * A card takes its picture by its position. Keep the order: animals of about
+ * the same colour stand as far apart as they can, because cards one, two or
+ * three places apart end up next to each other (see kidsGrid).
+ *
+ * The drawings and how to export them: src/assets/images/learning/README.md.
+ */
+export const ModulePictures = [
+  Images.ModuleTiger,
+  Images.ModuleRabbit,
+  Images.ModuleElephant,
+  Images.ModuleDog,
+  Images.ModuleLion,
+  Images.ModuleBear,
+] as Array<ImageRequireSource>;
+
+export const LessonPictures = [
+  Images.LessonBook,
+  Images.LessonPencil,
+  Images.LessonBeads,
+  Images.LessonGlobe,
+  Images.LessonBlocks,
+  Images.LessonPaint,
+  Images.LessonLeaf,
+  Images.LessonSlate,
+] as Array<ImageRequireSource>;

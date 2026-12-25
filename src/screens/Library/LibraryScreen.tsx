@@ -6,9 +6,10 @@ import {
   ProgressCard,
   SizedBox,
 } from '@/components';
+import EmptyPicture from '@/components/ui/EmptyPicture';
 import { useEffect } from 'react';
 import { useTheme } from 'styled-components/native';
-import { UnitCardColors } from '@/constants';
+import { ModulePictures, ProgressCardColors } from '@/constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -39,6 +40,7 @@ import {
 } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { carryContent } from '@/transforms/Content';
+import { getRemoteResourceUrl } from '@/utils';
 
 const GRID_GAP = 20;
 
@@ -351,13 +353,17 @@ export default function LibraryScreen() {
         ) : isUnavailable ? (
           <View
             testID="library-unavailable"
-            style={{ padding: theme.layouts.large }}>
-            <EyebrowText size={12}>
+            style={{ padding: theme.layouts.large, alignItems: 'center' }}>
+            <EmptyPicture reason="needsConnection" />
+            <EyebrowText size={12} style={{ textAlign: 'center' }}>
               {t('screen.library.unavailable')}
             </EyebrowText>
           </View>
         ) : isEmpty ? (
-          <View testID="library-empty" style={{ padding: theme.layouts.large }}>
+          <View
+            testID="library-empty"
+            style={{ padding: theme.layouts.large, alignItems: 'center' }}>
+            <EmptyPicture reason="unavailable" />
             <EyebrowText size={12}>{t('screen.library.empty')}</EyebrowText>
           </View>
         ) : (
@@ -373,7 +379,9 @@ export default function LibraryScreen() {
             showsVerticalScrollIndicator={false}
             renderItem={({ item: { curriculum, grade, level }, index }) => (
               <ProgressCard
-                themeIndex={index % UnitCardColors.length}
+                themeIndex={index % ProgressCardColors.length}
+                image={ModulePictures[index % ModulePictures.length]}
+                uploadedImage={getRemoteResourceUrl(`level-${level.levelid}.jpg`)}
                 title={level.levelname}
                 titleLanguage={level.textLanguage?.levelname}
                 description={level.leveldescription ?? ''}

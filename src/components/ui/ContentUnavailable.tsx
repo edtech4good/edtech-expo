@@ -1,8 +1,9 @@
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
 import { AppButton } from '@/components/ui';
-import { useTypeRole } from '@/services';
+import { useDesign, useTypeRole } from '@/services';
+import EmptyPicture from './EmptyPicture';
 
 export type ContentUnavailableReason = 'needsConnection' | 'unavailable';
 
@@ -17,7 +18,8 @@ export type ContentUnavailableReason = 'needsConnection' | 'unavailable';
  * `messagePrefix` is the i18n namespace holding one string per reason
  * (`<prefix>.needsConnection`, `<prefix>.unavailable`). `testIDPrefix` names
  * the box, its message and its back button. Theme tokens and the shared button
- * only, so it reads the same in the corporate and kids themes. Min-heights, no
+ * only, so it reads the same in the corporate and kids themes; kids adds a
+ * picture per reason, for a child who cannot read the message. Min-heights, no
  * caps, no letter-spacing (Khmer).
  */
 export default function ContentUnavailable({
@@ -37,6 +39,10 @@ export default function ContentUnavailable({
   const theme = useTheme();
   const { t } = useTranslation();
   const body = useTypeRole('body');
+  const { isCorporate } = useDesign();
+  // No room for the picture beside the message and two buttons on a phone held
+  // sideways.
+  const hasPicture = useWindowDimensions().height >= 480 && !isCorporate;
   return (
     <View
       testID={testIDPrefix}
@@ -47,6 +53,13 @@ export default function ContentUnavailable({
         alignItems: 'center',
         paddingHorizontal: theme.layouts.pageHorizontalPadding,
       }}>
+      {hasPicture && (
+        <EmptyPicture
+          reason={reason}
+          testID={`${testIDPrefix}-picture`}
+          style={{ marginBottom: theme.layouts.medium }}
+        />
+      )}
       <Text
         testID={`${testIDPrefix}-message`}
         accessibilityRole="alert"
@@ -59,23 +72,32 @@ export default function ContentUnavailable({
         }}>
         {t(`${messagePrefix}.${reason}`)}
       </Text>
-      {onRetry && (
-        <AppButton
-          testID={`${testIDPrefix}-retry`}
-          variant="primary"
-          label={t('screen.myProgress.retry')}
-          onPress={onRetry}
-        />
-      )}
-      {onBack && onRetry && <View style={{ height: theme.layouts.medium }} />}
-      {onBack && (
-        <AppButton
-          testID={`${testIDPrefix}-back`}
-          variant={onRetry ? 'secondary' : 'primary'}
-          label={t('button.back')}
-          onPress={onBack}
-        />
-      )}
+      {/* Kids: two buttons of one width under the picture. Corporate: at the
+          start of the line, as before. */}
+      <View
+        style={
+          isCorporate ? { alignSelf: 'stretch' } : { width: 240, maxWidth: '100%' }
+        }>
+        {onRetry && (
+          <AppButton
+            testID={`${testIDPrefix}-retry`}
+            variant="primary"
+            label={t('screen.myProgress.retry')}
+            onPress={onRetry}
+            fullWidth={!isCorporate}
+          />
+        )}
+        {onBack && onRetry && <View style={{ height: theme.layouts.medium }} />}
+        {onBack && (
+          <AppButton
+            testID={`${testIDPrefix}-back`}
+            variant={onRetry ? 'secondary' : 'primary'}
+            label={t('button.back')}
+            onPress={onBack}
+            fullWidth={!isCorporate}
+          />
+        )}
+      </View>
     </View>
   );
 }

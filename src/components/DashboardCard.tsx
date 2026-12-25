@@ -1,4 +1,4 @@
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
@@ -9,7 +9,8 @@ import Expanded from './layouts/Expanded';
 import { DashboardCardColors } from '@/constants';
 import SizedBox from './layouts/SizedBox';
 import BaseButton from './buttons/BaseButton';
-import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
+import CardPicture from './CardPicture';
+import { HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
 import useKidsGrid from './useKidsGrid';
 import { cardLabel } from './cardLabel';
 
@@ -17,6 +18,8 @@ interface Props {
   themeIndex: number;
   title: string;
   description: string;
+  /** Where the school's own picture is: it replaces the animal once loaded. */
+  uploadedImage?: string | null;
   /** 0-100. Left out: no progress line and no bar. */
   progress?: number;
   onPress?: () => void;
@@ -38,6 +41,7 @@ export default function DashboardCard({
   onPress = () => undefined,
   themeIndex,
   title,
+  uploadedImage,
   progress,
   titleLanguage,
   descriptionLanguage,
@@ -122,12 +126,13 @@ export default function DashboardCard({
         paddingHorizontal: theme.layouts.small,
       }}>
       {renderBush()}
-      <Image
-        {...DECORATIVE_IMAGE}
-        source={image}
-        resizeMethod="resize"
-        resizeMode="contain"
-        style={{ width: 108, height: 182 }}
+      <CardPicture
+        picture={image}
+        uploaded={uploadedImage}
+        width={108}
+        height={182}
+        // The animals are tall and narrow, a school's pictures are wide.
+        wide
       />
       <SizedBox.Large height />
       <Text

@@ -9,13 +9,28 @@ import CharacterSevenImage from './images/characters/character_7.png';
 import CharacterEightImage from './images/characters/character_8.png';
 import CharacterNineImage from './images/characters/Character_9.png';
 
-// Houses
-import HouseOneImage from './images/houses/house_1.png';
-import HouseTwoImage from './images/houses/house_2.png';
-import HouseThreeImage from './images/houses/house_3.png';
-import HouseFourImage from './images/houses/house_4.png';
-import HouseFiveImage from './images/houses/house_5.png';
-import HouseSixImage from './images/houses/house_6.png';
+// Learning: module and lesson cards (see images/learning/README.md)
+import ModuleTigerImage from './images/learning/module_tiger.png';
+import ModuleRabbitImage from './images/learning/module_rabbit.png';
+import ModuleElephantImage from './images/learning/module_elephant.png';
+import ModuleDogImage from './images/learning/module_dog.png';
+import ModuleLionImage from './images/learning/module_lion.png';
+import ModuleBearImage from './images/learning/module_bear.png';
+import LessonBookImage from './images/learning/lesson_book.png';
+import LessonPencilImage from './images/learning/lesson_pencil.png';
+import LessonBeadsImage from './images/learning/lesson_beads.png';
+import LessonGlobeImage from './images/learning/lesson_globe.png';
+import LessonBlocksImage from './images/learning/lesson_blocks.png';
+import LessonPaintImage from './images/learning/lesson_paint.png';
+import LessonLeafImage from './images/learning/lesson_leaf.png';
+import LessonSlateImage from './images/learning/lesson_slate.png';
+
+// Learning: answers, results, empty screens and the learner
+import TryAgainImage from './images/learning/try_again.png';
+import WellDoneImage from './images/learning/well_done.png';
+import NothingHereImage from './images/learning/nothing_here.png';
+import ProfileImage from './images/learning/profile.png';
+import NeedsConnectionDrawing from './images/learning/svg/needs_connection.svg';
 
 // Video Related
 import ForwardButtonImage from './images/videos/forward_btn.png';
@@ -25,13 +40,6 @@ import RewindButtonImage from './images/videos/rewind_btn.png';
 import SoundButtonImage from './images/videos/sound_btn.png';
 import VolumeButtonImage from './images/videos/volume_btn.png';
 
-// Currencies
-import OneHundredRielImage from './images/currencies/100.png';
-import FiveHundredRielImage from './images/currencies/500.png';
-import OneThousandRielImage from './images/currencies/1000.png';
-import TenThousandRielImage from './images/currencies/10000.png';
-
-import AppleExciseImage from './images/apple_exercise.png';
 import AppleImage from './images/apple.png';
 import AudioImage from './images/audio.png';
 import BrandLogoImage from './images/brand_logo.png';
@@ -42,9 +50,7 @@ import MatchingItemBackgroundImage from './images/matching_item_background.png';
 import PoweredByImage from './images/powered_by.png';
 import LessonPreviewImage from './images/lesson_preview.png';
 import ScoreBadgeImage from './images/score_badge.png';
-import CorrectExpressionImage from './images/correct_expression.png';
 import CorporateCourseHeroImage from './images/corporate_course_hero.jpg';
-import IncorrectExpressionImage from './images/incorrect_expression.png';
 
 export const Images = {
   // Character
@@ -58,13 +64,29 @@ export const Images = {
   CharacterEight: CharacterEightImage,
   CharacterNine: CharacterNineImage,
 
-  // House
-  HouseOne: HouseOneImage,
-  HouseTwo: HouseTwoImage,
-  HouseThree: HouseThreeImage,
-  HouseFour: HouseFourImage,
-  HouseFive: HouseFiveImage,
-  HouseSix: HouseSixImage,
+  // Module cards
+  ModuleTiger: ModuleTigerImage,
+  ModuleRabbit: ModuleRabbitImage,
+  ModuleElephant: ModuleElephantImage,
+  ModuleDog: ModuleDogImage,
+  ModuleLion: ModuleLionImage,
+  ModuleBear: ModuleBearImage,
+
+  // Lesson cards
+  LessonBook: LessonBookImage,
+  LessonPencil: LessonPencilImage,
+  LessonBeads: LessonBeadsImage,
+  LessonGlobe: LessonGlobeImage,
+  LessonBlocks: LessonBlocksImage,
+  LessonPaint: LessonPaintImage,
+  LessonLeaf: LessonLeafImage,
+  LessonSlate: LessonSlateImage,
+
+  // Answers, results, empty screens and the learner
+  TryAgain: TryAgainImage,
+  WellDone: WellDoneImage,
+  NothingHere: NothingHereImage,
+  Profile: ProfileImage,
 
   // Video
   ForwardButton: ForwardButtonImage,
@@ -74,13 +96,6 @@ export const Images = {
   SoundButton: SoundButtonImage,
   VolumeButton: VolumeButtonImage,
 
-  // Currencies
-  OneHundredRiel: OneHundredRielImage,
-  FiveHundredRiel: FiveHundredRielImage,
-  OneThousandRiel: OneThousandRielImage,
-  TenThousandRiel: TenThousandRielImage,
-
-  AppleExercise: AppleExciseImage,
   Apple: AppleImage,
   Audio: AudioImage,
   BrandLogo: BrandLogoImage,
@@ -91,7 +106,13 @@ export const Images = {
   PoweredBy: PoweredByImage,
   LessonPreview: LessonPreviewImage,
   ScoreBadge: ScoreBadgeImage,
-  CorrectExpression: CorrectExpressionImage,
   CorporateCourseHero: CorporateCourseHeroImage,
-  IncorrectExpression: IncorrectExpressionImage,
+};
+
+/**
+ * Pictures the app draws itself, as components. They are part of the bundle:
+ * a browser has no file to fetch, so they show without a connection.
+ */
+export const Drawings = {
+  NeedsConnection: NeedsConnectionDrawing,
 };

@@ -1,17 +1,13 @@
 import { useDesign, useFont } from '@/services';
 import { Text, View } from 'react-native';
-import Svg, { Circle, Polygon } from 'react-native-svg';
+import Svg, { Polygon } from 'react-native-svg';
 import { useTheme } from 'styled-components/native';
-
-// Kids ring widths, in the 100 x 100 box: 8% of the size, thinner when the
-// award is not earned.
-const RING = 8;
-const RING_UNEARNED = 4;
+import AwardRosette from './AwardRosette';
 
 /**
  * PLACEHOLDER artwork carrying the module number, in the programme's colour:
- * a hexagon in corporate, a white disc with a thick ring in kids. Outlined and
- * dashed when the award is not earned. It is
+ * a hexagon in corporate; kids has its own rosette (AwardRosette). Outlined
+ * and dashed when the award is not earned. It is
  * a picture only (the row or screen around it carries the meaning), so it is
  * hidden from assistive tech. Replace when real badge art exists.
  */
@@ -32,25 +28,24 @@ export function useBadgeColor(groupIndex: number): string {
 export default function AwardBadge({
   number,
   earned,
+  isNew = false,
   color,
   size = 44,
 }: {
   /** The level number; 0 shows no number. */
   number: number;
   earned: boolean;
+  /** Earned and not seen before: the kids rosette adds confetti. */
+  isNew?: boolean;
   color: string;
   size?: number;
 }) {
   const theme = useTheme();
   const { isCorporate } = useDesign();
   const font = useFont('bold', 'display');
-  const numberColor = isCorporate
-    ? earned
-      ? theme.colors.onPrimary
-      : theme.colors.secondary
-    : earned
-    ? theme.colors.onSurface
-    : theme.colors.onSurfaceVariant;
+  if (!isCorporate) return <AwardRosette {...{ number, earned, isNew, color, size }} />;
+
+  const numberColor = earned ? theme.colors.onPrimary : theme.colors.secondary;
   // Pointy-top hexagon in a 100 x 100 box.
   const points = '50,4 92,27 92,73 50,96 8,73 8,27';
   return (
@@ -66,17 +61,7 @@ export default function AwardBadge({
         justifyContent: 'center',
       }}>
       <Svg width={size} height={size} viewBox="0 0 100 100">
-        {!isCorporate ? (
-          <Circle
-            cx={50}
-            cy={50}
-            r={50 - (earned ? RING : RING_UNEARNED) / 2}
-            fill={theme.colors.surface}
-            stroke={earned ? color : theme.colors.outline}
-            strokeWidth={earned ? RING : RING_UNEARNED}
-            strokeDasharray={earned ? undefined : '9,7'}
-          />
-        ) : earned ? (
+        {earned ? (
           <Polygon points={points} fill={color} />
         ) : (
           <Polygon

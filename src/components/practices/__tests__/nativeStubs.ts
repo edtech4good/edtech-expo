@@ -75,7 +75,11 @@ const stubs: Record<string, unknown> = {
       ...(THEME.typeScale.en.phone as any)[role],
     }),
   },
-  '@/assets': { __esModule: true, Images: new Proxy({}, { get: () => ({ uri: 'asset.png' }) }) },
+  '@/assets': {
+    __esModule: true,
+    Images: new Proxy({}, { get: () => ({ uri: 'asset.png' }) }),
+    Drawings: new Proxy({}, { get: () => (p: any) => h('svg', p) }),
+  },
   'expo-av': {
     __esModule: true,
     Audio: {

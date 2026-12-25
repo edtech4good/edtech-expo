@@ -19,6 +19,13 @@ import { act, assert, check, done, extra, h, render, services, state } from './a
 import type { ReactTestRenderer } from './a11yHarness';
 import React from 'react';
 
+// Every picture under its own name: a file as an <img>, a drawing of the app as an <svg>.
+extra['@/assets'] = {
+  __esModule: true,
+  Images: new Proxy({}, { get: (_, name) => ({ uri: String(name) }) }),
+  Drawings: { NeedsConnection: (p: any) => h('svg', { ...p, id: 'NeedsConnection' }) },
+};
+
 type Reason = null | 'needsConnection' | 'unavailable';
 const world = {
   reason: null as Reason,
@@ -27,6 +34,21 @@ const world = {
   replaced: [] as unknown[],
   rows: false,
   fetched: 0,
+  height: 800,
+};
+
+// The harness fixes the window at 390 x 800; a low one (a phone on its side) is
+// tried too.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function (request: string, ...rest: unknown[]) {
+  const loaded = load.call(this, request, ...rest);
+  if (request === 'react-native')
+    return new Proxy(loaded, {
+      get: (t, k) => (k === 'useWindowDimensions' ? () => ({ width: 390, height: world.height }) : t[k]),
+    });
+  return loaded;
 };
 
 // Every list hook: nothing to show unless `rows`, and the reason the test sets.
@@ -227,6 +249,42 @@ check('Home fetches when it is focused', () => {
   act(() => r.unmount());
   fireFocus();
   assert.equal(world.fetched, 3, 'nothing once it is gone');
+});
+
+// ---------------------------------------------------------------- the picture
+const emptyPage = (reason: 'needsConnection' | 'unavailable', corporate: boolean) => {
+  state.isCorporate = corporate;
+  return render(h(require('../ContentUnavailable').default, { reason }));
+};
+const picturesOf = (r: ReactTestRenderer) =>
+  r.root.findAll(n => n.type === 'img' || n.type === 'svg').map(n => `${n.type as string} ${n.props.id ?? n.props.source.uri}`);
+check('kids: a picture for each reason, skipped by screen readers; corporate has none', () => {
+  // "Needs a connection" must show when there is none, so it is no file to fetch.
+  for (const [reason, picture] of [['needsConnection', 'svg NeedsConnection'], ['unavailable', 'img NothingHere']] as const) {
+    const r = emptyPage(reason, false);
+    assert.deepEqual(picturesOf(r), [picture]);
+    const box = r.root.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === 'content-unavailable-picture');
+    assert.deepEqual(box.map(n => n.props['aria-hidden']), [true]);
+    assert.equal(box[0].findAll(n => n.type === 'img' || n.type === 'svg').length, 1, 'the picture is in the hidden box');
+    assert.deepEqual(picturesOf(emptyPage(reason, true)), []);
+  }
+});
+check('kids: no picture in a low window, where it would push the buttons off the screen', () => {
+  for (const [height, count] of [[480, 1], [479, 0]]) {
+    world.height = height;
+    assert.equal(picturesOf(emptyPage('needsConnection', false)).length, count, `${height}`);
+  }
+  world.height = 800;
+});
+check('the two buttons: one width under the picture in kids, at the start of the line in corporate', () => {
+  for (const corporate of [false, true]) {
+    state.isCorporate = corporate;
+    const r = render(h(require('../ContentUnavailable').default, { reason: 'unavailable', onRetry: () => undefined, onBack: () => undefined }));
+    const buttons = r.root.findAll(n => (n.type as string) === 'appbutton');
+    assert.deepEqual(buttons.map(n => !!n.props.fullWidth), [!corporate, !corporate]);
+    const column = buttons[0].parent!.parent!.props.style;
+    assert.deepEqual(column, corporate ? { alignSelf: 'stretch' } : { width: '240px', maxWidth: '100%' });
+  }
 });
 
 check('the reason strings exist in English and in Khmer, and the quiz strings are untouched', () => {

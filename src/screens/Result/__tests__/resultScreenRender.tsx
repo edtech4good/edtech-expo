@@ -146,7 +146,7 @@ for (const [band, result, percent] of [
 
 check('kids: a pass shows the happy picture, otherwise an animal that stays for the mount; never the sad face', () => {
   const passed = picture(kids(PASSED));
-  assert.equal(passed.props.source, 'CorrectExpression');
+  assert.equal(passed.props.source, 'WellDone');
   assert.ok(isHidden(passed), 'hidden from screen readers');
   for (const result of [CLOSE, FAR]) {
     for (let i = 0; i < 20; i += 1) {
@@ -357,8 +357,10 @@ check('there is exactly one Finish button in both designs at every layout', () =
   for (const [width, height] of SIZES) {
     at(width, height, () => {
       for (const [design, show] of [['kids', kids], ['corporate', corporate]] as const) {
-        const found = show(CLOSE).root.findAll(n => n.type === 'button').length;
-        assert.equal(found, 1, `${design} at ${width}x${height}: ${found} buttons`);
+        const found = show(CLOSE).root.findAll(
+          n => n.type === 'button' && n.findAll(c => c.children?.includes('screen.result.finishButton')).length > 0,
+        ).length;
+        assert.equal(found, 1, `${design} at ${width}x${height}: ${found} Finish buttons`);
       }
     });
   }
@@ -397,7 +399,7 @@ check('nothing over the kids scenery is opaque except the card', () => {
           if (node.props?.testID === 'result-card') continue; // the card is meant to be white
           const colour = flat(node).backgroundColor;
           assert.ok(
-            colour === undefined || colour === 'transparent' || colour === 'rgba(0,0,0,0.00)',
+            colour === undefined || colour === 'transparent' || /^rgba\(.*,\s*0(\.0+)?\)$/.test(colour),
             `${colour} over the scenery at ${width}x${height}`,
           );
         }

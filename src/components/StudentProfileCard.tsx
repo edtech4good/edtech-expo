@@ -1,7 +1,7 @@
 import { useTheme } from 'styled-components/native';
 import Column from './layouts/Column';
 import { Image } from 'react-native';
-import { Images } from '@/assets_edtech';
+import { Images } from '@/assets';
 import Divider from './layouts/Divider';
 import SH3 from './texts/SH3';
 import SizedBox from './layouts/SizedBox';
@@ -49,7 +49,7 @@ export default function StudentProfileCard({
       }}>
       <Image
         {...DECORATIVE_IMAGE}
-        source={Images.SampleProfile}
+        source={Images.Profile}
         style={{ width: 180, height: 180 }}
       />
       <SizedBox.Large height />

@@ -131,7 +131,7 @@ export default function AwardEarnedSheet() {
             }}>
             {t('awards.sheetTitle')}
           </Text>
-          <AwardBadge number={award.number} earned color={color} size={88} />
+          <AwardBadge number={award.number} earned isNew color={color} size={88} />
           <Text
             style={{
               fontFamily: display.fontFamily,

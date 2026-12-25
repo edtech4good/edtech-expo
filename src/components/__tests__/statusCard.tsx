@@ -40,7 +40,8 @@ Object.assign(services, {
 state.isCorporate = false;
 
 const ProgressCard = require('../ProgressCard').default;
-const GIVEN = { uri: 'https://media.test/given.png' };
+const PICTURE = { uri: 'https://media.test/first.png' };
+const ANOTHER = { uri: 'https://media.test/second.png' };
 const NAME = 'ការរាប់លេខ';
 const EYEBROW = 'Lesson 3';
 const DESCRIPTION = 'A description long enough to run past two lines on a narrow card.';
@@ -51,6 +52,7 @@ const draw = (width: number, props: Record<string, unknown> = withStatus): React
   return render(
     h(ProgressCard, {
       themeIndex: 0,
+      image: PICTURE,
       title: NAME,
       eyebrow: EYEBROW,
       description: DESCRIPTION,
@@ -84,9 +86,9 @@ check('the description of a status card has no line limit and is ink, not muted'
   assert.notEqual(kidsTokens.colors.onSurface, kidsTokens.colors.onSurfaceVariant);
 });
 
-check('a given picture is used in place of the house', () => {
-  assert.equal(picture(draw(390, { ...withStatus, image: GIVEN })).props.source, GIVEN);
-  assert.notEqual(picture(draw(390)).props.source, GIVEN);
+check('the card shows the picture it is given', () => {
+  assert.equal(picture(draw(390)).props.source, PICTURE);
+  assert.equal(picture(draw(390, { ...withStatus, image: ANOTHER })).props.source, ANOTHER);
 });
 
 check('the lesson number line is there, above the name', () => {
@@ -104,8 +106,8 @@ check('the picture is 110 at a window of 847 and 145 at 848, where the card reac
 });
 
 check('a status card has padding 12 while narrower than 400, and 16 from there in a wide window', () => {
-  // [window, padding]: the card is 358 (a narrow window), 399, 400, and 378 (three columns).
-  for (const [width, space] of [[390, 12], [847, 12], [848, 16], [1200, 12]]) {
+  // [window, padding]: the card is 358 and 468 (narrow windows), 399, 400, and 378 (three columns).
+  for (const [width, space] of [[390, 12], [500, 12], [847, 12], [848, 16], [1200, 12]]) {
     assert.deepEqual(padding(draw(width)), [space, space], `window ${width}`);
   }
 });

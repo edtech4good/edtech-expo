@@ -12,7 +12,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
-import { DashboardCardColors, ProgressCardColors } from '@/constants';
+import {
+  DashboardCardColors,
+  LessonPictures,
+  ProgressCardColors,
+} from '@/constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -442,7 +446,7 @@ export default function LevelSelectionScreen() {
   }
 
   // Kids Level Detail: the module's name and how far the learner is, then a
-  // house card for each lesson, the module quiz as a last card, and the one
+  // card for each lesson, the module quiz as a last card, and the one
   // button that starts what comes next.
   const kidsHeader = (
     // As wide as the row of cards under it.
@@ -530,7 +534,8 @@ export default function LevelSelectionScreen() {
     return (
       <ProgressCard
         themeIndex={plan.lessons.length % ProgressCardColors.length}
-        image={DashboardCardColors[1].image}
+        // The tiger: of the course animals, the one that is on no lesson card.
+        image={DashboardCardColors[4].image}
         eyebrow={chip}
         title={count}
         description=""
@@ -579,6 +584,8 @@ export default function LevelSelectionScreen() {
           return (
             <ProgressCard
               themeIndex={index % ProgressCardColors.length}
+              image={LessonPictures[index % LessonPictures.length]}
+              uploadedImage={getRemoteResourceUrl(`lesson-${item.lessonid}.jpg`)}
               eyebrow={chip}
               title={item.lessonname}
               titleLanguage={item.textLanguage?.lessonname}
