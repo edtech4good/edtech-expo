@@ -200,6 +200,9 @@ export default function FillBlankBody({
           <ExpandedWithLayout
             backgroundColor={theme.colors.surface}
             justifyContent="center"
+            // A prop, though it is the box's own default: on native an unset
+            // one clears it beside a `style`, and the picture stands left.
+            alignItems="center"
             borderRadius={theme.radii.card}
             style={{ borderWidth: 1, borderColor: theme.colors.divider }}>
             <PracticeFile
