@@ -5,7 +5,7 @@
  * screen of the level).
  *
  * Then the same screen in the kids design: each band's words and numbers, the
- * picture, the header role, and Finish.
+ * picture, the header role, Finish, and the layout at other window sizes.
  *
  * Renders the REAL ResultScreen and CorporateResult over react-native-web
  * (see src/components/ui/__tests__/a11yHarness.ts).
@@ -13,7 +13,8 @@
  * Plain script run by `tsx` (package.json `test:modulequiz`). Exits non-zero
  * on the first failure.
  */
-import { act, assert, check, done, extra, h, hostWithText, isHeading, isHidden, render, services, state } from '../../../components/ui/__tests__/a11yHarness';
+import Module from 'node:module';
+import { act, assert, check, done, extra, h, hostWithText, isHeading, isHidden, render, RN, services, state, THEME } from '../../../components/ui/__tests__/a11yHarness';
 import type { ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
 
 const world: { params: Record<string, string>; canGoBack: boolean; calls: unknown[] } = {
@@ -32,6 +33,28 @@ extra['expo-router'] = {
   useLocalSearchParams: () => world.params,
   useNavigation: () => ({ setOptions: () => undefined, canGoBack: () => world.canGoBack, addListener: () => () => undefined }),
 };
+// The harness fixes the window at 390x800; a check here sets its own.
+const windowSize = { width: 390, height: 800 };
+const anyModule = Module as any;
+const harnessLoad = anyModule._load;
+anyModule._load = function (request: string, ...rest: unknown[]) {
+  const loaded = harnessLoad.call(this, request, ...rest);
+  if (request !== 'react-native') return loaded;
+  return new Proxy(loaded, {
+    get: (target, k) => (k === 'useWindowDimensions' ? () => ({ ...windowSize }) : target[k]),
+  });
+};
+// Stand-ins that can be found: corporate's mascot and the kids scenery.
+extra['./ResultIllustration'] = {
+  __esModule: true,
+  default: () => h('img', { testID: 'corporate-mascot' }),
+  hasResultIllustration: () => true,
+  MASCOT_GAP: 8,
+};
+const components = extra['@/components'] as any;
+extra['@/components'] = new Proxy(components, {
+  get: (target, name) => (name === 'DefaultBackgroundImage' ? () => h('img', { testID: 'scenery' }) : target[name]),
+});
 // Each picture is its own name, so a test can tell which one is drawn.
 extra['@/assets'] = { __esModule: true, Images: new Proxy({}, { get: (_t, k) => String(k) }) };
 // What the two data hooks answer; the screen binds the hooks once, so a check
@@ -172,6 +195,148 @@ check('kids: Finish goes back when it can, and to the module when it cannot', ()
   };
   assert.deepEqual(press({}, true), ['back']);
   assert.deepEqual(press({ kind: 'level', levelid: 'L1' }, false), [['replace', { pathname: '/home/levels', params: { levelid: 'L1' } }]]);
+});
+
+// ------------------------------------------------------------ window sizes
+const flat = (n: any) => RN.StyleSheet.flatten(n.props?.style) ?? {};
+const byId = (r: ReactTestRenderer, id: string) => r.root.findAll(n => typeof n.type === 'string' && n.props.testID === id);
+const at = <T,>(width: number, height: number, fn: () => T): T => {
+  Object.assign(windowSize, { width, height });
+  try {
+    return fn();
+  } finally {
+    Object.assign(windowSize, { width: 390, height: 800 });
+  }
+};
+const corporate = (result: typeof PASSED) => {
+  state.isCorporate = true;
+  world.params = {};
+  data.result = result;
+  return render(h(Screen));
+};
+/** Whether some row holds both the picture and the headline. */
+const sideBySide = (r: ReactTestRenderer, pictureId: string) =>
+  r.root.findAll(
+    n =>
+      flat(n).flexDirection === 'row' &&
+      n.findAll(c => c.type === 'img' && c.props.testID === pictureId).length > 0 &&
+      n.findAll(c => c.props?.accessibilityRole === 'header').length > 0,
+  ).length > 0;
+
+check('a short, wide window puts the picture beside the words in both designs', () => {
+  for (const [width, height] of [[844, 390], [480, 499]]) {
+    at(width, height, () => {
+      assert.ok(sideBySide(kids(CLOSE), 'result-picture'), `kids at ${width}x${height}`);
+      assert.ok(sideBySide(corporate(CLOSE), 'corporate-mascot'), `corporate at ${width}x${height}`);
+    });
+  }
+  assert.ok(!sideBySide(kids(CLOSE), 'result-picture'), 'kids stacks at 390x800');
+  assert.ok(!sideBySide(corporate(CLOSE), 'corporate-mascot'), 'corporate stacks at 390x800');
+});
+
+check('a short, narrow window stacks in kids; corporate keeps to the height alone', () => {
+  for (const width of [360, 479]) {
+    at(width, 499, () => {
+      assert.ok(!sideBySide(kids(CLOSE), 'result-picture'), `kids at ${width}`);
+      assert.ok(sideBySide(corporate(CLOSE), 'corporate-mascot'), `corporate at ${width}`);
+    });
+  }
+});
+
+check('the kids picture is 160 stacked, smaller under 800 high, 112 beside the card', () => {
+  const size = (width: number, height: number) =>
+    at(width, height, () => {
+      const style = flat(picture(kids(CLOSE)));
+      assert.equal(style.width, style.height);
+      return style.height;
+    });
+  assert.equal(size(390, 800), 160);
+  assert.equal(size(360, 799), 96);
+  assert.equal(size(360, 499), 96);
+  assert.equal(size(844, 390), 112);
+});
+
+check('Finish is as wide as the card under 768, and capped at 360 from there and in corporate', () => {
+  const widest = (r: ReactTestRenderer) => flat(r.root.findAll(n => n.props?.testID === 'finish-slot')[0]).maxWidth;
+  const cardWidest = (r: ReactTestRenderer) => flat(r.root.findAll(n => n.props?.testID === 'result-card')[0]).maxWidth;
+  for (const [width, height] of [[390, 800], [667, 375], [767, 1024]]) {
+    at(width, height, () => {
+      const r = kids(CLOSE);
+      assert.equal(widest(r), cardWidest(r), `at ${width}x${height}`);
+      assert.equal(r.root.findAll(n => typeof n.type !== 'string' && n.props?.label === 'screen.result.finishButton').length, 1);
+    });
+  }
+  at(768, 1024, () => assert.equal(widest(kids(CLOSE)), 360));
+  const slots = corporate(CLOSE).root.findAll(n => flat(n).maxWidth === 360);
+  assert.ok(slots.length > 0, 'corporate keeps the 360 cap');
+});
+
+check('the kids scenery is there, drawn before the words', () => {
+  const r = kids(CLOSE);
+  assert.equal(byId(r, 'scenery').length, 1);
+  const all = r.root.findAll(() => true);
+  assert.ok(all.indexOf(byId(r, 'scenery')[0]) < all.indexOf(hostWithText(r, 'corporate.result.closeTitle')));
+});
+
+check('the hint shows for close and far, not for passed, in kids', () => {
+  const hints = (r: ReactTestRenderer) => textsOf(r).filter(x => /^corporate\.result\.\w+Hint$/.test(x));
+  assert.deepEqual(hints(kids(PASSED)), []);
+  assert.deepEqual(hints(kids(CLOSE)), ['corporate.result.closeHint']);
+  assert.deepEqual(hints(kids(FAR)), ['corporate.result.farHint']);
+});
+
+check('the headline, score line and grade line are inside the card', () => {
+  for (const [width, height] of [[390, 800], [844, 390]]) {
+    at(width, height, () => {
+      const card = kids(CLOSE).root.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === 'result-card')[0];
+      const inside = card.findAll(n => typeof n.type === 'string' && n.children.length === 1).map(n => n.children[0]);
+      for (const words of ['corporate.result.closeTitle', 'corporate.result.score{"score":2,"max":3}', 'Grade One · Level A · Counting']) {
+        assert.ok(inside.includes(words), `${words} at ${width}x${height}`);
+      }
+    });
+  }
+});
+
+check('the grade line is centred under a stacked kids result only', () => {
+  const line = 'Grade One · Level A · Counting';
+  const centred = (r: ReactTestRenderer) =>
+    r.root.findAll(n => typeof n.type !== 'string' && n.props?.children === line && flat(n).textAlign === 'center').length > 0;
+  assert.ok(centred(kids(CLOSE)));
+  assert.ok(!at(844, 390, () => centred(kids(CLOSE))));
+  assert.ok(!centred(corporate(CLOSE)));
+});
+
+check('in a module quiz the lesson selected earlier does not decide the grade line\'s font', () => {
+  const names = (moduleLanguage: 'km' | 'en', lessonLanguage: 'km' | 'en') => ({
+    course: { gradename: 'Grade One', textLanguage: { gradename: 'en' } },
+    unit: {
+      levelname: moduleLanguage === 'km' ? 'កម្រិត ក' : 'Level A',
+      textLanguage: { levelname: moduleLanguage },
+    },
+    lesson: {
+      lessonid: 'ls-old',
+      lessonname: lessonLanguage === 'km' ? 'រាប់ដល់ដប់' : 'Counting',
+      textLanguage: { lessonname: lessonLanguage },
+    },
+  });
+  const setAsKhmer = (selection: object) => {
+    data.selection = selection;
+    data.result = CLOSE;
+    state.isCorporate = false;
+    world.params = { kind: 'level', levelid: 'L1' };
+    return render(h(Screen)).root.findAll(n => n.props?.textLanguage === 'km').length > 0;
+  };
+  assert.ok(!setAsKhmer(names('en', 'km')), 'Khmer lesson, English module');
+  assert.ok(setAsKhmer(names('km', 'en')), 'English lesson, Khmer module');
+  data.selection = LESSON_SELECTION;
+});
+
+check('the ring on a pass is filled with the fourth card colour in kids and the second in corporate', () => {
+  const fill = (r: ReactTestRenderer) => r.root.findAll(n => n.type === 'circle')[0].props.fill;
+  const cards = (THEME as any).colors.cards;
+  assert.notEqual(cards[4].primary, cards[1].primary);
+  assert.equal(fill(kids(PASSED)), cards[4].primary);
+  assert.equal(fill(corporate(PASSED)), cards[1].primary);
 });
 
 check('corporate draws no card and no kids picture', () => {
