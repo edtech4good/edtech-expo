@@ -1,22 +1,24 @@
 /**
- * The web drawer's overlay, the "close" button beside the menu:
- *  - it is drawn only while the menu is open, so a closed menu leaves no
- *    invisible button for the keyboard;
- *  - both drawer layouts name it in the interface language.
+ * The web drawer, a right-hand menu over the page:
+ *  - open, it sits against the right edge; closed, it is not displayed, and it
+ *    is never shifted, so it adds no width to the page;
+ *  - the "close" button beside it is drawn only while it is open, carries the
+ *    name it was given and closes the menu;
+ *  - both drawer layouts name that button in the interface language.
  *
  * Plain script run by `tsx` (package.json `test:kidsaccount`). Exits non-zero
  * on the first failure.
  */
-import { assert, check, done, extra, h, render, services, state, THEME, Pass } from '../../../components/ui/__tests__/a11yHarness';
+import { assert, check, done, extra, h, render, RN, services, state, THEME, Pass } from '../../../components/ui/__tests__/a11yHarness';
 
 const value = (v: unknown) => ({ value: v });
 extra['react-native-reanimated'] = {
   __esModule: true,
-  default: { View: Pass },
+  default: { View: (p: any) => h('animated', p, p.children) },
   interpolate: () => 0,
   runOnJS: (f: unknown) => f,
   useAnimatedGestureHandler: () => () => undefined,
-  useAnimatedStyle: () => ({}),
+  useAnimatedStyle: (f: () => unknown) => f(),
   useDerivedValue: (f: () => unknown) => value(f()),
   useSharedValue: value,
 };
@@ -26,7 +28,8 @@ extra['@react-navigation/drawer/lib/module/utils/DrawerProgressContext'] = {
 };
 extra['@react-navigation/drawer/lib/module/views/GestureHandler'] = {
   __esModule: true,
-  GestureState: {},
+  // Two different values, or the drawer reads a swipe under way.
+  GestureState: { UNDETERMINED: 0, ACTIVE: 4 },
   PanGestureHandler: Pass,
 };
 extra['@react-navigation/drawer/lib/module/views/modern/Overlay'] = {
@@ -35,18 +38,46 @@ extra['@react-navigation/drawer/lib/module/views/modern/Overlay'] = {
 };
 
 const Drawer = require('../DrawerWeb').default;
-const overlays = (open: boolean, drawerType = 'front') =>
+const drawer = (props: Record<string, unknown>, width = 390) =>
   render(
     h(Drawer, {
-      open,
-      drawerType,
+      drawerType: 'front',
       drawerPosition: 'right',
-      dimensions: { width: 390, height: 800 },
+      dimensions: { width, height: 800 },
       drawerStyle: { width: 320 },
-      renderDrawerContent: () => null,
+      renderDrawerContent: () => h('menu'),
       renderSceneContent: () => null,
+      ...props,
     }),
-  ).root.findAllByType('overlay' as any).length;
+  ).root;
+const overlays = (open: boolean, drawerType = 'front') =>
+  drawer({ open, drawerType }).findAllByType('overlay' as any).length;
+/** The resolved style of the box holding the menu. */
+const menuStyle = (open: boolean, width: number) => {
+  const boxes = drawer({ open }, width).findAll(n => n.type === ('animated' as any) && n.findAllByType('menu' as any).length === 1);
+  return RN.StyleSheet.flatten(boxes[boxes.length - 1].props.style);
+};
+
+for (const width of [390, 1280]) {
+  check(`loaded at ${width}: an open menu is at the right edge; a closed one is not displayed; neither is shifted`, () => {
+    const open = menuStyle(true, width);
+    assert.equal(open.right, 0);
+    assert.deepEqual(open.transform, []);
+    assert.notEqual(open.display, 'none');
+    const closed = menuStyle(false, width);
+    assert.equal(closed.display, 'none');
+    assert.deepEqual(closed.transform, []);
+  });
+}
+
+check('the close button has the name it was given, and pressing it closes the menu', () => {
+  let closes = 0;
+  const overlay = drawer({ open: true, overlayAccessibilityLabel: 'បិទ', onClose: () => (closes += 1) }).findByType('overlay' as any);
+  assert.equal(overlay.props.accessibilityLabel, 'បិទ');
+  assert.equal(closes, 0);
+  overlay.props.onPress();
+  assert.equal(closes, 1);
+});
 
 check('the overlay is drawn only while the menu is open', () => {
   assert.equal(overlays(false), 0);

@@ -15,10 +15,12 @@
 // `translationX` straight to its terminal value. With no mid-flight frames
 // there is no state to strand: whenever the browser next paints, the drawer is
 // exactly open or exactly closed, and the overlay's derived progress is
-// exactly 1 or 0. A right-hand menu that is not permanent is also anchored to
-// the right edge. The overlay (and its close button) is drawn only while the
-// menu is open: there is no fade on the web, and an invisible button would still
-// take a Tab stop. Everything else is identical to upstream.
+// exactly 1 or 0. Other differences from upstream, all for menus that are not
+// permanent: a right-hand menu is anchored to the right edge and not shifted,
+// and a closed menu is not displayed, because a menu parked off screen still
+// widens the page in a phone's browser; the overlay (and its close button) is
+// drawn only while the menu is open, so it takes no Tab stop. Everything else
+// is identical to upstream.
 //
 // If @react-navigation/drawer is upgraded, metro.config.js throws until this
 // file is re-diffed against the new upstream Drawer.js.
@@ -188,13 +190,13 @@ export default function Drawer(_ref) {
   const isRTL = I18nManager.getConstants().isRTL;
   // Upstream places a right-hand menu from the left edge, by the width of the
   // page; on the web that width is the one the page loaded with, so a wider
-  // window showed the closed menu. Anchor it to the right edge instead. A
-  // permanent menu keeps the upstream styles.
+  // window showed the closed menu. Anchor it to the right edge instead, with
+  // no shift. A permanent menu keeps the upstream styles.
   const anchorRight = isRight && !isRTL && drawerType !== 'permanent';
   const drawerAnimatedStyle = useAnimatedStyle(() => {
-    const distanceFromEdge = anchorRight ? 0 : dimensions.width - drawerWidth;
+    const distanceFromEdge = dimensions.width - drawerWidth;
     return {
-      transform: drawerType === 'permanent' ? [] : [{
+      transform: drawerType === 'permanent' || anchorRight ? [] : [{
         translateX: (drawerType === 'back' ? 0 : translateX.value) + (drawerPosition === 'left' ? isRTL ? -distanceFromEdge : 0 : isRTL ? 0 : distanceFromEdge)
       }]
     };
@@ -240,7 +242,7 @@ export default function Drawer(_ref) {
     style: [styles.container, {
       position: drawerType === 'permanent' ? 'relative' : 'absolute',
       zIndex: drawerType === 'back' ? -1 : 0
-    }, anchorRight && styles.anchorRight, drawerAnimatedStyle, drawerStyle]
+    }, anchorRight && styles.anchorRight, drawerAnimatedStyle, drawerStyle, !isOpen && styles.closed]
   }, renderDrawerContent()))));
 }
 const styles = StyleSheet.create({
@@ -252,6 +254,9 @@ const styles = StyleSheet.create({
   },
   anchorRight: {
     right: 0
+  },
+  closed: {
+    display: 'none'
   },
   content: {
     flex: 1

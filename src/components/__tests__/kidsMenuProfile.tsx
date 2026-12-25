@@ -17,6 +17,8 @@ let width = 390;
 let path = '/home/courses';
 let lang = 'en';
 let logouts = 0;
+/** What the menu rows did, in order. */
+let did: string[] = [];
 let drawerStatus = 'open';
 const DrawerStatusContext = require('react').createContext(undefined);
 let profile: Record<string, unknown> = {};
@@ -51,7 +53,7 @@ extra['@react-navigation/drawer'] = {
 extra['expo-router'] = {
   __esModule: true,
   usePathname: () => path,
-  router: { navigate: () => undefined },
+  router: { navigate: (to: string) => did.push(`page ${to}`), push: (to: string) => did.push(`page ${to}`) },
   useNavigation: () => ({ setOptions: () => undefined }),
 };
 extra['react-i18next'] = { __esModule: true, useTranslation: () => ({ t: lang === 'en' ? (k: string) => k : (k: string) => `km:${k}` }) };
@@ -87,7 +89,7 @@ extra['@/components'] = {
 Object.assign(services, {
   useFont: (weight?: string) => `font-${weight ?? 'normal'}`,
   useAuth: () => ({ profile, logout: () => (logouts += 1) }),
-  useSyncContent: () => ({ downloadContentFromRpi: () => undefined }),
+  useSyncContent: () => ({ downloadContentFromRpi: () => did.push('download') }),
 });
 
 const LEARNER = { schooluserrole: 4, studentfirstname: 'Dara', studentlastname: 'Sok', schoolusername: 'dara.sok' };
@@ -161,6 +163,21 @@ for (const [who, p] of [['learner', LEARNER], ['teacher', TEACHER]] as const) {
     press();
     inDialog('drawer.logout');
     assert.equal(logouts, 1);
+  });
+}
+
+for (const [who, p, expected] of [
+  ['learner', LEARNER, ['page /home/subjects', 'page /progress', 'page /profile']],
+  // "Download" is something to do, not a page to open.
+  ['teacher', TEACHER, ['page teacher/dashboard', 'page teacher/score', 'download']],
+] as const) {
+  check(`${who}: each menu row does its own thing when pressed`, () => {
+    profile = p;
+    const r = drawer();
+    const pages = menu(r).filter(n => n.props.accessibilityLabel !== 'drawer.logout');
+    did = [];
+    pages.forEach(n => act(() => n.props.onPress()));
+    assert.deepEqual(did, expected);
   });
 }
 

@@ -168,19 +168,34 @@ check('the page can scroll, on a phone and from 768 wide', () => {
   width = 390;
 });
 
-check('from 768 wide the powered-by strip follows the form, in its own space, and takes no touches', () => {
-  width = 1024;
-  const r = open();
-  const all = r.root.findAll(n => typeof n.type === 'string');
-  const mark = all.findIndex(n => n.type === ('mark' as any));
-  const last = all.map(n => n.type === ('input' as any)).lastIndexOf(true);
-  const submit = all.findIndex(n => n.children.length === 1 && n.children[0] === km.screen.login.loginButton);
-  assert.ok(mark > submit && submit > last, 'form, then strip');
-  const strip = r.root.findAll(n => typeof n.type !== 'string' && n.props.pointerEvents === 'none' && n.findAllByType('mark' as any).length === 1);
-  assert.ok(strip.length > 0, 'the strip takes no touches');
-  assert.equal(strip[0].props.style.position, undefined);
-  assert.equal(strip[0].props.style.height, 60);
-  width = 390;
+for (const w of [390, 1024]) {
+  check(`${w} wide: the powered-by strip follows the form, in its own space, and takes no touches`, () => {
+    width = w;
+    const r = open();
+    const all = r.root.findAll(n => typeof n.type === 'string');
+    const mark = all.findIndex(n => n.type === ('mark' as any));
+    const last = all.map(n => n.type === ('input' as any)).lastIndexOf(true);
+    const submit = all.findIndex(n => n.children.length === 1 && n.children[0] === km.screen.login.loginButton);
+    assert.ok(mark > submit && submit > last, 'form, then strip');
+    const strip = r.root.findAll(n => typeof n.type !== 'string' && n.props.pointerEvents === 'none' && n.findAllByType('mark' as any).length === 1);
+    assert.ok(strip.length > 0, 'the strip takes no touches');
+    assert.equal(strip[0].props.style.position, undefined);
+    assert.equal(strip[0].props.style.height, 60);
+    width = 390;
+  });
+}
+
+check('from 768 wide: columns side by side and the full-size logo; a phone has neither', () => {
+  const shape = (w: number) => {
+    width = w;
+    const r = open();
+    const columns = r.root.findAll(n => typeof n.type !== 'string' && n.props.style?.flexDirection === 'row' && n.props.style?.flexGrow === 1);
+    const logo = pictures(r, 'BrandLogo')[0].props.style.width;
+    width = 390;
+    return [columns.length > 0, logo];
+  };
+  assert.deepEqual(shape(767), [false, 280]);
+  assert.deepEqual(shape(768), [true, 320]);
 });
 
 for (const corporate of [true, false]) {

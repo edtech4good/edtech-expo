@@ -32,14 +32,6 @@ import useConfirmedLogout from './ui/LogoutConfirm';
 import { cardLabel } from './cardLabel';
 import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
 
-interface DrawerItemProps {
-  title: string;
-  icon: string;
-  url?: string;
-  index?: number;
-  onPress?: () => void;
-}
-
 // Learners reach this drawer in the kids design only; teachers in both
 // designs. It returns an element because teacher/_layout.tsx calls it as a
 // plain function, and the menu's hooks need a component of their own.
