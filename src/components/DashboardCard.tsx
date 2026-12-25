@@ -85,7 +85,13 @@ export default function DashboardCard({
           justifyContent: 'flex-start',
           alignItems: 'center',
         }}>
-        <Icons.Bush fill={foreground} width={cardWidth} />
+        {/* The file has a width and a viewBox (227 x 120) but no height, and
+            native then draws it with none: a straight line. */}
+        <Icons.Bush
+          fill={foreground}
+          width={cardWidth}
+          height={(cardWidth * 120) / 227}
+        />
         <Expanded borderRadius={0} backgroundColor={foreground} />
       </Column>
     );
