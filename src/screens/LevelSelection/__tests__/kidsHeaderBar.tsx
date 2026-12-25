@@ -65,7 +65,9 @@ check('the back and menu buttons stay in the kids bar', () => {
 
 /** What the bar draws on the left of the result page: the page's own option, else the stack's. */
 const resultLeft = (canGoBack: boolean) => {
-  const headerLeft = screens.result?.headerLeft ?? screenOptions.headerLeft;
+  // Merged as React Navigation does (Object.assign): a `headerLeft: undefined`
+  // written on the page replaces the stack's, and Android draws its own arrow.
+  const { headerLeft } = Object.assign({}, screenOptions, screens.result);
   return headerLeft?.({ canGoBack });
 };
 

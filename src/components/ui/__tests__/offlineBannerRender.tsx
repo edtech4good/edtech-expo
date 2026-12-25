@@ -354,6 +354,20 @@ check('native: a two-line sentence makes the box as tall as it needs, and the sc
   }
   state.isCorporate = false;
 });
+check('the row makes room for the status bar when it is given the inset', () => {
+  // The lesson page has no header: without the inset the sentence sits under the status bar.
+  for (const corporate of [true, false]) {
+    fresh('android');
+    state.isCorporate = corporate;
+    const rows = (topInset?: number) =>
+      render(h(Banner(), { visible: true, ...(topInset === undefined ? {} : { topInset }) })).root.findAll(
+        n => typeof n.props.onLayout === 'function' && n.props.style?.paddingBottom === 10,
+      )[0].props.style;
+    assert.equal(rows().paddingTop, 10);
+    assert.equal(rows(24).paddingTop, 34);
+  }
+  state.isCorporate = false;
+});
 check('native: hidden, the box stays 0 and the screens are told 0, whatever the row measures', () => {
   fresh('android');
   const f = nativeFrame(false);

@@ -62,10 +62,7 @@ const extra: Record<string, unknown> = {
 /** Loads a component of the app (path relative to this folder) over the real styled-components native build. */
 export function loadNative(path: string): React.ComponentType<any> {
   const load = anyModule._load;
-  const real = require.resolve('styled-components/native').replace(
-    /native[\\/].*$/,
-    'native/dist/styled-components.native.cjs.js',
-  );
+  const real = require.resolve('styled-components/native');
   // Nothing of the app's own modules may be left over from an earlier stand-in.
   for (const key of Object.keys(require.cache)) {
     if (/[\\/]src[\\/]components[\\/](layouts|buttons)[\\/]/.test(key)) delete require.cache[key];
@@ -87,9 +84,7 @@ export function nativeStyle(Component: React.ComponentType<any>, props: Record<s
   // react-test-renderer is loaded here so that a caller's redirects are in place.
   const TestRenderer = require('react-test-renderer');
   const theme = { layouts: { defaultRadius: 8 }, colors: {}, fontSizes: {} };
-  const { ThemeProvider } = require(
-    require.resolve('styled-components/native').replace(/native[\\/].*$/, 'native/dist/styled-components.native.cjs.js'),
-  );
+  const { ThemeProvider } = require(require.resolve('styled-components/native'));
   let r: any;
   TestRenderer.act(() => {
     r = TestRenderer.create(h(ThemeProvider, { theme }, h(Component, props)));
