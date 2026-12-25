@@ -31,7 +31,7 @@ import { useTranslation } from 'react-i18next';
 // the level), matched by levelid. No summary row (not loaded yet, or the API
 // build predates the grades breakdown) means no pill and no bar; the
 // server's points-based `unit.progress` is no longer shown. Its own
-// component so the summary fetch only runs on the corporate branch.
+// component so the summary fetch only runs once the grid is shown.
 function CorporateUnitGrid({
   units,
   onPress,

@@ -45,7 +45,7 @@ import {
 // curriculum), matched by curriculumid. No summary row (not loaded yet, or
 // not enrolled) means no pill and no bar; the server's points-based
 // `subject.progress` is no longer shown. Its own component so the summary
-// fetch only runs on the corporate branch.
+// fetch only runs once the grid is shown.
 function CorporateSubjectGrid({
   subjects,
   onPress,
@@ -81,6 +81,58 @@ function CorporateSubjectGrid({
   );
 }
 
+// Kids curriculum cards: the same percent as My progress and the corporate
+// grid. No summary row means no line and no bar.
+function KidsSubjectList({
+  subjects,
+  onPress,
+}: {
+  subjects: Subject[];
+  onPress: (subject: Subject) => void;
+}) {
+  const { summary } = useProgressSummary();
+  const curricula: CurriculumProgressRow[] = summary?.curricula ?? [];
+  const numOfColumn = useKidsGrid('dashboard').columns;
+
+  const renderItemSeparator = () => <SizedBox.Large height />;
+
+  const renderItem = ({ item, index }: { item: Subject; index: number }) => {
+    const imageIndex = index % DashboardCardColors.length;
+    const row = curricula.find(
+      c => String(c.curriculumId) === String(item.curriculumid),
+    );
+    return (
+      <DashboardCard
+        themeIndex={imageIndex}
+        title={item.curriculumname}
+        titleLanguage={item.textLanguage?.curriculumname}
+        description={item.curriculumdescription}
+        descriptionLanguage={item.textLanguage?.curriculumdescription}
+        progress={row?.percent}
+        onPress={() => onPress(item)}
+      />
+    );
+  };
+
+  return (
+    <FlatList
+      key={numOfColumn}
+      style={{ flex: 1, width: '100%' }}
+      contentContainerStyle={{
+        justifyContent: 'flex-start',
+        alignItems: 'flex-start',
+      }}
+      data={subjects}
+      // The summary can arrive after the cards are drawn.
+      extraData={summary}
+      numColumns={numOfColumn}
+      ListHeaderComponent={renderItemSeparator}
+      renderItem={renderItem}
+      keyExtractor={KeyExtractorHelper}
+    />
+  );
+}
+
 export default function CourseSelectionScreen() {
   const theme = useTheme();
   const navigation = useNavigation();
@@ -95,7 +147,6 @@ export default function CourseSelectionScreen() {
   const [query, setQuery] = useState('');
   const { fetch, subjects, selectSubject, unavailable } = useSubject();
 
-  const numOfColumn = useKidsGrid('dashboard').columns;
   useEffect(() => {
     navigation.setOptions({ title: t('screen.subject.header') });
   }, []);
@@ -117,8 +168,6 @@ export default function CourseSelectionScreen() {
       params: { curriculumid: cur.curriculumid },
     });
   };
-
-  const renderItemSeparator = () => <SizedBox.Large height />;
 
   // Nothing saved and no way to get the list: a message, not an empty grid.
   // Home has no screen before it, so no back button.
@@ -235,36 +284,10 @@ export default function CourseSelectionScreen() {
     );
   }
 
-  const renderItem = ({ item, index }: { item: Subject; index: number }) => {
-    const imageIndex = index % DashboardCardColors.length;
-    return (
-      <DashboardCard
-        themeIndex={imageIndex}
-        title={item.curriculumname}
-        titleLanguage={item.textLanguage?.curriculumname}
-        description={item.curriculumdescription}
-        descriptionLanguage={item.textLanguage?.curriculumdescription}
-        onPress={() => handleItemPress(item)}
-      />
-    );
-  };
-
   return (
     <LayoutScrollView backgroundColor={theme.colors.surface}>
       <DefaultBackgroundImage />
-      <FlatList
-        key={numOfColumn}
-        style={{ flex: 1, width: '100%' }}
-        contentContainerStyle={{
-          justifyContent: 'flex-start',
-          alignItems: 'flex-start',
-        }}
-        data={subjects}
-        numColumns={numOfColumn}
-        ListHeaderComponent={renderItemSeparator}
-        renderItem={renderItem}
-        keyExtractor={KeyExtractorHelper}
-      />
+      <KidsSubjectList subjects={subjects} onPress={handleItemPress} />
     </LayoutScrollView>
   );
 }

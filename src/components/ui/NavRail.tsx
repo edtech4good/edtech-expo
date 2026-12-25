@@ -120,10 +120,9 @@ export default function NavRail(props: DrawerContentComponentProps) {
     props.state.routes[props.state.index]?.name,
   );
 
-  // Students: Home, Library, My progress, Profile. Library and My progress
-  // are corporate-only, so they come from corporateStudentNavItems and are
-  // spliced in here rather than added to studentNavItems (which the kids
-  // CustomDrawer also renders).
+  // Students: Home, Library, My progress, Profile. The rail is corporate's,
+  // so its list is put together here from corporateStudentNavItems; the kids
+  // CustomDrawer has its own list.
   const navItems = useMemo(
     () =>
       profile?.schooluserrole === 4

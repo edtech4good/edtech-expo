@@ -4,7 +4,7 @@
  * a module quiz asks the level route, sorts by `levelquizquestionorder` and
  * queues its result as 'levelquiz' against the levelid. Both overlay the
  * learner's language on the questions, and the awards check follows a synced
- * save in corporate only, as before.
+ * save only where the design has awards.
  *
  * Runs the REAL useQuiz with the API, the queue and the store stood in for.
  *
@@ -193,7 +193,7 @@ async function main() {
     unmount();
   });
 
-  await check('awards are looked for after a synced save in corporate only, for either kind', async () => {
+  await check('awards are looked for after a synced save where the design has awards, for either kind', async () => {
     for (const [kind, id] of [['level', 'L1'], ['lesson', 'LQ1']] as const) {
       reset();
       const a = mount(id, kind);
@@ -218,7 +218,7 @@ async function main() {
       await act(async () => {
         await c.box.current.saveResult({ starttime: 111, result: [] });
       });
-      assert.deepEqual(world.awardsChecks, [], `${kind}: not checked outside corporate`);
+      assert.deepEqual(world.awardsChecks, [], `${kind}: not checked in a design without awards`);
       c.unmount();
     }
   });

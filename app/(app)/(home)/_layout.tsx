@@ -267,8 +267,9 @@ function HomeShell() {
         name="progress/index"
         options={{
           // Rail and sidebar: My progress carries its own large title, so no
-          // header bar (design v2 tablet and desktop mocks have none). Kids
-          // has this header at every width, so the page shows no title.
+          // header bar (design v2 tablet and desktop mocks have none). In
+          // kids the page is opened from the drawer menu and has this header
+          // at every width, so the page itself shows no title.
           headerShown: !hasPermanentNav,
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,

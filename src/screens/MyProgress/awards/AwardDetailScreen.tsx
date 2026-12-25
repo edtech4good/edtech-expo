@@ -3,7 +3,6 @@ import {
   AwardsActions,
   getProfile,
   getSelectedLanguage,
-  getStudentAwards,
 } from '@/redux/slices';
 import { useAwardsOverview, useFont, useTypeRole } from '@/services';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -81,8 +80,11 @@ export default function AwardDetailScreen() {
   const profile = useAppSelector(getProfile);
   const studentId = profile?.studentid;
   const language = useAppSelector(getSelectedLanguage);
-  const { loading, refresh } = useAwardsOverview({ onlyIfMissing: true });
-  const rawOverview = useAppSelector(getStudentAwards(studentId))?.overview;
+  const {
+    overview: rawOverview,
+    loading,
+    refresh,
+  } = useAwardsOverview({ onlyIfMissing: true });
   const overview = useMemo(
     () => localiseAwardsOverview(rawOverview, language),
     [rawOverview, language],

@@ -1,7 +1,7 @@
 import type { CertificateItem, CertificatesOverview } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useFont, useTypeRole } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -215,6 +215,7 @@ export default function CertificatesSection({
   onRetry,
 }: CertificatesSectionProps) {
   const theme = useTheme();
+  const { isCorporate } = useDesign();
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const title = useTypeRole('cardTitle');
@@ -253,6 +254,9 @@ export default function CertificatesSection({
           onPress={onRetry}
           style={{
             minHeight: theme.button.height.md,
+            // A short word is narrower than a finger (kids).
+            minWidth: isCorporate ? undefined : theme.button.height.md,
+            alignItems: isCorporate ? undefined : 'center',
             justifyContent: 'center',
           }}>
           <Text

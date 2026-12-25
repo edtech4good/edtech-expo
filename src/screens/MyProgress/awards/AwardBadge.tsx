@@ -17,12 +17,14 @@ const RING_UNEARNED = 4;
  */
 export function useBadgeColor(groupIndex: number): string {
   const theme = useTheme();
+  const { isCorporate } = useDesign();
   const palette = [
     theme.colors.primary,
     theme.colors.cards[3].highlight,
     theme.colors.lessonChip,
     theme.colors.successText,
-    theme.colors.secondary,
+    // Kids `secondary` is the same purple as the second colour above.
+    isCorporate ? theme.colors.secondary : theme.colors.warningText,
   ];
   return palette[Math.abs(groupIndex) % palette.length];
 }

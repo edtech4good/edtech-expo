@@ -73,13 +73,15 @@ export default function useAwardsOverview(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId, enabled]);
 
+  // A saved copy stays in the store, but is not given out while the design is
+  // off the list.
   return {
-    overview,
-    seenAwardIds: entry?.seenAwardIds ?? null,
+    overview: recognition ? overview : undefined,
+    seenAwardIds: (recognition ? entry?.seenAwardIds : null) ?? null,
     loading,
     error,
     unsupported,
-    isStale: isStale && !!overview,
+    isStale: recognition && isStale && !!overview,
     refresh,
   };
 }

@@ -302,6 +302,53 @@ check('dashboard card: the title and description are ink, and the pictures are h
   assert.equal(image.props['aria-hidden'], true);
 });
 
+const luminance = (color: string) => {
+  const [r, g, b] = [1, 3, 5]
+    .map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+check('dashboard card: progress shows the line and a bar in the card\'s strong colour, under the description', () => {
+  const r = dashboardCard({ themeIndex: 1, progress: 40 });
+  textStyle(r, 'screen.level.progressLabel 40%');
+  const bar = flat(byTestId(r, 'dashboard-card-bar')[0].props.style);
+  assert.equal(bar.width, '40%');
+  assert.equal(hex(bar.backgroundColor), kidsTokens.colors.cards[1].highlight);
+  const drawn = lines(r).map(n => n.children[0]);
+  assert.deepEqual(drawn, ['Numbers', 'Counting to ten.', 'screen.level.progressLabel 40%']);
+  assert.equal(button(r).props.accessibilityLabel, 'Numbers, Counting to ten, screen.level.progressLabel 40%');
+});
+check('dashboard card: 137.4 shows 100, -3 shows 0, 42.5 shows 43', () => {
+  for (const [given, shown] of [[137.4, 100], [-3, 0], [42.5, 43]]) {
+    const r = dashboardCard({ progress: given });
+    textStyle(r, `screen.level.progressLabel ${shown}%`);
+    assert.equal(flat(byTestId(r, 'dashboard-card-bar')[0].props.style).width, `${shown}%`);
+  }
+});
+check('dashboard card: no progress means no line and no bar', () => {
+  const r = dashboardCard();
+  assert.equal(byTestId(r, 'dashboard-card-track').length, 0);
+  assert.equal(button(r).props.accessibilityLabel, 'Numbers, Counting to ten');
+});
+check('dashboard card: the bar\'s edge reaches 3:1, and its text 4.5:1, on every tint and panel', () => {
+  const r = dashboardCard({ progress: 40 });
+  const track = flat(byTestId(r, 'dashboard-card-track')[0].props.style);
+  assert.equal(track.borderTopWidth, '1px');
+  assert.equal(hex(track.backgroundColor), kidsTokens.colors.surface);
+  const edge = hex(track.borderTopColor);
+  const ink = hex(textStyle(r, 'screen.level.progressLabel 40%').color);
+  for (const card of kidsTokens.colors.cards) {
+    for (const behind of [card.light, card.primary]) {
+      assert.ok(contrast(edge, behind) >= 3, `edge ${edge} on ${behind}`);
+      assert.ok(contrast(ink, behind) >= 4.5, `text ${ink} on ${behind}`);
+    }
+  }
+});
+
 // ------------------------------------------------------------ the grid on a turned phone
 const UPRIGHT = [390, 844] as const;
 const SIDEWAYS = [844, 390] as const;

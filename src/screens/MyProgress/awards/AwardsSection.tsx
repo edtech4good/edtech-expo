@@ -2,7 +2,7 @@ import { ProgressBar } from '@/components/ui';
 import type { AwardsOverview } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useFont, useTypeRole } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +45,9 @@ function useEarnedText() {
 function ProgressTrack({ percent, label }: { percent: number; label: string }) {
   const theme = useTheme();
   const clamped = displayPercent(percent);
+  // A white track with a blue fill (kids): the mark is ink between two white
+  // edges, so one or the other shows on either part of the bar.
+  const edged = theme.progressBar.outlineWidth > 0;
   return (
     <View
       accessible={false}
@@ -54,13 +57,17 @@ function ProgressTrack({ percent, label }: { percent: number; label: string }) {
       <ProgressBar progress={clamped / 100} height={6} testID={label} />
       {/* The 80% line: the point where the award is earned. */}
       <View
+        testID={`${label}-mark`}
         style={{
           position: 'absolute',
           left: `${AWARD_THRESHOLD_PERCENT}%`,
-          width: 2,
+          width: edged ? 4 : 2,
           height: 12,
-          marginLeft: -1,
+          marginLeft: edged ? -2 : -1,
           backgroundColor: theme.colors.onBackground,
+          borderLeftWidth: edged ? 1 : 0,
+          borderRightWidth: edged ? 1 : 0,
+          borderColor: theme.colors.surface,
         }}
       />
     </View>
@@ -263,6 +270,7 @@ export default function AwardsSection({
   onRetry,
 }: AwardsSectionProps) {
   const theme = useTheme();
+  const { isCorporate } = useDesign();
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const title = useTypeRole('cardTitle');
@@ -311,6 +319,9 @@ export default function AwardsSection({
           onPress={onRetry}
           style={{
             minHeight: theme.button.height.md,
+            // A short word is narrower than a finger (kids).
+            minWidth: isCorporate ? undefined : theme.button.height.md,
+            alignItems: isCorporate ? undefined : 'center',
             justifyContent: 'center',
           }}>
           <Text

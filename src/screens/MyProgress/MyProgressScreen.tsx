@@ -22,8 +22,9 @@ const DESKTOP_PADDING_H = 48;
 /**
  * "My progress" page (its own route, app/(app)/(home)/progress — not part of
  * Profile), in both designs. Corporate reaches it from the phone tab bar, the
- * tablet NavRail and the desktop NavSidebar. In kids it sits in the drawer
- * navigator, whose header bar gives the page its title and the menu button.
+ * tablet NavRail and the desktop NavSidebar. Kids opens it from the drawer
+ * menu; the drawer navigator's header bar gives the page its title and the
+ * menu button.
  *
  * A ScrollView rather than LayoutScrollView + Container: Container pins
  * itself to the window height, and "View all" can grow the curriculum list

@@ -85,13 +85,15 @@ export default function useCertificatesOverview(
     }, [studentId, enabled]),
   );
 
+  // A saved copy stays in the store, but is not given out while the design is
+  // off the list.
   return {
-    overview,
-    seenCertificateIds: entry?.seenCertificateIds ?? null,
+    overview: recognition ? overview : undefined,
+    seenCertificateIds: (recognition ? entry?.seenCertificateIds : null) ?? null,
     loading,
     error,
     unsupported,
-    isStale: isStale && !!overview,
+    isStale: recognition && isStale && !!overview,
     refresh,
   };
 }

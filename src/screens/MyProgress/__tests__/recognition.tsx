@@ -1,7 +1,7 @@
 /**
  * Awards, certificates and "progress" in both designs: the one switch
  * (services/recognition), the kids My progress page and badge, and the percent
- * on the kids module and library cards.
+ * on the kids subject, course, module and library cards.
  *
  * Renders the REAL screens, hooks and cards with the data they are fed stood in
  * for. Plain script run by `tsx` (package.json `test:recognition`). Exits
@@ -31,6 +31,7 @@ import { normaliseCertificatesOverview } from '../certificates/certificatesLogic
 
 const KHMER_MODULE = 'រាប់លេខ';
 const KHMER_PROGRAMME = 'គណិតវិទ្យា';
+const KHMER_DESCRIPTION = 'រៀនរាប់ពីមួយដល់ដប់';
 
 const world = {
   design: 'kids',
@@ -42,6 +43,7 @@ const world = {
   certificates: undefined as any,
   sheet: undefined as any,
   summary: undefined as any,
+  id: '',
 };
 
 const useTheTheme = (tokens: any) =>
@@ -70,6 +72,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   getSelectedLanguage: (s: { setting: { language: string } }) => s.setting.language,
   getSelectedCourse: () => ({ gradeid: 'G1' }),
+  getSelectedSubject: () => ({ curriculumid: 'c1' }),
   getSelectedUnit: () => ({ levelid: 'L1' }),
   getProfile: () => profile,
   getStudentAwards: () => () => (world.awards ? { overview: world.awards, seenAwardIds: [] } : undefined),
@@ -78,6 +81,7 @@ extra['@/redux/slices'] = {
   getAwardSheet: () => world.sheet,
   liveAwardSheetIds: (sheet: any) => sheet?.queue.map((q: any) => q.awardId) ?? [],
   AwardsActions: { markAwardsSeen: () => ({}) },
+  CertificatesActions: { markCertificatesSeen: () => ({}) },
   AwardSheetActions: { clearAwardSheet: () => ({}), dropExpiredAwardSheet: () => ({}) },
   SelectionActions: {},
 };
@@ -105,7 +109,7 @@ extra['expo-router'] = {
   router: { navigate: () => undefined },
   Redirect: () => null,
   useFocusEffect: (effect: () => void) => React.useEffect(effect, [effect]),
-  useLocalSearchParams: () => ({ gradeid: 'G1' }),
+  useLocalSearchParams: () => ({ gradeid: 'G1', curriculumid: 'c1', id: world.id }),
   useNavigation: () => ({ setOptions: () => undefined }),
 };
 extra['react-native-svg'] = {
@@ -127,7 +131,9 @@ extra['@/constants'] = {
   },
   ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight, image: 1 })),
   UnitCardColors: [{}],
+  DashboardCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, foreground: c.primary, primary: c.highlight, image: 1 })),
 };
+extra['@/assets_edtech'] = { __esModule: true, Icons: { Bush: () => null } };
 extra['@/transforms/Content'] = { __esModule: true, carryContent: () => ({}) };
 extra['@/components/ui'] = {
   __esModule: true,
@@ -135,11 +141,13 @@ extra['@/components/ui'] = {
   ProgressBar: () => null,
   EyebrowText: Pass,
   CorporateCardGrid: () => null,
+  AppTextField: () => null,
 };
 extra['@/components'] = {
   __esModule: true,
   ProgressRing: Pass,
   ProgressCard: real('../../ProgressCard'),
+  DashboardCard: real('../../DashboardCard'),
   CurriculumCard: () => null,
   DefaultBackgroundImage: () => null,
   EyebrowText: Pass,
@@ -166,6 +174,7 @@ Object.assign(services, {
   useTypeRole: (role: string) => ({ fontFamily: 'f', ...(THEME as any).typeScale[state.language].phone[role] }),
   useAuth: () => ({ profile }),
   useFontForText: () => () => 'f',
+  useConnectivity: () => ({ isOffline: false }),
   useProgressSummary: () => ({ summary: world.summary, loading: false, error: false, isStale: false, refresh: () => undefined }),
 });
 useTheTheme(kidsTokens);
@@ -182,6 +191,10 @@ const AwardBadge = AwardBadgeModule.default;
 const MyProgressScreen = require('../MyProgressScreen').default;
 const MyProgressSection = require('../Components/MyProgressSection').default;
 const AwardEarnedSheet = require('../awards/AwardEarnedSheet').default;
+const AwardDetailScreen = require('../awards/AwardDetailScreen').default;
+const CertificateDetailScreen = require('../certificates/CertificateDetailScreen').default;
+const AwardsSection = require('../awards/AwardsSection').default;
+const CertificatesSection = require('../certificates/CertificatesSection').default;
 
 const flat = (style: unknown): Record<string, any> =>
   Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : ((style as object) ?? {});
@@ -288,6 +301,7 @@ const reset = () => {
   world.certificates = undefined;
   world.sheet = undefined;
   world.summary = summaryWith(40);
+  world.id = '';
   state.language = 'en';
 };
 const page = async () => {
@@ -340,6 +354,35 @@ async function main() {
       assert.equal(byTestId(bare, 'certificates-section').length, 0);
     });
     RECOGNITION_DESIGNS.splice(at, 0, design);
+  }
+
+  // ------------------------------------------- a saved copy, with the design on and off
+  for (const design of ['kids', 'corporate'] as const) {
+    for (const on of [true, false]) {
+      reset();
+      setDesign(design);
+      world.certificates = certificates;
+      const at = RECOGNITION_DESIGNS.indexOf(design);
+      if (!on) RECOGNITION_DESIGNS.splice(at, 1);
+      const box = mountHooks();
+      await settle();
+      world.id = 'a1';
+      const award = render(h(AwardDetailScreen));
+      world.id = 'cert-1';
+      const certificate = render(h(CertificateDetailScreen));
+      await settle();
+      if (!on) RECOGNITION_DESIGNS.splice(at, 0, design);
+      check(`${design}, ${on ? 'on' : 'off'} the list: a saved overview is ${on ? '' : 'not '}given out and drawn`, () => {
+        assert.equal(box.awards.overview, on ? awards : undefined);
+        assert.equal(box.certificates.overview, on ? certificates : undefined);
+        assert.deepEqual(box.awards.seenAwardIds, on ? [] : null);
+        assert.deepEqual(box.certificates.seenCertificateIds, on ? [] : null);
+        assert.equal(texts(award).includes('awards.notFound'), !on);
+        assert.equal(texts(award).includes(KHMER_PROGRAMME), on);
+        assert.equal(texts(certificate).includes('certificates.notFound'), !on);
+        assert.equal(texts(certificate).includes('ABCD-1234'), on);
+      });
+    }
   }
 
   reset();
@@ -402,6 +445,75 @@ async function main() {
     assert.equal(style.lineHeight, '21px');
   });
 
+  // ---------------------------------------------------------------- buttons
+  /** The pressable a text sits in: the nearest host node above it that takes a press. */
+  const buttonOf = (r: ReactTestRenderer, text: string) => {
+    let node: any = r.root.findAll(n => typeof n.type === 'string' && n.children[0] === text)[0];
+    while (node && !(typeof node.type === 'string' && flat(node.props.style).minHeight)) node = node.parent;
+    assert.ok(node, `a sized button around "${text}"`);
+    return flat(node.props.style);
+  };
+  const failed = { seenAwardIds: null, seenCertificateIds: null, studentName: 'Ann', loading: false, error: true, isStale: false, onRetry: () => undefined };
+  const threeRows = () => {
+    const base = summaryWith(0);
+    return { ...base, curricula: ['c1', 'c2', 'c3', 'c4', 'c5'].map(id => ({ ...base.curricula[0], curriculumId: id })) };
+  };
+  for (const design of ['kids', 'corporate'] as const) {
+    reset();
+    setDesign(design);
+    const tokens = design === 'kids' ? kidsTokens : corporateTokens;
+    // Unusual numbers, so only the theme can have supplied them.
+    Object.assign(THEME, { button: { ...tokens.button, radius: 7, height: { lg: 70, md: 61, sm: 50 } } });
+    const kids = design === 'kids';
+    const awardsRetry = render(h(AwardsSection, failed));
+    const certificatesRetry = render(h(CertificatesSection, failed));
+    const progressRetry = render(
+      h(MyProgressSection, { loading: false, error: true, isStale: false, onRetry: () => undefined, studentName: 'Ann', variant: 'phone' }),
+    );
+    const viewAll = render(
+      h(MyProgressSection, { summary: threeRows(), loading: false, error: false, isStale: false, onRetry: () => undefined, studentName: 'Ann', variant: 'phone' }),
+    );
+    const open = render(h(CertificatesSection, { ...failed, error: false, overview: certificates }));
+    check(`${design}: the buttons of My progress, awards and certificates take their height from the theme`, () => {
+      assert.equal(buttonOf(awardsRetry, 'awards.retry').minHeight, '61px');
+      assert.equal(buttonOf(certificatesRetry, 'certificates.retry').minHeight, '61px');
+      assert.equal(buttonOf(progressRetry, 'screen.myProgress.retry').minHeight, '61px');
+      assert.equal(buttonOf(viewAll, 'screen.myProgress.viewAll').minHeight, '61px');
+      const style = buttonOf(open, 'certificates.open');
+      assert.equal(style.minHeight, '61px');
+      assert.equal(style.borderTopLeftRadius, '7px');
+    });
+    check(`${design}: Retry in awards and certificates is ${kids ? 'as wide as it is tall' : 'as wide as its word'}`, () => {
+      assert.equal(buttonOf(awardsRetry, 'awards.retry').minWidth, kids ? '61px' : undefined);
+      assert.equal(buttonOf(certificatesRetry, 'certificates.retry').minWidth, kids ? '61px' : undefined);
+    });
+  }
+
+  // ---------------------------------------------------------------- 80% mark
+  for (const design of ['kids', 'corporate'] as const) {
+    reset();
+    setDesign(design);
+    const r = render(h(AwardsSection, { ...failed, error: false, overview: awards }));
+    const mark = flat(byTestId(r, 'award-progress-L2-mark')[0].props.style);
+    if (design === 'kids') {
+      check('kids 80% mark: ink between two white edges, one of which shows on either part of the bar', () => {
+        assert.equal(mark.width, '4px');
+        assert.equal(mark.borderLeftWidth, '1px');
+        assert.equal(mark.borderRightWidth, '1px');
+        assert.equal(hex(mark.borderLeftColor), kidsTokens.colors.surface);
+        assert.equal(hex(mark.backgroundColor), kidsTokens.colors.onBackground);
+        // Ink on the white track, the white edges on the blue fill.
+        assert.ok(contrast(hex(mark.backgroundColor), kidsTokens.colors[kidsTokens.progressBar.track]) >= 3);
+        assert.ok(contrast(hex(mark.borderLeftColor), kidsTokens.colors[kidsTokens.progressBar.fill]) >= 3);
+      });
+    } else {
+      check('corporate 80% mark is the plain 2px line', () => {
+        assert.equal(mark.width, '2px');
+        assert.equal(mark.borderLeftWidth, '0px');
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- badge
   reset();
   const colors: string[] = [];
@@ -410,6 +522,9 @@ async function main() {
     return null;
   };
   render(h(Colors));
+  check('kids: the five ring colours are all different', () => {
+    assert.equal(new Set(colors).size, 5, colors.join(' '));
+  });
   check('kids: every ring colour reaches 3:1 on the white disc', () => {
     assert.equal(colors.length, 5);
     for (const color of colors) assert.ok(contrast(color, kidsTokens.colors.surface) >= 3, color);
@@ -443,31 +558,60 @@ async function main() {
   });
 
   // ---------------------------------------------------------------- cards
-  const unit = { levelid: 'L1', levelname: KHMER_MODULE, leveldescription: 'About', progress: 90, textLanguage: { levelname: 'km' } };
+  const unit = {
+    levelid: 'L1', levelname: KHMER_MODULE, leveldescription: KHMER_DESCRIPTION, progress: 90,
+    textLanguage: { levelname: 'km', leveldescription: 'km' },
+  };
+  const subject = {
+    curriculumid: 'c1', curriculumname: KHMER_MODULE, curriculumdescription: KHMER_DESCRIPTION, progress: 90,
+    textLanguage: { curriculumname: 'km', curriculumdescription: 'km' },
+  };
+  const course = {
+    gradeid: 'G1', gradename: KHMER_MODULE, gradedescription: KHMER_DESCRIPTION, progress: 90,
+    textLanguage: { gradename: 'km', gradedescription: 'km' },
+  };
   services.useFont = require('../../../services/hooks/useFont').default;
   services.useTypeRole = require('../../../services/hooks/useTypeRole').default;
   services.useUnit = () => ({ fetch: () => undefined, clear: () => undefined, units: [unit], selectUnit: async () => undefined });
+  services.useSubject = () => ({ fetch: () => undefined, subjects: [subject], selectSubject: async () => undefined });
+  services.useCourse = () => ({ fetch: () => undefined, clear: () => undefined, courses: [course], selectCourse: async () => undefined });
   services.useLibrary = () => ({
     curricula: [{ curriculumid: 'c1', curriculumname: 'P', grades: [{ gradeid: 'G1', gradename: 'G', levels: [{ ...unit, number_lessons: 5, number_completed_lessons: 0 }] }] }],
     isLoading: false, isEmpty: false, isUnavailable: false, hasEntry: true,
   });
-  const UnitScreen = require('../../UnitSelection/UnitSelectionScreen').default;
   const LibraryScreen = require('../../Library/LibraryScreen').default;
-  for (const [name, Screen] of [['module', UnitScreen], ['library', LibraryScreen]] as const) {
+  // Each list, with a summary whose row for its card says 40.
+  const lists = [
+    ['subject', require('../../SubjectSelection/SubjectSelectionScreen').default, 'dashboard', (s: any) => { s.curricula[0].percent = 40; }],
+    ['course', require('../../CourseSelection/CourseSelectionScreen').default, 'dashboard', (s: any) => { s.curricula[0].grades[0].percent = 40; }],
+    ['module', require('../../UnitSelection/UnitSelectionScreen').default, 'progress', () => undefined],
+    ['library', LibraryScreen, 'progress', () => undefined],
+  ] as const;
+  for (const [name, Screen, card, set] of lists) {
     reset();
+    set(world.summary);
     const r = render(h(Screen));
-    check(`kids ${name} card: the summary's percent, not the server's; a Khmer name in the Khmer font`, () => {
+    check(`kids ${name} card: the summary's percent, not the server's, with its bar`, () => {
       assert.deepEqual(texts(r).filter(s => s.includes('%')), ['screen.level.progressLabel 40%']);
+      assert.equal(flat(byTestId(r, `${card}-card-bar`)[0].props.style).width, '40%');
+    });
+    check(`kids ${name} card: a Khmer name and description are set in the Khmer font in an English interface`, () => {
       assert.equal(styleOf(r, KHMER_MODULE).fontFamily, 'NotoSansKhmerBold');
+      assert.equal(styleOf(r, KHMER_DESCRIPTION).fontFamily, 'NotoSansKhmerRegular');
     });
-    reset();
-    world.summary = undefined;
-    const none = render(h(Screen));
-    check(`kids ${name} card: no summary row, no line and no bar`, () => {
-      assert.ok(texts(none).includes(KHMER_MODULE));
-      assert.equal(texts(none).filter(s => s.includes('%')).length, 0);
-      assert.equal(byTestId(none, 'progress-card-bar').length, 0);
-    });
+    for (const [why, summary] of [
+      ['no summary', undefined],
+      ['no row for it', { ...summaryWith(40), curricula: [] }],
+    ] as const) {
+      reset();
+      world.summary = summary;
+      const none = render(h(Screen));
+      check(`kids ${name} card: ${why}, no line and no bar`, () => {
+        assert.ok(texts(none).includes(KHMER_MODULE));
+        assert.equal(texts(none).filter(s => s.includes('%')).length, 0);
+        assert.equal(byTestId(none, `${card}-card-bar`).length, 0);
+      });
+    }
   }
   for (const [width, columns] of [[390, 1], [768, 2], [1280, 3]]) {
     reset();

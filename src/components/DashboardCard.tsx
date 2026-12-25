@@ -1,7 +1,8 @@
-import { Image, Text } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
+import { useTranslation } from 'react-i18next';
 import { useMemo } from 'react';
-import { useTypeRole } from '@/services';
+import { useFont, useTypeRole } from '@/services';
 import Column from './layouts/Column';
 import { Icons } from '@/assets_edtech';
 import Expanded from './layouts/Expanded';
@@ -16,6 +17,8 @@ interface Props {
   themeIndex: number;
   title: string;
   description: string;
+  /** 0-100. Left out: no progress line and no bar. */
+  progress?: number;
   onPress?: () => void;
   /** The language of the title when it is not the interface's own. */
   titleLanguage?: string | null;
@@ -35,6 +38,7 @@ export default function DashboardCard({
   onPress = () => undefined,
   themeIndex,
   title,
+  progress,
   titleLanguage,
   descriptionLanguage,
   accessibilityLabel,
@@ -42,14 +46,26 @@ export default function DashboardCard({
   testID,
 }: Props) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const gap = theme.layouts.large;
   const { cardWidth, layoutWidth } = useKidsGrid('dashboard');
   const phone = layoutWidth < WIDE_FROM;
 
   const titleType = useTypeRole('cardTitle', titleLanguage);
   const bodyType = useTypeRole('body', descriptionLanguage);
+  const progressType = useTypeRole('caption');
+  const progressFont = useFont('semi', 'body');
 
-  const { background, image, foreground } = useMemo(
+  const percent =
+    progress == null || !Number.isFinite(Number(progress))
+      ? undefined
+      : Math.round(Math.min(100, Math.max(0, Number(progress))));
+  const progressLine =
+    percent === undefined
+      ? undefined
+      : `${t('screen.level.progressLabel')} ${percent}%`;
+
+  const { background, image, foreground, primary } = useMemo(
     () => DashboardCardColors[themeIndex],
     [themeIndex],
   );
@@ -80,7 +96,7 @@ export default function DashboardCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={
-        accessibilityLabel ?? cardLabel(title, description)
+        accessibilityLabel ?? cardLabel(title, description, progressLine)
       }
       accessibilityHint={accessibilityHint}
       testID={testID}
@@ -134,6 +150,43 @@ export default function DashboardCard({
         }}>
         {description}
       </Text>
+      {percent !== undefined && (
+        <View
+          style={{ marginTop: theme.layouts.medium, alignSelf: 'stretch' }}>
+          <Text
+            style={{
+              fontFamily: progressFont,
+              fontSize: progressType.fontSize,
+              lineHeight: progressType.lineHeight,
+              color: theme.colors.onSurface,
+              textAlign: 'center',
+              marginBottom: theme.layouts.tiny,
+            }}>
+            {progressLine}
+          </Text>
+          <View
+            testID="dashboard-card-track"
+            style={{
+              height: theme.progressBar.height,
+              width: '100%',
+              overflow: 'hidden',
+              borderWidth: theme.progressBar.outlineWidth,
+              // The edge has to show on the tinted card and on the panel.
+              borderColor: theme.colors[theme.progressBar.outline],
+              borderRadius: theme.radii.pill,
+              backgroundColor: theme.colors.surface,
+            }}>
+            <View
+              testID="dashboard-card-bar"
+              style={{
+                height: '100%',
+                width: `${percent}%`,
+                backgroundColor: primary,
+              }}
+            />
+          </View>
+        </View>
+      )}
     </BaseButton>
   );
 }
