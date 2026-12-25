@@ -6,14 +6,13 @@ import {
   LessonRow,
   ProgressBar,
   ProgressCard,
-  SizedBox,
 } from '@/components';
 import useKidsGrid from '@/components/useKidsGrid';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
-import { UnitCardColors } from '@/constants';
+import { DashboardCardColors, ProgressCardColors } from '@/constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -51,6 +50,9 @@ import { Lesson } from '@/models';
 import { useTranslation } from 'react-i18next';
 import { TierChip } from '@/components/ui';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
+import { describeSteps } from '@/components/ui/LessonStepDots';
+import { cardLabel } from '@/components/cardLabel';
+import KidsFooter from './Components/KidsFooter';
 import { MODULE_QUIZ_KEYS } from './moduleQuiz';
 import { levelPlan } from './levelPlan';
 
@@ -96,10 +98,7 @@ export default function LevelSelectionScreen() {
     unit: headerUnit,
     gradeName: headerGradeName,
     gradeNameLanguage: headerGradeNameLanguage,
-  } = useLevelHeader(
-    levelId,
-    isCorporate,
-  );
+  } = useLevelHeader(levelId, true);
   // The header's level name and description are content text: their language
   // may differ from the interface's (bilingual content).
   const screenTitleType = useTypeRole(
@@ -107,12 +106,14 @@ export default function LevelSelectionScreen() {
     headerUnit?.textLanguage?.levelname,
   );
   const bodyType = useTypeRole('body', headerUnit?.textLanguage?.leveldescription);
+  // The same role for the interface's own words (the lesson count).
+  const uiBodyType = useTypeRole('body');
   const levelDescriptionFont = useFont('normal', 'body', headerUnit?.textLanguage?.leveldescription);
   // Real per-step dots (§ new lesson/level/:levelid/steps endpoint), with a
   // per-lesson fallback to the coarse `approximateSteps` guess below when
   // that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
-  const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
+  const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(levelId);
   // Keep the module quiz on the device while online (quietly, once per
   // focus), so it still opens if the connection drops.
   useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
@@ -208,32 +209,32 @@ export default function LevelSelectionScreen() {
       />
     );
 
+  const sortedLessons = [...lessons].sort(
+    (a, b) => (a.lessonorder ?? 0) - (b.lessonorder ?? 0),
+  );
+  const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
+  // The rules (statuses, counts, next step, quiz row, footer) are
+  // levelPlan's, the same for both designs.
+  const plan = levelPlan({
+    lessons: sortedLessons,
+    stepsFor,
+    moduleQuiz,
+    lessonsKnown,
+  });
+  const {
+    doneCount,
+    percent: levelProgress,
+    nextStep,
+    upNext,
+    quizRow,
+    footer,
+  } = plan;
+
   if (isCorporate) {
     // Corporate Level Detail per the handoff (§3 phone / §7 tablet): hero,
     // chip row, title, level progress, lesson rows with status icon + step
     // dots, sticky Start/Continue footer. No locked state on purpose —
     // the product has no lesson gating today.
-    const sortedLessons = [...lessons].sort(
-      (a, b) => (a.lessonorder ?? 0) - (b.lessonorder ?? 0),
-    );
-    const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
-    // The rules (statuses, counts, next step, quiz row, footer) are
-    // levelPlan's, shared with the kids screen.
-    const plan = levelPlan({
-      lessons: sortedLessons,
-      stepsFor,
-      moduleQuiz,
-      lessonsKnown,
-    });
-    const {
-      doneCount,
-      percent: levelProgress,
-      nextStep,
-      upNext,
-      quizRow,
-      footer,
-    } = plan;
-
     // A broken remote image would blank the illustration that today always
     // shows, so (unlike the curriculum cards) this needs an explicit
     // runtime fallback: try the remote asset, and drop back to the bundled
@@ -440,17 +441,116 @@ export default function LevelSelectionScreen() {
     );
   }
 
-  const renderItemSeparator = () => <SizedBox.Large height />;
+  // Kids Level Detail: the module's name and how far the learner is, then a
+  // house card for each lesson, the module quiz as a last card, and the one
+  // button that starts what comes next.
+  const kidsHeader = (
+    <View
+      style={{
+        width: '100%',
+        maxWidth: 1024,
+        alignSelf: 'center',
+        padding: theme.layouts.large,
+        gap: theme.layouts.small,
+      }}>
+      {!!headerUnit?.levelname && (
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontFamily: screenTitleType.fontFamily,
+            fontSize: screenTitleType.fontSize,
+            lineHeight: screenTitleType.lineHeight,
+            color: theme.colors.onSurface,
+          }}>
+          {headerUnit.levelname}
+        </Text>
+      )}
+      {!!headerUnit?.leveldescription && (
+        <Text
+          style={{
+            fontFamily: bodyType.fontFamily,
+            fontSize: bodyType.fontSize,
+            lineHeight: bodyType.lineHeight,
+            color: theme.colors.onSurface,
+          }}>
+          {headerUnit.leveldescription}
+        </Text>
+      )}
+      {!lessonsKnown ? (
+        <View testID="level-lessons-loading" style={{ paddingVertical: 8 }}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+        </View>
+      ) : (
+        // A module with no lessons has no count: never "0 of 0".
+        plan.lessons.length > 0 && (
+          <View style={{ gap: theme.layouts.small }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                gap: theme.layouts.small,
+              }}>
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: bodyFontSemi,
+                  fontSize: uiBodyType.fontSize,
+                  lineHeight: uiBodyType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {t(
+                  certificateOnLevel(awardsOverview, { levelId })
+                    ? 'screen.level.progressWithCertificate'
+                    : 'screen.library.lessonsProgress',
+                  { done: doneCount, total: plan.lessons.length },
+                )}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: bodyFontSemi,
+                  fontSize: uiBodyType.fontSize,
+                  lineHeight: uiBodyType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {`${levelProgress}%`}
+              </Text>
+            </View>
+            <ProgressBar progress={levelProgress / 100} height={10} />
+          </View>
+        )
+      )}
+    </View>
+  );
 
-  const renderItem = ({ item, index }: { item: Lesson; index: number }) => {
-    const imageIndex = index % UnitCardColors.length;
+  const renderKidsQuiz = () => {
+    if (!quizRow || !lessonsKnown) return null;
+    const chip = t(MODULE_QUIZ_KEYS.chip);
+    const count = t(quizRow.countText.key, quizRow.countText.params);
+    const cta = quizRow.ctaKey ? t(quizRow.ctaKey) : undefined;
+    const statusLine = t(quizRow.statusLine.key, quizRow.statusLine.params);
     return (
       <ProgressCard
-        themeIndex={imageIndex}
-        title={item.lessonname}
-        description={item.lessondescription}
-        progress={item.progress}
-        onPress={() => handleItemPress(item)}
+        themeIndex={plan.lessons.length % ProgressCardColors.length}
+        image={DashboardCardColors[1].image}
+        eyebrow={chip}
+        title={count}
+        description=""
+        status={quizRow.status}
+        statusText={statusLine}
+        isNext={quizRow.isNext}
+        ctaLabel={cta}
+        unsynced={quizRow.unsynced}
+        onPress={handleModuleQuizPress}
+        testID="module-quiz-row"
+        accessibilityLabel={cardLabel(
+          chip,
+          count,
+          quizRow.speakCta ? cta : undefined,
+          statusLine,
+        )}
+        accessibilityHint={
+          quizRow.isNext ? t('screen.level.upNextHint') : undefined
+        }
       />
     );
   };
@@ -465,12 +565,60 @@ export default function LevelSelectionScreen() {
           width: '100%',
         }}
         numColumns={numOfColumn}
-        data={lessons}
-        ListHeaderComponent={renderItemSeparator}
-        renderItem={renderItem}
+        data={plan.lessons}
+        ListHeaderComponent={kidsHeader}
+        ListFooterComponent={renderKidsQuiz()}
+        renderItem={({
+          item: { lesson: item, status, steps, isNext },
+          index,
+        }) => {
+          const chip = t('screen.level.lessonChip', {
+            n: item.lessonorder ?? '·',
+          });
+          const statusText = t(`screen.level.lessonRowStatus.${status}`);
+          const cta = isNext ? t(plan.upNextCtaKey) : undefined;
+          return (
+            <ProgressCard
+              themeIndex={index % ProgressCardColors.length}
+              eyebrow={chip}
+              title={item.lessonname}
+              titleLanguage={item.textLanguage?.lessonname}
+              description={item.lessondescription}
+              descriptionLanguage={item.textLanguage?.lessondescription}
+              status={status}
+              statusText={statusText}
+              steps={steps}
+              isNext={isNext}
+              ctaLabel={cta}
+              unsynced={lessonQuizUnsyncedFor(item.lessonid)}
+              onPress={() => handleItemPress(item)}
+              testID={`lesson-row-${item.lessonid}`}
+              accessibilityLabel={cardLabel(
+                chip,
+                item.lessonname,
+                cta ?? statusText,
+                describeSteps(steps, t),
+                item.lessondescription,
+              )}
+              accessibilityHint={
+                isNext ? t('screen.level.upNextHint') : undefined
+              }
+            />
+          );
+        }}
         keyExtractor={KeyExtractorHelper}
         showsVerticalScrollIndicator={false}
       />
+      {nextStep && footer && (
+        <KidsFooter
+          label={t(footer.key, footer.params)}
+          onPress={() =>
+            nextStep.kind === 'moduleQuiz'
+              ? handleModuleQuizPress()
+              : upNext && handleItemPress(upNext)
+          }
+        />
+      )}
     </LayoutScrollView>
   );
 }

@@ -384,11 +384,16 @@ check('Khmer: long status, count and footer strings are drawn whole, wrapping, w
   assert.ok(label.includes(expectedLine) && label.includes(KM_DICT[MODULE_QUIZ_KEYS.chip]));
 });
 
-check('the kids theme shows no module quiz row and its list is as before', () => {
+check('the kids theme gives the module quiz its own card, not the corporate row', () => {
   reset();
   state.isCorporate = false;
   const r = draw();
-  assert.equal(byTestId(r, 'module-quiz-row').length, 0);
+  // The kids cards are the harness's pass-through here; what they show is
+  // proved in kidsModuleRender.tsx.
+  const card = r.root.findAll(n => n.props?.testID === 'module-quiz-row');
+  assert.equal(card.length, 1);
+  assert.notEqual(card[0].type, RealLessonRow);
+  assert.equal(r.root.findAll(n => n.type === RealLessonRow).length, 0, 'no corporate rows');
 });
 
 done();

@@ -4,6 +4,7 @@ import { useTheme } from 'styled-components/native';
 import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
+import StatusIcon from './StatusIcon';
 
 export type StepState = 'done' | 'current' | 'todo';
 
@@ -35,6 +36,16 @@ export interface LessonStepDotsProps {
    * When true (default), render as a standalone accessible progressbar for dev gallery/other use.
    */
   standalone?: boolean;
+  /**
+   * Draw each state as its status icon (tick, half ring, empty ring), so
+   * done and in-progress differ by shape and not by colour alone. `dotSize`
+   * is then the icon's size.
+   */
+  marks?: boolean;
+  /** One colour for every label, in place of the colour by state. */
+  labelColor?: string;
+  /** Size and line height of the labels, in place of the 12/13 micro size. */
+  labelType?: { fontSize: number; lineHeight: number };
 }
 
 // screen.lesson.{learningTitle,practiceTitle,quizTitle} already exist in
@@ -91,6 +102,9 @@ export default function LessonStepDots({
   showLabels = true,
   dotSize = 8,
   standalone = true,
+  marks = false,
+  labelColor,
+  labelType,
 }: LessonStepDotsProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -158,25 +172,33 @@ export default function LessonStepDots({
           <View
             key={step}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <View
-              style={[
-                {
-                  width: dotSize,
-                  height: dotSize,
-                  borderRadius: dotSize / 2,
-                },
-                dotStyleFor(state),
-              ]}
-            />
+            {marks ? (
+              <StatusIcon
+                status={state === 'current' ? 'inProgress' : state}
+                size={dotSize}
+                testID={`step-mark-${step}-${state}`}
+              />
+            ) : (
+              <View
+                style={[
+                  {
+                    width: dotSize,
+                    height: dotSize,
+                    borderRadius: dotSize / 2,
+                  },
+                  dotStyleFor(state),
+                ]}
+              />
+            )}
             {showLabels && (
               // Handoff v2 §7: step-dot labels moved from mono 8px to Plus
               // Jakarta 12px (U-19's 12pt floor has no exceptions anymore).
               <Text
                 style={{
                   fontFamily: labelFontFamilyFor(state),
-                  fontSize: labelFontSize,
-                  lineHeight: labelLineHeight,
-                  color: labelColorFor(state),
+                  fontSize: labelType?.fontSize ?? labelFontSize,
+                  lineHeight: labelType?.lineHeight ?? labelLineHeight,
+                  color: labelColor ?? labelColorFor(state),
                 }}>
                 {label}
               </Text>

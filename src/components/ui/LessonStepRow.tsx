@@ -62,7 +62,7 @@ const THUMB_HEIGHT = 54;
 const WELL_SIZE = 48;
 const STATUS_DISC_SIZE = 24;
 
-function PlayDiscOverlay() {
+export function PlayDiscOverlay() {
   return (
     <View
       style={{
@@ -91,9 +91,9 @@ function PlayDiscOverlay() {
   );
 }
 
-function PencilIcon({ color }: { color: string }) {
+export function PencilIcon({ color, size = 22 }: { color: string; size?: number }) {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M4 20h4L19 9l-4-4L4 16v4z"
         stroke={color}
@@ -105,9 +105,9 @@ function PencilIcon({ color }: { color: string }) {
   );
 }
 
-function ClipboardCheckIcon({ color }: { color: string }) {
+export function ClipboardCheckIcon({ color, size = 22 }: { color: string; size?: number }) {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect
         x={5}
         y={4}
@@ -128,9 +128,9 @@ function ClipboardCheckIcon({ color }: { color: string }) {
   );
 }
 
-function InfoIcon({ color }: { color: string }) {
+export function InfoIcon({ color, size = 22 }: { color: string; size?: number }) {
   return (
-    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle
         cx={12}
         cy={12}
