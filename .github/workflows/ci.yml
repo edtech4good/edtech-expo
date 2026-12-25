@@ -169,6 +169,9 @@ jobs:
       - name: Kids sign-in, menu, profile and dialogs
         run: yarn test:kidsaccount
 
+      - name: Kids module and lesson screens (shared rules, cards, footer, header bar)
+        run: yarn test:kidslesson
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

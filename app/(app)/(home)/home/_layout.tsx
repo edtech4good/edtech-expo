@@ -134,37 +134,29 @@ export default function HomeStack() {
             ? (route.params as { from?: string }).from === 'library'
             : false;
           if (fromLibrary) {
-            // Corporate: same title-less bar treatment as the rest of Level
-            // Detail (handoff §3, amended 26 Sep), but back navigates to
-            // Library instead of the drill-down stack. Kids keeps the
-            // original Library back-button treatment (titled bar, standard
-            // BackButton to /library) untouched.
-            return isCorporate
-              ? {
-                  headerTitle: () => null,
-                  gestureEnabled: false,
-                  headerLeft: () => (
-                    <BackButton onPress={() => router.navigate('/library')} />
-                  ),
-                }
-              : {
-                  title: t('screen.level.header'),
-                  gestureEnabled: false,
-                  headerLeft: () => (
-                    <BackButton onPress={() => router.navigate('/library')} />
-                  ),
-                };
+            // Both designs: no title text in the bar (the page has its own,
+            // handoff §3, amended 26 Sep), and back navigates to Library
+            // instead of the drill-down stack. `title` stays set: native
+            // uses it (the browser tab does not).
+            return {
+              title: t('screen.level.header'),
+              headerTitle: () => null,
+              gestureEnabled: false,
+              headerLeft: () => (
+                <BackButton onPress={() => router.navigate('/library')} />
+              ),
+            };
           }
           return {
             title: t('screen.level.header'),
+            // Both designs: no title text in the bar, the page has its own.
+            headerTitle: () => null,
             ...learnerBackFor('/home/units'),
-            // Corporate Level Detail (handoff §3, amended 26 Sep): no title
-            // text in the bar, but the back icon is the app's standard
-            // Material arrow — same as everywhere else. Kids keeps the stock
-            // centered title + Material back arrow untouched.
+            // Corporate Level Detail (handoff §3, amended 26 Sep): the back
+            // icon is the app's standard Material arrow — same as everywhere
+            // else.
             ...(isCorporate
               ? {
-                  headerTitle: () => null,
                   ...(Platform.OS !== 'web'
                     ? {
                         // Explicitly typed: unlike the plain-object `options`
@@ -198,14 +190,13 @@ export default function HomeStack() {
         name="lessons/index"
         options={{
           ...learnerBackFor('/home/levels'),
+          // Both designs: no title text in the bar, the page has its own.
+          headerTitle: () => null,
           // Corporate Lesson screen (handoff, matching Level Detail above,
-          // amended 26 Sep): no title text in the bar, but the back icon is
-          // the app's standard Material arrow — same as everywhere else.
-          // Kids keeps the stock centered title + Material back arrow
-          // untouched.
+          // amended 26 Sep): the back icon is the app's standard Material
+          // arrow — same as everywhere else.
           ...(isCorporate
             ? {
-                headerTitle: () => null,
                 ...(Platform.OS !== 'web'
                   ? {
                       headerLeft: ({ canGoBack }) =>
@@ -235,12 +226,10 @@ export default function HomeStack() {
       <Stack.Screen
         name="quizzes/[id]"
         options={{
-          // Corporate value is only the pre-mount fallback — QuizScreen sets
-          // the real quiz name via navigation.setOptions at mount, from the
-          // selected module in redux. Kids
-          // keep the literal 'Quiz' on purpose: kids screens must not change
-          // in this pass (i18n-izing it is a one-line follow-up).
-          title: isCorporate ? t('screen.lesson.quizTitle') : 'Quiz',
+          // Only the pre-mount fallback: QuizScreen sets the real quiz name
+          // via navigation.setOptions at mount, from the selected module in
+          // redux.
+          title: t('screen.lesson.quizTitle'),
           headerStyle: {
             backgroundColor: theme.colors.background,
           },

@@ -6,14 +6,13 @@ import {
   LessonRow,
   ProgressBar,
   ProgressCard,
-  SizedBox,
 } from '@/components';
 import useKidsGrid from '@/components/useKidsGrid';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
 import { useTheme } from 'styled-components/native';
-import { UnitCardColors } from '@/constants';
+import { DashboardCardColors, ProgressCardColors } from '@/constants';
 import {
   ActivityIndicator,
   FlatList,
@@ -49,80 +48,13 @@ import { useAppSelector } from '@/redux';
 import { getSelectedLanguage, getSelectedUnit } from '@/redux/slices';
 import { Lesson } from '@/models';
 import { useTranslation } from 'react-i18next';
-import { TierChip, toStepInfo } from '@/components/ui';
-import type { LessonRowStatus, LessonStepDotsProps } from '@/components/ui';
+import { TierChip } from '@/components/ui';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
-import { pickLevelNextStep } from '@/screens/LessonSelection/nextStep';
-import { MODULE_QUIZ_KEYS, moduleQuizRowModel } from './moduleQuiz';
-
-// The server flags a lesson `completed` once it clears the lesson's pass
-// mark (e.g. 80/100 points) — that can happen before `progress` reaches 100.
-// Older/cached responses may lack the flag, so fall back to the previous
-// `progress >= 100` behavior when it is absent. This is now only the
-// fallback rule (see `lessonStatusFor` below) — used when the real step
-// structure for a lesson hasn't been cached yet, or when a lesson has no
-// items in any of the three types.
-const isLessonDone = (lesson: Lesson): boolean =>
-  lesson.completed === true || (lesson.progress ?? 0) >= 100;
-
-// Jesse, 26 Sep: a lesson row's status must follow its step dots, not the
-// server's lesson-level rule — a row could say "Done" with a hollow dot, or
-// show three green dots and not be "done", because `isLessonDone` (points
-// >= 80%) and the per-step dots were computed independently. This is the
-// single source of truth for a lesson's derived status; every consumer on
-// this screen (row status, the up-next pick, the header count/%, and the
-// footer CTA) must go through it so they can't disagree with each other.
-//
-// - When the real step structure is known (`stepsFor` returns something):
-//   only types with at least one item count. `done` when every such type is
-//   `done`; `inProgress` when any item has been started (state `current` or
-//   `done`) but not all types are done; `todo` otherwise. A lesson with zero
-//   items in all three types falls back to the server rule below — there's
-//   nothing to derive a status from.
-// - When the structure isn't cached yet (offline first load, before any
-//   `lesson/level/:levelid/steps` fetch has succeeded): fall back to the
-//   server rule (`isLessonDone` / `progress > 0`).
-//
-// Because the dots read the same `activityProgress` store that offline
-// practice/quiz/video writes land in, a lesson finished offline shows
-// "Done" here immediately, without waiting for a server round-trip.
-function lessonStatusFor(
-  lesson: Lesson,
-  steps: LessonStepDotsProps['steps'] | undefined,
-): LessonRowStatus {
-  if (steps) {
-    const withItems = (Object.keys(steps) as Array<keyof typeof steps>)
-      .map(key => toStepInfo(steps[key]))
-      .filter(info => info.total > 0);
-    if (withItems.length > 0) {
-      if (withItems.every(info => info.state === 'done')) return 'done';
-      if (withItems.some(info => info.state === 'current' || info.state === 'done'))
-        return 'inProgress';
-      return 'todo';
-    }
-  }
-  if (isLessonDone(lesson)) return 'done';
-  if ((lesson.progress ?? 0) > 0) return 'inProgress';
-  return 'todo';
-}
-
-// The /level/<id> response carries one aggregate progress per lesson —
-// nothing per-step (see the Lesson model: lessonlearnings/practices/quizzes
-// carry only names and orders). Until the API exposes per-step completion,
-// the dots are a coarse, monotonic approximation: a finished lesson is all
-// done; a started lesson is presumed to have finished Learning and be in
-// Practice; the up-next untouched lesson starts at Learning.
-function approximateSteps(
-  progress: number,
-  isNext: boolean,
-  done: boolean,
-): LessonStepDotsProps['steps'] {
-  if (done) return { learning: 'done', practice: 'done', quiz: 'done' };
-  if (progress > 0)
-    return { learning: 'done', practice: 'current', quiz: 'todo' };
-  if (isNext) return { learning: 'current', practice: 'todo', quiz: 'todo' };
-  return { learning: 'todo', practice: 'todo', quiz: 'todo' };
-}
+import { describeSteps } from '@/components/ui/LessonStepDots';
+import { cardLabel } from '@/components/cardLabel';
+import KidsFooter from './Components/KidsFooter';
+import { MODULE_QUIZ_KEYS } from './moduleQuiz';
+import { levelPlan } from './levelPlan';
 
 const LessonRowSpacer = () => <View style={{ height: 10 }} />;
 
@@ -148,9 +80,9 @@ export default function LevelSelectionScreen() {
   const { fetch, clear, selectLesson, lessons, lessonsLoadedFor, unavailable } =
     useLevel(levelId);
   // The certificate wording follows the level's curriculum recognition
-  // setting. Read from the cached awards overview (fetched in the background
-  // only when nothing is cached; corporate only, a no-op in the kids app);
-  // unknown reads as the plain count.
+  // setting. Read from the cached awards overview, which useAwardsOverview
+  // fetches in the background when nothing is cached and the design shows
+  // awards; unknown reads as the plain count.
   const { overview: awardsOverview, refresh: refreshAwards } =
     useAwardsOverview({ onlyIfMissing: true });
   // An overview cached before the server sent recognition is refreshed once
@@ -166,10 +98,7 @@ export default function LevelSelectionScreen() {
     unit: headerUnit,
     gradeName: headerGradeName,
     gradeNameLanguage: headerGradeNameLanguage,
-  } = useLevelHeader(
-    levelId,
-    isCorporate,
-  );
+  } = useLevelHeader(levelId, true);
   // The header's level name and description are content text: their language
   // may differ from the interface's (bilingual content).
   const screenTitleType = useTypeRole(
@@ -177,12 +106,14 @@ export default function LevelSelectionScreen() {
     headerUnit?.textLanguage?.levelname,
   );
   const bodyType = useTypeRole('body', headerUnit?.textLanguage?.leveldescription);
+  // The same role for the interface's own words (the lesson count).
+  const uiBodyType = useTypeRole('body');
   const levelDescriptionFont = useFont('normal', 'body', headerUnit?.textLanguage?.leveldescription);
   // Real per-step dots (§ new lesson/level/:levelid/steps endpoint), with a
-  // per-lesson fallback to the coarse `approximateSteps` guess below when
-  // that lesson's structure hasn't been cached yet (first load offline,
+  // per-lesson fallback to the coarse `approximateSteps` guess in
+  // levelPlan.ts when that lesson's structure hasn't been cached yet (first load offline,
   // before any fetch has succeeded).
-  const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(isCorporate ? levelId : '');
+  const { stepsFor, lessonQuizUnsyncedFor, moduleQuiz } = useLevelSteps(levelId);
   // Keep the module quiz on the device while online (quietly, once per
   // focus), so it still opens if the connection drops.
   useQuizPrefetch('level', moduleQuiz && levelId ? [levelId] : []);
@@ -278,79 +209,32 @@ export default function LevelSelectionScreen() {
       />
     );
 
+  const sortedLessons = [...lessons].sort(
+    (a, b) => (a.lessonorder ?? 0) - (b.lessonorder ?? 0),
+  );
+  const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
+  // The rules (statuses, counts, next step, quiz row, footer) are
+  // levelPlan's, the same for both designs.
+  const plan = levelPlan({
+    lessons: sortedLessons,
+    stepsFor,
+    moduleQuiz,
+    lessonsKnown,
+  });
+  const {
+    doneCount,
+    percent: levelProgress,
+    nextStep,
+    upNext,
+    quizRow,
+    footer,
+  } = plan;
+
   if (isCorporate) {
     // Corporate Level Detail per the handoff (§3 phone / §7 tablet): hero,
     // chip row, title, level progress, lesson rows with status icon + step
     // dots, sticky Start/Continue footer. No locked state on purpose —
     // the product has no lesson gating today.
-    const sortedLessons = [...lessons].sort(
-      (a, b) => (a.lessonorder ?? 0) - (b.lessonorder ?? 0),
-    );
-    // Derive every lesson's status once, from its real step structure when
-    // it's cached (falling back to the server rule otherwise) — see
-    // `lessonStatusFor` above. Row status, the up-next pick, the header
-    // count/%, and the footer CTA all read off this same array so they
-    // can't disagree with each other.
-    const statusedLessons = sortedLessons.map(lesson => {
-      const steps = stepsFor(lesson.lessonid);
-      return { lesson, steps, status: lessonStatusFor(lesson, steps) };
-    });
-    const doneCount = statusedLessons.filter(
-      ({ status }) => status === 'done',
-    ).length;
-    // The next step is the first lesson not done and, once every lesson is
-    // done, the module quiz (when it has one and it is not passed). The
-    // module quiz row and the footer both read this, so they agree.
-    // The lesson list is empty until this level's answer has landed (and
-    // stays so offline), which must not read as "every lesson is done": the
-    // quiz is only ever next once this level's lessons are known.
-    const lessonsKnown = !!levelId && lessonsLoadedFor === levelId;
-    const nextStep = pickLevelNextStep(
-      statusedLessons.map(({ lesson, status }) => ({
-        id: lesson.lessonid,
-        status,
-      })),
-      moduleQuiz ? moduleQuiz.status : null,
-      lessonsKnown,
-    );
-    const upNextEntry =
-      nextStep?.kind === 'lesson'
-        ? statusedLessons.find(({ lesson }) => lesson.lessonid === nextStep.id)
-        : undefined;
-    const upNext = upNextEntry?.lesson;
-    const quizRow = moduleQuizRowModel(
-      moduleQuiz,
-      statusedLessons.every(({ status }) => status === 'done'),
-      lessonsKnown,
-    );
-    // The server's level `progress` is points-based and can disagree with
-    // the "N of M lessons" count above it (e.g. "1 of 4 lessons · 100%"
-    // when only one of four lessons is actually done) — per the design
-    // (spec shows "10 of 16 lessons · 62%"), derive the header % (and its
-    // bar) from the same doneCount/total lesson-count rule as the list
-    // instead, so the two numbers can never disagree. Kids theme is
-    // untouched — it still reads `progress` off each ProgressCard below.
-    const levelProgress =
-      sortedLessons.length > 0
-        ? Math.min(100, Math.round((doneCount / sortedLessons.length) * 100))
-        : 0;
-
-    // Footer CTA per Jesse's rule: "Start" only when the up-next lesson's
-    // derived status is `todo`; any started work (`inProgress`) reads
-    // "Continue". `upNextEntry` is undefined once every lesson is done, so
-    // this only matters while the footer is actually shown below.
-    const upNextIsStarted = upNextEntry?.status === 'inProgress';
-    const upNextCtaLabel = upNextIsStarted ? t('cta.continue') : t('cta.start');
-    const upNextOrder = upNext?.lessonorder;
-    // Fall back to the plain "Continue"/"Start" CTA when the lesson number
-    // is missing — "Continue Lesson " with a blank number reads as broken.
-    const footerCtaLabel =
-      upNextOrder != null
-        ? upNextIsStarted
-          ? t('cta.continueLesson', { n: upNextOrder })
-          : t('cta.startLesson', { n: upNextOrder })
-        : upNextCtaLabel;
-
     // A broken remote image would blank the illustration that today always
     // shows, so (unlike the curriculum cards) this needs an explicit
     // runtime fallback: try the remote asset, and drop back to the bundled
@@ -487,12 +371,12 @@ export default function LevelSelectionScreen() {
               paddingTop: theme.layouts.pageVerticalPadding,
               paddingBottom: theme.layouts.pageVerticalPadding,
             }}
-            data={statusedLessons}
+            data={plan.lessons}
             ListHeaderComponent={detailHeader}
             ListFooterComponent={
               quizRow && lessonsKnown ? (
                 <View
-                  style={{ paddingTop: statusedLessons.length > 0 ? 10 : 0 }}>
+                  style={{ paddingTop: plan.lessons.length > 0 ? 10 : 0 }}>
                   <LessonRow
                     chipLabel={t(MODULE_QUIZ_KEYS.chip)}
                     title={t(quizRow.countText.key, quizRow.countText.params)}
@@ -512,17 +396,7 @@ export default function LevelSelectionScreen() {
               ) : null
             }
             ItemSeparatorComponent={LessonRowSpacer}
-            renderItem={({ item: { lesson: item, steps: cachedSteps, status } }) => {
-              const isNext = item.lessonid === upNext?.lessonid;
-              // The dots themselves still need the raw per-step data (or
-              // the coarse estimate) to render — `status` above is already
-              // derived from this same lookup via `lessonStatusFor`, so the
-              // two can never disagree. `cachedSteps` was already fetched
-              // once per lesson above (in `statusedLessons`); reuse it here
-              // instead of calling `stepsFor` again.
-              const steps =
-                cachedSteps ??
-                approximateSteps(item.progress ?? 0, isNext, status === 'done');
+            renderItem={({ item: { lesson: item, steps, status, isNext } }) => {
               return (
                 <LessonRow
                   chipLabel={t('screen.level.lessonChip', {
@@ -532,7 +406,7 @@ export default function LevelSelectionScreen() {
                   titleLanguage={item.textLanguage?.lessonname}
                   status={status}
                   isNext={isNext}
-                  ctaLabel={isNext ? upNextCtaLabel : undefined}
+                  ctaLabel={isNext ? t(plan.upNextCtaKey) : undefined}
                   steps={steps}
                   unsynced={lessonQuizUnsyncedFor(item.lessonid)}
                   onPress={() => handleItemPress(item)}
@@ -542,7 +416,7 @@ export default function LevelSelectionScreen() {
             }}
             keyExtractor={KeyExtractorHelper}
           />
-          {nextStep && (
+          {nextStep && footer && (
             <View
               style={{
                 paddingHorizontal: theme.layouts.pageHorizontalPadding,
@@ -552,11 +426,7 @@ export default function LevelSelectionScreen() {
                 borderTopColor: theme.colors.divider,
               }}>
               <AppButton
-                label={
-                  nextStep.kind === 'moduleQuiz'
-                    ? t(MODULE_QUIZ_KEYS.footer)
-                    : footerCtaLabel
-                }
+                label={t(footer.key, footer.params)}
                 fullWidth
                 onPress={() =>
                   nextStep.kind === 'moduleQuiz'
@@ -571,17 +441,115 @@ export default function LevelSelectionScreen() {
     );
   }
 
-  const renderItemSeparator = () => <SizedBox.Large height />;
+  // Kids Level Detail: the module's name and how far the learner is, then a
+  // house card for each lesson, the module quiz as a last card, and the one
+  // button that starts what comes next.
+  const kidsHeader = (
+    // As wide as the row of cards under it.
+    <View
+      style={{
+        width: '100%',
+        padding: theme.layouts.large,
+        gap: theme.layouts.small,
+      }}>
+      {!!headerUnit?.levelname && (
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontFamily: screenTitleType.fontFamily,
+            fontSize: screenTitleType.fontSize,
+            lineHeight: screenTitleType.lineHeight,
+            color: theme.colors.onSurface,
+          }}>
+          {headerUnit.levelname}
+        </Text>
+      )}
+      {!!headerUnit?.leveldescription && (
+        <Text
+          style={{
+            fontFamily: bodyType.fontFamily,
+            fontSize: bodyType.fontSize,
+            lineHeight: bodyType.lineHeight,
+            color: theme.colors.onSurface,
+          }}>
+          {headerUnit.leveldescription}
+        </Text>
+      )}
+      {!lessonsKnown ? (
+        <View testID="level-lessons-loading" style={{ paddingVertical: 8 }}>
+          <ActivityIndicator size="small" color={theme.colors.primary} />
+        </View>
+      ) : (
+        // A module with no lessons has no count: never "0 of 0".
+        plan.lessons.length > 0 && (
+          <View style={{ gap: theme.layouts.small }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                gap: theme.layouts.small,
+              }}>
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: bodyFontSemi,
+                  fontSize: uiBodyType.fontSize,
+                  lineHeight: uiBodyType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {t(
+                  certificateOnLevel(awardsOverview, { levelId })
+                    ? 'screen.level.progressWithCertificate'
+                    : 'screen.library.lessonsProgress',
+                  { done: doneCount, total: plan.lessons.length },
+                )}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: bodyFontSemi,
+                  fontSize: uiBodyType.fontSize,
+                  lineHeight: uiBodyType.lineHeight,
+                  color: theme.colors.onSurface,
+                }}>
+                {`${levelProgress}%`}
+              </Text>
+            </View>
+            <ProgressBar progress={levelProgress / 100} height={10} />
+          </View>
+        )
+      )}
+    </View>
+  );
 
-  const renderItem = ({ item, index }: { item: Lesson; index: number }) => {
-    const imageIndex = index % UnitCardColors.length;
+  const renderKidsQuiz = () => {
+    if (!quizRow || !lessonsKnown) return null;
+    const chip = t(MODULE_QUIZ_KEYS.chip);
+    const count = t(quizRow.countText.key, quizRow.countText.params);
+    const cta = quizRow.ctaKey ? t(quizRow.ctaKey) : undefined;
+    const statusLine = t(quizRow.statusLine.key, quizRow.statusLine.params);
     return (
       <ProgressCard
-        themeIndex={imageIndex}
-        title={item.lessonname}
-        description={item.lessondescription}
-        progress={item.progress}
-        onPress={() => handleItemPress(item)}
+        themeIndex={plan.lessons.length % ProgressCardColors.length}
+        image={DashboardCardColors[1].image}
+        eyebrow={chip}
+        title={count}
+        description=""
+        status={quizRow.status}
+        statusText={statusLine}
+        isNext={quizRow.isNext}
+        ctaLabel={cta}
+        unsynced={quizRow.unsynced}
+        onPress={handleModuleQuizPress}
+        testID="module-quiz-row"
+        accessibilityLabel={cardLabel(
+          chip,
+          count,
+          quizRow.speakCta ? cta : undefined,
+          statusLine,
+        )}
+        accessibilityHint={
+          quizRow.isNext ? t('screen.level.upNextHint') : undefined
+        }
       />
     );
   };
@@ -596,12 +564,60 @@ export default function LevelSelectionScreen() {
           width: '100%',
         }}
         numColumns={numOfColumn}
-        data={lessons}
-        ListHeaderComponent={renderItemSeparator}
-        renderItem={renderItem}
+        data={plan.lessons}
+        ListHeaderComponent={kidsHeader}
+        ListFooterComponent={renderKidsQuiz()}
+        renderItem={({
+          item: { lesson: item, status, steps, isNext },
+          index,
+        }) => {
+          const chip = t('screen.level.lessonChip', {
+            n: item.lessonorder ?? '·',
+          });
+          const statusText = t(`screen.level.lessonRowStatus.${status}`);
+          const cta = isNext ? t(plan.upNextCtaKey) : undefined;
+          return (
+            <ProgressCard
+              themeIndex={index % ProgressCardColors.length}
+              eyebrow={chip}
+              title={item.lessonname}
+              titleLanguage={item.textLanguage?.lessonname}
+              description={item.lessondescription}
+              descriptionLanguage={item.textLanguage?.lessondescription}
+              status={status}
+              statusText={statusText}
+              steps={steps}
+              isNext={isNext}
+              ctaLabel={cta}
+              unsynced={lessonQuizUnsyncedFor(item.lessonid)}
+              onPress={() => handleItemPress(item)}
+              testID={`lesson-row-${item.lessonid}`}
+              accessibilityLabel={cardLabel(
+                chip,
+                item.lessonname,
+                cta ?? statusText,
+                describeSteps(steps, t),
+                item.lessondescription,
+              )}
+              accessibilityHint={
+                isNext ? t('screen.level.upNextHint') : undefined
+              }
+            />
+          );
+        }}
         keyExtractor={KeyExtractorHelper}
         showsVerticalScrollIndicator={false}
       />
+      {nextStep && footer && (
+        <KidsFooter
+          label={t(footer.key, footer.params)}
+          onPress={() =>
+            nextStep.kind === 'moduleQuiz'
+              ? handleModuleQuizPress()
+              : upNext && handleItemPress(upNext)
+          }
+        />
+      )}
     </LayoutScrollView>
   );
 }

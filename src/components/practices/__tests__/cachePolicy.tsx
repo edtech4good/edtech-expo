@@ -87,6 +87,7 @@ check('a picture option of a drag-and-drop question goes through it', () => {
 // answer content: lesson, module and curriculum cards, the result popup's art.
 const SCREEN_ART = new Set([
   'src/screens/LevelSelection/LevelSelectionScreen.tsx',
+  'src/screens/LessonSelection/components/LessonItem.tsx',
   'src/screens/Practice/Components/ResultPopUp.tsx',
   'src/components/ui/LessonStepRow.tsx',
   'src/components/ui/ContinueLearningRow.tsx',

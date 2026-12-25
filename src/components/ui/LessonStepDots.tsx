@@ -4,26 +4,13 @@ import { useTheme } from 'styled-components/native';
 import { useFont } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
+import StatusIcon from './StatusIcon';
+import { toStepInfo } from './stepInfo';
+import type { StepInfo, StepInput, StepState } from './stepInfo';
 
-export type StepState = 'done' | 'current' | 'todo';
-
-/**
- * v2.1: a lesson can hold more than one item per type (e.g. two Practice
- * sets). `done`/`total` let the dot's label show progress ("Practice
- * 1/2"); `total` defaults to 1, and the count is only shown when it's
- * greater than 1 (a plain "1/1" would be noise). `state` still drives the
- * dot fill/label color and is derived from the items of that type: done
- * when every item is done, current if any item has been started.
- */
-export interface StepInfo {
-  state: StepState;
-  done?: number;
-  total?: number;
-}
-
-/** Either a bare state (the pre-v2.1 shape, still used by the level screen's
- * coarse `approximateSteps` estimate) or a full `StepInfo` with counts. */
-export type StepInput = StepState | StepInfo;
+// Re-exported so that '@/components/ui' goes on offering them from here.
+export { toStepInfo };
+export type { StepInfo, StepInput, StepState };
 
 export interface LessonStepDotsProps {
   steps: { learning: StepInput; practice: StepInput; quiz: StepInput };
@@ -35,6 +22,16 @@ export interface LessonStepDotsProps {
    * When true (default), render as a standalone accessible progressbar for dev gallery/other use.
    */
   standalone?: boolean;
+  /**
+   * Draw each state as its status icon (tick, half ring, empty ring), so
+   * done and in-progress differ by shape and not by colour alone. `dotSize`
+   * is then the icon's size.
+   */
+  marks?: boolean;
+  /** One colour for every label, in place of the colour by state. */
+  labelColor?: string;
+  /** Size and line height of the labels, in place of the 12/13 micro size. */
+  labelType?: { fontSize: number; lineHeight: number };
 }
 
 // screen.lesson.{learningTitle,practiceTitle,quizTitle} already exist in
@@ -51,13 +48,6 @@ const STEP_I18N_KEYS: Record<keyof LessonStepDotsProps['steps'], string> = {
   practice: 'screen.lesson.practiceTitle',
   quiz: 'screen.lesson.quizTitle',
 };
-
-// Exported for reuse by LevelSelectionScreen, which needs the same
-// bare-state/full-StepInfo normalization to derive a lesson's status.
-export function toStepInfo(input: StepInput): Required<StepInfo> {
-  if (typeof input === 'string') return { state: input, done: 0, total: 1 };
-  return { state: input.state, done: input.done ?? 0, total: input.total ?? 1 };
-}
 
 /**
  * F-05: Build an accessible text description of step states for screen readers.
@@ -91,6 +81,9 @@ export default function LessonStepDots({
   showLabels = true,
   dotSize = 8,
   standalone = true,
+  marks = false,
+  labelColor,
+  labelType,
 }: LessonStepDotsProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -158,25 +151,33 @@ export default function LessonStepDots({
           <View
             key={step}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <View
-              style={[
-                {
-                  width: dotSize,
-                  height: dotSize,
-                  borderRadius: dotSize / 2,
-                },
-                dotStyleFor(state),
-              ]}
-            />
+            {marks ? (
+              <StatusIcon
+                status={state === 'current' ? 'inProgress' : state}
+                size={dotSize}
+                testID={`step-mark-${step}-${state}`}
+              />
+            ) : (
+              <View
+                style={[
+                  {
+                    width: dotSize,
+                    height: dotSize,
+                    borderRadius: dotSize / 2,
+                  },
+                  dotStyleFor(state),
+                ]}
+              />
+            )}
             {showLabels && (
               // Handoff v2 §7: step-dot labels moved from mono 8px to Plus
               // Jakarta 12px (U-19's 12pt floor has no exceptions anymore).
               <Text
                 style={{
                   fontFamily: labelFontFamilyFor(state),
-                  fontSize: labelFontSize,
-                  lineHeight: labelLineHeight,
-                  color: labelColorFor(state),
+                  fontSize: labelType?.fontSize ?? labelFontSize,
+                  lineHeight: labelType?.lineHeight ?? labelLineHeight,
+                  color: labelColor ?? labelColorFor(state),
                 }}>
                 {label}
               </Text>

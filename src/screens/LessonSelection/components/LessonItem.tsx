@@ -1,141 +1,146 @@
-import { Images } from '@/assets';
-import {
-  BaseButton,
-  Expanded,
-  H4,
-  H5,
-  H6,
-  Row,
-  SH3,
-  SizedBox,
-} from '@/components';
-import { useBreakpoint } from '@/services';
-import _ from 'lodash';
-import { Image, useWindowDimensions } from 'react-native';
+import { Image, ImageProps } from 'expo-image';
+import { Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
+import BaseButton from '@/components/buttons/BaseButton';
+import { cardLabel } from '@/components/cardLabel';
+import useKidsGrid from '@/components/useKidsGrid';
+import { CardPill, CardStatus, NEXT_CARD_BORDER } from '@/components/ProgressCard';
+import {
+  ClipboardCheckIcon,
+  InfoIcon,
+  PencilIcon,
+  PlayDiscOverlay,
+} from '@/components/ui/LessonStepRow';
+import {
+  DECORATIVE_IMAGE,
+  HIDE_FROM_SCREEN_READERS,
+} from '@/components/ui/a11yHidden';
+import { useTypeRole } from '@/services';
+import type { ActivityType, PlannedStep } from '../lessonPlan';
+
+/** Which card colour each group of activities has. */
+const TINT: Record<ActivityType, number> = {
+  learning: 0,
+  practice: 1,
+  quiz: 4,
+};
+const WELL_WIDTH = 96;
+const WELL_HEIGHT = 72;
+const ICON_SIZE = 32;
 
 export interface LessonItemProps {
-  title: string;
-  description: string;
-  onPress?: () => void;
-  /** Not openable (an item type this build cannot render): no press, announced as disabled. */
-  disabled?: boolean;
+  step: PlannedStep;
+  /** The lesson's picture, for a learning item. */
+  picture?: ImageProps['source'];
+  /** Said after the label of the next step. */
+  upNextHint: string;
+  onPress: () => void;
 }
 
-// The preview art carries a play button, so the art of an item that cannot
-// play is dimmed. The title and the notice stay at full contrast: dimming the
-// whole card put the notice at about 2:1.
-const ARTWORK_DISABLED_STYLE = { opacity: 0.4 } as const;
-
+/**
+ * One activity on the kids lesson screen: a picture well beside its name, its
+ * question count and its status. An item this build cannot play shows its
+ * notice and cannot be opened.
+ */
 export default function LessonItem({
-  title,
-  description,
-  onPress = () => undefined,
-  disabled = false,
+  step,
+  picture,
+  upNextHint,
+  onPress,
 }: LessonItemProps) {
   const theme = useTheme();
-
-  const { width } = useWindowDimensions();
-  const itemType = useBreakpoint({
-    mobile: 'mobile',
-    phablet: 'phablet',
-    desktop: 'desktop',
-    tablet: 'tablet',
-  });
-
-  const renderMobileItem = () => {
-    console.log('rending mobile');
-    return (
-      <BaseButton
-        onPress={disabled ? undefined : onPress}
-        disabled={disabled}
-        accessibilityState={disabled ? { disabled: true } : undefined}
-        backgroundColor={theme.colors.cards[0].primary}
-        borderRadius={16}
-        paddingHorizontal={theme.layouts.large}
-        paddingVertical={theme.layouts.large}
-        style={{
-          flexDirection: 'row',
-          width: width - theme.layouts.large * 2,
-          // marginLeft: theme.layouts.large,
-          marginRight: theme.layouts.large,
-          marginBottom: theme.layouts.large,
-        }}>
-        <Row style={disabled ? ARTWORK_DISABLED_STYLE : undefined}>
-          <Image
-            source={Images.LessonPreview}
-            resizeMethod="resize"
-            resizeMode="contain"
-            style={{ width: 195, height: 195, backgroundColor: 'red' }}
-          />
-        </Row>
-        <SizedBox.Large width />
-        <Expanded justifyContent="center">
-          <H6 fontWeight="bold" color={theme.colors.onSurface}>
-            {title}
-          </H6>
-          <SH3
-            color={
-              disabled ? theme.colors.onSurface : theme.colors.onSurfaceVariant
-            }>
-            {description}
-          </SH3>
-        </Expanded>
-        {/* <SizedBox.Large height /> */}
-      </BaseButton>
-    );
-  };
-
-  const renderDefaultItem = () => {
-    return (
-      <BaseButton
-        onPress={disabled ? undefined : onPress}
-        disabled={disabled}
-        accessibilityState={disabled ? { disabled: true } : undefined}
-        backgroundColor={theme.colors.cards[0].primary}
-        borderRadius={16}
-        paddingHorizontal={theme.layouts.large}
-        paddingVertical={theme.layouts.large}
-        style={{
-          flexDirection: 'column',
-          marginRight: theme.layouts.large,
-          marginBottom: theme.layouts.large,
-        }}>
-        <Row style={disabled ? ARTWORK_DISABLED_STYLE : undefined}>
-          <Image
-            source={Images.LessonPreview}
-            resizeMethod="resize"
-            resizeMode="contain"
-            style={{ width: 195, height: 195 }}
-          />
-        </Row>
-        <SizedBox.Large height />
-        <SizedBox.Large height />
-        <H6
-          color={theme.colors.onSurface}
-          fontWeight="bold"
-          style={{ width: 195 }}>
-          {title}
-        </H6>
-        <SH3
-          color={
-            disabled ? theme.colors.onSurface : theme.colors.onSurfaceVariant
-          }>
-          {description}
-        </SH3>
-        <SizedBox.Large height />
-      </BaseButton>
-    );
-  };
+  const gap = theme.layouts.large;
+  const { cardWidth } = useKidsGrid('progress');
+  const nameType = useTypeRole('cardTitle', step.nameLanguage);
+  const countType = useTypeRole('body');
+  const tint = theme.colors.cards[TINT[step.type]];
+  const { unsupported, isNext } = step;
 
   return (
-    <>
-      {itemType === 'mobile' && renderMobileItem()}
-      {itemType === 'phablet' && renderDefaultItem()}
-      {itemType === 'tablet' && renderDefaultItem()}
-      {itemType === 'desktop' && renderDefaultItem()}
-    </>
+    <BaseButton
+      testID={`activity-row-${step.type}-${step.id}`}
+      onPress={unsupported ? undefined : onPress}
+      disabled={unsupported}
+      accessibilityRole="button"
+      accessibilityState={unsupported ? { disabled: true } : undefined}
+      accessibilityLabel={step.spokenAs(cardLabel(step.name, step.countText))}
+      accessibilityHint={isNext ? upNextHint : undefined}
+      backgroundColor={tint.light}
+      borderRadius={theme.radii.card}
+      justifyContent="flex-start"
+      // Props, not `padding` in style: the button sets the two axes itself,
+      // and on native a named side wins over the general `padding`.
+      paddingHorizontal={theme.layouts.medium}
+      paddingVertical={theme.layouts.medium}
+      style={{
+        flexDirection: 'row',
+        width: cardWidth,
+        marginLeft: gap,
+        marginBottom: gap,
+        borderWidth: isNext ? NEXT_CARD_BORDER : 0,
+        borderColor: theme.colors.primary,
+      }}>
+      <View
+        {...HIDE_FROM_SCREEN_READERS}
+        style={{
+          width: WELL_WIDTH,
+          height: WELL_HEIGHT,
+          borderRadius: theme.radii.media,
+          overflow: 'hidden',
+          backgroundColor: tint.primary,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: theme.layouts.medium,
+        }}>
+        {unsupported ? (
+          <InfoIcon size={ICON_SIZE} color={theme.colors.onSurface} />
+        ) : step.type === 'learning' ? (
+          <>
+            {picture && (
+              <Image
+                {...DECORATIVE_IMAGE}
+                source={picture}
+                style={{ width: '100%', height: '100%' }}
+                contentFit="cover"
+              />
+            )}
+            <PlayDiscOverlay />
+          </>
+        ) : step.type === 'practice' ? (
+          <PencilIcon size={ICON_SIZE} color={theme.colors.onSurface} />
+        ) : (
+          <ClipboardCheckIcon size={ICON_SIZE} color={theme.colors.onSurface} />
+        )}
+      </View>
+      <View style={{ flex: 1, gap: theme.layouts.tiny }}>
+        <Text
+          style={{
+            fontFamily: nameType.fontFamily,
+            fontSize: nameType.fontSize,
+            lineHeight: nameType.lineHeight,
+            color: theme.colors.onSurface,
+          }}>
+          {step.name}
+        </Text>
+        {step.countText && (
+          <Text
+            style={{
+              fontFamily: countType.fontFamily,
+              fontSize: countType.fontSize,
+              lineHeight: countType.lineHeight,
+              color: theme.colors.onSurface,
+            }}>
+            {step.countText}
+          </Text>
+        )}
+        <CardStatus
+          status={unsupported ? undefined : step.status}
+          text={step.statusText}
+          isNext={isNext}
+          unsynced={step.unsynced}
+        />
+        {step.ctaLabel && <CardPill label={step.ctaLabel} />}
+      </View>
+    </BaseButton>
   );
-  // if (!_.isEmpty(itemToRender)) return itemToRender();
-  // return <SizedBox width={16} height={16} backgroundColor="green" />;
 }
