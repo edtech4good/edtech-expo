@@ -120,16 +120,34 @@ const AT_TABLET: Record<string, string[]> = {
   ordering: ['minHeight:81', 'fontSize:18', 'lineHeight:30'],
 };
 
+/**
+ * The texts drawn without a line height, so with none to check, by testID or
+ * else by their words. Any other text without one turns the check red.
+ */
+const NO_LINE_HEIGHT: Record<string, string[]> = {
+  // The answers of multiple choice, text (templates 1 and 3).
+  option: ['ពាក្យ'],
+  // The strip's button and its hidden announcement.
+  strip: ['screen.practice.showAnswerButton', 'announcer-region'],
+  // The position number on a picture.
+  imageTile: ['1'],
+};
+
 function draw(name: string, scale: number) {
   const r = render(h(KitScaleContext.Provider, { value: scale }, PIECES[name]()));
   const sizes = sheet(r);
-  const lines: Array<[number, number]> = r.root
+  const texts = r.root
     .findAll((x: any) => x.type === RN.Text)
-    .map((x: any) => RN.StyleSheet.flatten(x.props.style) ?? {})
-    .filter((s: any) => s.fontSize !== undefined && s.lineHeight !== undefined)
-    .map((s: any) => [s.fontSize, s.lineHeight]);
+    .map((x: any) => {
+      const words = [x.props.children].flat().filter((c: unknown) => typeof c === 'string' || typeof c === 'number').join('');
+      return { name: x.props.testID ?? words, style: RN.StyleSheet.flatten(x.props.style) ?? {} };
+    });
+  const lines: Array<[number, number]> = texts
+    .filter(t => t.style.fontSize !== undefined && t.style.lineHeight !== undefined)
+    .map(t => [t.style.fontSize, t.style.lineHeight]);
+  const without: string[] = texts.filter(t => t.style.lineHeight === undefined).map(t => t.name);
   r.unmount();
-  return { sizes, lines };
+  return { sizes, lines, without };
 }
 
 state.language = 'km';
@@ -150,7 +168,9 @@ check('at 1.35 every piece grows', () => {
 check('Khmer line height is at least 1.5 times the text, at every scale', () => {
   for (const name of Object.keys(PIECES)) {
     for (const scale of [1, 1.2, 1.35]) {
-      for (const [size, line] of draw(name, scale).lines) {
+      const { lines, without } = draw(name, scale);
+      assert.deepEqual(without, NO_LINE_HEIGHT[name] ?? [], `${name} at ${scale}: texts without a line height`);
+      for (const [size, line] of lines) {
         assert.ok(line / size >= 1.5, `${name} at ${scale}: ${size}/${line}`);
       }
     }
