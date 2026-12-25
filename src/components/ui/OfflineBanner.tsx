@@ -1,4 +1,4 @@
-import { useDesign, useFont } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import hexAlpha from '@/utils/hexAlpha';
@@ -71,15 +71,17 @@ export default function OfflineBanner({
   const theme = useTheme();
   const { isCorporate } = useDesign();
   const fontFamily = useFont('semi', 'body');
+  const captionType = useTypeRole('caption');
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   // Corporate keeps its own sizes: Khmer 13 (line height 20), English 12 with
   // its natural (undefined) line height, which is what produces the one-line
-  // 36pt look.
-  // Kids: 14 on 20 in English, 14 on 24 in Khmer (room for the diacritics).
-  // These are literals rather than useTypeRole('caption'), whose kids tokens
-  // are 12/16 English and 13/22 Khmer, below this floor.
-  const fontSize = isCorporate ? (isKhmer ? 13 : 12) : 14;
-  const lineHeight = isCorporate ? (isKhmer ? 20 : undefined) : isKhmer ? 24 : 20;
+  // 36pt look. Kids take the caption role of their type scale.
+  const fontSize = isCorporate ? (isKhmer ? 13 : 12) : captionType.fontSize;
+  const lineHeight = isCorporate
+    ? isKhmer
+      ? 20
+      : undefined
+    : captionType.lineHeight;
   const { t } = useTranslation();
   const text = message ?? t('offline.banner');
 

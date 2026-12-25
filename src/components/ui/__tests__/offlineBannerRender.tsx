@@ -24,6 +24,15 @@ import React from 'react';
 import { act, assert, check, done, h, hostWithText, render, services, state } from './a11yHarness';
 import type { ReactTestRenderer } from './a11yHarness';
 
+// The kids banner takes its text size from useTypeRole('caption'); this stand-in
+// returns whatever the test sets, and records which roles were asked for.
+const captionCalls: string[] = [];
+services.useTypeRole = (role: string) => {
+  captionCalls.push(role);
+  return state.captionType;
+};
+state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 14, lineHeight: 20 };
+
 const unmount = (r: ReactTestRenderer) => act(() => r.unmount());
 const Banner = () => require('../OfflineBanner').default;
 const { resetOfflineAnnouncement } = require('../offlineAnnouncement');
@@ -191,20 +200,29 @@ check('kids: offline the frame publishes the measured height, and a new onLayout
   act(() => content.props.onLayout({ nativeEvent: { layout: { height: 52 } } }));
   assert.equal(published(r), 52);
 });
-check('kids: the text is 14 on 20 in English and 14 on 24 in Khmer', () => {
+check('kids: the text size and line height come from useTypeRole(caption), in each language and width', () => {
   fresh('android');
+  captionCalls.length = 0;
+  state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 14, lineHeight: 20 };
   const en = render(h(Banner(), { visible: true }));
   assert.equal(fontOf(en).fontSize, 14);
   assert.equal(fontOf(en).lineHeight, 20);
   state.language = 'km';
+  state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 14, lineHeight: 24 };
   const km = render(h(Banner(), { visible: true }));
   assert.equal(fontOf(km).fontSize, 14);
   assert.equal(fontOf(km).lineHeight, 24);
+  state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 16, lineHeight: 28 };
+  const tablet = render(h(Banner(), { visible: true }));
+  assert.equal(fontOf(tablet).fontSize, 16);
+  assert.equal(fontOf(tablet).lineHeight, 28);
   state.language = 'en';
+  assert.ok(captionCalls.length > 0 && captionCalls.every(role => role === 'caption'), 'asked for roles: ' + captionCalls.join(','));
 });
-check('corporate text size is unchanged: 12 with no line height in English, 13 on 20 in Khmer', () => {
+check('corporate text size is unchanged (12 with no line height in English, 13 on 20 in Khmer) whatever the caption role says', () => {
   state.isCorporate = true;
   fresh('android');
+  state.captionType = { fontFamily: 'NotoSansKhmer', fontSize: 16, lineHeight: 28 };
   const en = render(h(Banner(), { visible: true }));
   assert.equal(fontOf(en).fontSize, 12);
   assert.equal(fontOf(en).lineHeight, undefined);
@@ -215,6 +233,7 @@ check('corporate text size is unchanged: 12 with no line height in English, 13 o
   state.language = 'en';
   state.isCorporate = false;
 });
+
 
 state.isCorporate = true;
 
