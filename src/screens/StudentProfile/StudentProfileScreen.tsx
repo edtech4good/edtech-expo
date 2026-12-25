@@ -1,23 +1,18 @@
 import {
   Chip,
-  Column,
   Container,
   DefaultBackgroundImage,
-  Divider,
   EyebrowText,
-  Expanded,
-  H4,
-  H5,
   LayoutScrollView,
-  Row,
   SizedBox,
   StudentProfileCard,
 } from '@/components';
-import { useAuth, useDesign, useFont } from '@/services';
+import { cardLabel } from '@/components/cardLabel';
+import { useAuth, useDesign, useFont, useTypeRole } from '@/services';
 import { useNavigation } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
@@ -52,12 +47,85 @@ function ProfileDetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+// Kids detail group: a heading, then one stop per row for a screen reader.
+// The label sits above the value on a phone and beside it on a tablet.
+function KidsDetailGroup({
+  title,
+  rows,
+  isWide,
+}: {
+  title: string;
+  rows: Array<[label: string, value: string]>;
+  isWide: boolean;
+}) {
+  const theme = useTheme();
+  const titleType = useTypeRole('cardTitle');
+  const bodyType = useTypeRole('body');
+  const valueFont = useFont('semi', 'body');
+  const text = {
+    fontSize: bodyType.fontSize,
+    lineHeight: bodyType.lineHeight,
+  };
+
+  return (
+    <View style={{ gap: theme.layouts.medium }}>
+      <Text
+        accessibilityRole="header"
+        style={{
+          fontFamily: titleType.fontFamily,
+          fontSize: titleType.fontSize,
+          lineHeight: titleType.lineHeight,
+          color: theme.colors.onSurface,
+          paddingBottom: theme.layouts.small,
+          borderBottomWidth: theme.layouts.divider,
+          borderBottomColor: theme.colors.divider,
+        }}>
+        {title}
+      </Text>
+      {rows.map(([label, value]) => (
+        <View
+          key={label}
+          accessible
+          accessibilityLabel={cardLabel(label, value)}
+          style={{
+            flexDirection: isWide ? 'row' : 'column',
+            gap: isWide ? theme.layouts.large : 0,
+          }}>
+          <Text
+            style={[
+              text,
+              {
+                flex: isWide ? 1 : undefined,
+                fontFamily: bodyType.fontFamily,
+                color: theme.colors.onSurfaceVariant,
+              },
+            ]}>
+            {label}
+          </Text>
+          <Text
+            style={[
+              text,
+              {
+                flex: isWide ? 2 : undefined,
+                fontFamily: valueFont,
+                color: theme.colors.onSurface,
+              },
+            ]}>
+            {value}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export default function StudentProfileScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
   const displayFont = useFont('bold', 'display');
   const navigation = useNavigation();
+  const { width } = useWindowDimensions();
 
   const { profile } = useAuth();
 
@@ -171,100 +239,62 @@ export default function StudentProfileScreen() {
     );
   }
 
+  const isWide = width >= theme.breakpoints.DEFAULT_MIN_WIDTH;
+  const missing = t('screen.profile.n/a');
   return (
-    <LayoutScrollView backgroundColor={theme.colors.surface}>
+    <LayoutScrollView backgroundColor={theme.colors.surface} useScroll>
       <DefaultBackgroundImage />
-      <Container
-        backgroundColor="transparent"
-        paddingLeft={theme.fontSizes.h5}
-        paddingBottom={theme.fontSizes.h5}
-        paddingRight={theme.fontSizes.h5}
-        paddingTop={theme.fontSizes.h5}>
-        <Row>
-          <StudentProfileCard />
-          <SizedBox width={theme.fontSizes.h5} />
-          <Expanded
-            paddingLeft={theme.layouts.large}
-            paddingRight={theme.layouts.large}>
-            <H4 fontWeight="semi" alignSelf="flex-start">
-              {t('screen.profile.personalDetailTitle')}
-            </H4>
-            <Divider height={theme.layouts.large} />
-            <Row>
-              <Expanded>
-                <H5
-                  alignSelf="flex-start"
-                  textAlign="left"
-                  color={theme.colors.onSurfaceVariant}>
-                  {t('screen.profile.firstNameLabel')}
-                </H5>
-                <SizedBox.Large height />
-                <H5
-                  alignSelf="flex-start"
-                  textAlign="left"
-                  color={theme.colors.onSurfaceVariant}>
-                  {t('screen.profile.lastNameLabel')}
-                </H5>
-                <SizedBox.Large height />
-                <H5
-                  alignSelf="flex-start"
-                  textAlign="left"
-                  color={theme.colors.onSurfaceVariant}>
-                  {t('screen.profile.dateOfBirthLabel')}
-                </H5>
-              </Expanded>
-              <Expanded flex={2}>
-                <H5
-                  fontWeight="bold"
-                  alignSelf="flex-start"
-                  color={theme.colors.onSurfaceVariant}>
-                  {profile?.studentfirstname}
-                </H5>
-                <SizedBox.Large height />
-                <H5
-                  fontWeight="bold"
-                  alignSelf="flex-start"
-                  color={theme.colors.onSurfaceVariant}>
-                  {profile?.studentlastname}
-                </H5>
-                <SizedBox.Large height />
-                <H5
-                  fontWeight="bold"
-                  alignSelf="flex-start"
-                  color={theme.colors.onSurfaceVariant}>
-                  {dateOfBirthText(
-                    profile?.dateofbirth,
-                    t('screen.profile.n/a'),
-                  )}
-                </H5>
-              </Expanded>
-            </Row>
-            <SizedBox.Large height />
-            <H4 fontWeight="semi" alignSelf="flex-start">
-              {t('screen.profile.contactDetailTitle')}
-            </H4>
-            <Divider height={theme.layouts.large} />
-            <Row>
-              <Expanded>
-                <H5
-                  alignSelf="flex-start"
-                  textAlign="left"
-                  color={theme.colors.onSurfaceVariant}>
-                  {t('screen.profile.mobileNumberLabel')}
-                </H5>
-              </Expanded>
-              <Expanded flex={2}>
-                <H5
-                  fontWeight="semi"
-                  alignSelf="flex-start"
-                  color={theme.colors.onSurfaceVariant}>
-                  {profile?.contact || t('screen.profile.n/a')}
-                </H5>
-              </Expanded>
-            </Row>
-          </Expanded>
-        </Row>
-      </Container>
+      <View
+        style={{
+          flexGrow: 1,
+          alignSelf: 'stretch',
+          flexDirection: isWide ? 'row' : 'column',
+          alignItems: isWide ? 'flex-start' : 'stretch',
+          gap: theme.layouts.large,
+          padding: theme.layouts.large,
+        }}>
+        <StudentProfileCard fullWidth={!isWide} />
+        {/* On white, so the text never sits on the scenery. */}
+        <View
+          style={{
+            flex: isWide ? 1 : undefined,
+            gap: theme.layouts.xlarge,
+            padding: theme.layouts.large,
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.divider,
+            borderWidth: theme.layouts.divider,
+            borderRadius: theme.layouts.defaultRadius,
+          }}>
+          <KidsDetailGroup
+            title={t('screen.profile.personalDetailTitle')}
+            isWide={isWide}
+            rows={[
+              [
+                t('screen.profile.firstNameLabel'),
+                profile?.studentfirstname || missing,
+              ],
+              [
+                t('screen.profile.lastNameLabel'),
+                profile?.studentlastname || missing,
+              ],
+              [
+                t('screen.profile.dateOfBirthLabel'),
+                dateOfBirthText(profile?.dateofbirth, missing),
+              ],
+            ]}
+          />
+          <KidsDetailGroup
+            title={t('screen.profile.contactDetailTitle')}
+            isWide={isWide}
+            rows={[
+              [
+                t('screen.profile.mobileNumberLabel'),
+                profile?.contact || missing,
+              ],
+            ]}
+          />
+        </View>
+      </View>
     </LayoutScrollView>
   );
 }

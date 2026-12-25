@@ -48,6 +48,7 @@ const extra: Record<string, unknown> = {
       ...(isCorporate ? corporateTokens : kidsTokens),
       layouts: { pageHorizontalPadding: 20, pageVerticalPadding: 20, large: 24 },
       fontSizes: { h5: 20 },
+      breakpoints: { DEFAULT_MIN_WIDTH: 768 },
     }),
   },
   '@/components': components,
@@ -63,6 +64,7 @@ anyModule._load = function (request: string, ...rest: unknown[]) {
       useAuth: () => ({ profile }),
       useDesign: () => ({ isCorporate }),
       useFont: () => 'NotoSansKhmer',
+      useTypeRole: () => ({ fontFamily: 'NotoSansKhmer', fontSize: 16, lineHeight: 28 }),
     };
   if (request in extra) return extra[request];
   return load.call(this, request, ...rest);

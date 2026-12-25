@@ -54,7 +54,7 @@ export default function ResultPopUp({
       isCorrect
         ? t('screen.practice.correctTitle')
         : t('screen.practice.incorrectTitle'),
-    [isCorrect],
+    [isCorrect, t],
   );
 
   const description = useMemo(
@@ -72,12 +72,12 @@ export default function ResultPopUp({
       showAnswer
         ? t('screen.practice.showAnswerButton')
         : t('screen.practice.incorrectButton'),
-    [isCorrect],
+    [isCorrect, t],
   );
 
   const displayButtonText = useMemo(
     () => (isCorrect ? t('screen.practice.correctButton') : buttonText),
-    [buttonText, isCorrect],
+    [buttonText, isCorrect, t],
   );
 
   return (
@@ -91,8 +91,9 @@ export default function ResultPopUp({
         backgroundColor: theme.colors.surface,
         justifyContent: 'center',
         alignItems: 'center',
-        width: windowWidth / 3,
-        minWidth: 356,
+        ...(isCorporate
+          ? { width: windowWidth / 3, minWidth: 356 }
+          : { width: '90%' as const, alignSelf: 'center' as const }),
         maxWidth: 500,
       }}>
       <H3 fontWeight="semi" color={theme.colors.primary}>

@@ -23,7 +23,9 @@ const ModalWrapper = styled.View`
   align-items: center;
   flex-direction: column;
   min-height: 320px;
-  min-width: 528px;
+  width: 90%;
+  max-width: 528px;
+  align-self: center;
 `;
 
 interface Props {
@@ -92,16 +94,24 @@ export default forwardRef<ModalHandler, Props>(function GenericModal(
         </Row>
       );
     }
+    // Side by side; the second button takes its own line when the two texts
+    // do not fit one.
+    const half = { flexGrow: 1, flexShrink: 1, minWidth: 120 };
     return (
-      <Row>
-        <Expanded>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignSelf: 'stretch',
+          gap: theme.layouts.large,
+        }}>
+        <View style={half}>
           <OutlineButton onPress={onCancel}>{t('button.no')}</OutlineButton>
-        </Expanded>
-        <SizedBox.Large width />
-        <Expanded>
+        </View>
+        <View style={half}>
           <FilledButton onPress={onConfirm}>{t('button.yes')}</FilledButton>
-        </Expanded>
-      </Row>
+        </View>
+      </View>
     );
   };
 
