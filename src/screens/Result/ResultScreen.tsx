@@ -7,18 +7,26 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import _ from 'lodash';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'react-native';
+import { Image, useWindowDimensions } from 'react-native';
+import { useTheme } from 'styled-components/native';
 
 import CorporateResult from './CorporateResult';
 import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
 
-/** Height of the kids picture; smaller on a short (sideways phone) window. */
+/**
+ * Height of the kids picture: beside the card in a short window, and smaller
+ * when stacked in a window too low for the full size and Finish.
+ */
 const PICTURE_SIZE = 160;
 const PICTURE_SIZE_COMPACT = 112;
+const PICTURE_SIZE_LOW = 96;
+const LOW_HEIGHT = 800;
 
 export default function ResultScreen() {
   const { isCorporate } = useDesign();
+  const theme = useTheme();
+  const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const { course, unit, lesson } = useSelection();
@@ -89,8 +97,14 @@ export default function ResultScreen() {
       {...shared}
       metaLanguage={hasKhmerName ? 'km' : undefined}
       scenery={<DefaultBackgroundImage />}
+      // cards[1] is lavender here; cards[4] is the pale aqua.
+      passFill={theme.colors.cards[4].primary}
       illustration={compact => {
-        const size = compact ? PICTURE_SIZE_COMPACT : PICTURE_SIZE;
+        const size = compact
+          ? PICTURE_SIZE_COMPACT
+          : height < LOW_HEIGHT
+            ? PICTURE_SIZE_LOW
+            : PICTURE_SIZE;
         return (
           <Image
             {...DECORATIVE_IMAGE}

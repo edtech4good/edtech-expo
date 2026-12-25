@@ -38,6 +38,8 @@ export interface CorporateResultProps {
    * the result sits on a card, so the picture never runs behind the words.
    */
   scenery?: ReactNode;
+  /** The ring's fill on a pass, where the theme's mint card colour is another. */
+  passFill?: string;
 }
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
@@ -48,6 +50,12 @@ const FINISH_MAX_WIDTH = 360;
 const CARD_MAX_WIDTH = 560;
 /** Phones turned sideways are too short for the stacked layout. */
 const COMPACT_HEIGHT = 500;
+/** With scenery, a short window this narrow (split screen) still stacks. */
+const SIDE_BY_SIDE_MIN_WIDTH = 480;
+/** With scenery, Finish is as wide as the card below this width. */
+const CARD_WIDE_FINISH_BELOW = 768;
+/** With scenery, a stacked window under this height closes up its gaps. */
+const ROOMY_HEIGHT = 800;
 
 /** Readable by screen readers, invisible and out of the layout. */
 const VISUALLY_HIDDEN = {
@@ -156,23 +164,30 @@ export default function CorporateResult({
   metaLanguage,
   illustration,
   scenery,
+  passFill,
 }: CorporateResultProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const title = useTypeRole('screenTitle');
   const body = useTypeRole('body');
   // One mascot per mount: random, never re-rolled by a re-render.
   const [character] = useState(() => pickCharacter());
-  const compact = height < COMPACT_HEIGHT;
+  const compact =
+    height < COMPACT_HEIGHT && (!scenery || width >= SIDE_BY_SIDE_MIN_WIDTH);
+  const tight = Boolean(scenery) && !compact && height < ROOMY_HEIGHT;
+  const cardWideFinish = Boolean(scenery) && width < CARD_WIDE_FINISH_BELOW;
   const passed = band === 'passed';
 
   // Colour follows the band, never red or orange. Pass: success green text
-  // (successText, 5.4:1 on white) with a green arc on a pale mint disc.
+  // (successText, 5.4:1 on white) with a green arc on a pale disc: mint in
+  // corporate, the colour passed in as `passFill` otherwise.
   // Otherwise: the brand blue arc and ink.
   const arc = passed ? theme.colors.successText : theme.colors.primary;
-  const ringFill = passed ? theme.colors.cards[1].primary : theme.colors.primaryLight;
+  const ringFill = passed
+    ? passFill ?? theme.colors.cards[1].primary
+    : theme.colors.primaryLight;
   const headlineColor = passed ? theme.colors.successText : theme.colors.onBackground;
 
   const headline = t(`corporate.result.${band}Title`);
@@ -246,7 +261,11 @@ export default function CorporateResult({
       )}
       {metaLine.length > 0 && (
         <View style={{ marginTop: compact ? 8 : 16 }}>
-          <EyebrowText textLanguage={metaLanguage}>{metaLine}</EyebrowText>
+          <EyebrowText
+            textLanguage={metaLanguage}
+            style={scenery && !compact ? { textAlign: 'center' } : undefined}>
+            {metaLine}
+          </EyebrowText>
         </View>
       )}
     </View>
@@ -288,9 +307,9 @@ export default function CorporateResult({
       <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
         {t('screen.result.header')}
       </EyebrowText>
-      <View style={{ height: 20 }} />
+      <View style={{ height: tight ? 12 : 20 }} />
       {ring}
-      <View style={{ height: 24 }} />
+      <View style={{ height: tight ? 12 : 24 }} />
       {textColumn}
     </>
   );
@@ -316,6 +335,21 @@ export default function CorporateResult({
     summary
   );
 
+  const finish = (
+    // A normal pill: full width on phones, capped and centred on wide screens.
+    <View
+      testID={scenery ? 'finish-slot' : undefined}
+      style={{
+        width: '100%',
+        maxWidth: cardWideFinish ? CARD_MAX_WIDTH : FINISH_MAX_WIDTH,
+        alignSelf: 'center',
+      }}>
+      <AppButton label={t('screen.result.finishButton')} onPress={onFinish} fullWidth />
+    </View>
+  );
+  // Sideways on a small phone, Finish goes under the card to share its width.
+  const finishUnderCard = compact && cardWideFinish;
+
   const page = (
     <ScrollView
       style={{
@@ -330,21 +364,30 @@ export default function CorporateResult({
       <QuestionColumn>
         <View style={{ alignItems: 'center' }}>
           {!compact && showMascot && (
-            <View style={{ marginBottom: MASCOT_GAP }}>{mascot}</View>
+            <View style={{ marginBottom: tight ? 8 : MASCOT_GAP }}>{mascot}</View>
           )}
           {compact ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
               {showMascot && mascot}
-              {framed}
+              {finishUnderCard ? (
+                <View style={{ flexShrink: 1 }}>
+                  {framed}
+                  <View style={{ height: 16 }} />
+                  {finish}
+                </View>
+              ) : (
+                framed
+              )}
             </View>
           ) : (
             framed
           )}
-          <View style={{ height: compact ? 16 : 32 }} />
-          {/* A normal pill: full width on phones, capped and centred on wide screens. */}
-          <View style={{ width: '100%', maxWidth: FINISH_MAX_WIDTH, alignSelf: 'center' }}>
-            <AppButton label={t('screen.result.finishButton')} onPress={onFinish} fullWidth />
-          </View>
+          {!finishUnderCard && (
+            <>
+              <View style={{ height: compact || tight ? 16 : 32 }} />
+              {finish}
+            </>
+          )}
         </View>
       </QuestionColumn>
     </ScrollView>

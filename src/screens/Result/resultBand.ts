@@ -1,7 +1,7 @@
 import { PASS_PERCENTAGE } from '../../constants/progress';
 
 /**
- * Which encouraging message the corporate result screen shows.
+ * Which encouraging message the result screen shows.
  *
  *  - `passed`: at or above the pass mark (PASS_PERCENTAGE, 80).
  *  - `close`: not passed, but within CLOSE_MARGIN points of it (60 up to
