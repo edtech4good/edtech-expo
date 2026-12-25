@@ -51,7 +51,8 @@ export const ARM_MS = 500;
 
 /** Whether buttons that appeared at `shownAt` accept taps at `now`. */
 export function pressArmed(shownAt: number, now: number): boolean {
-  return now - shownAt >= ARM_MS;
+  // A clock set back while a question is open must not leave them dead.
+  return now < shownAt || now - shownAt >= ARM_MS;
 }
 
 export interface ShellState {

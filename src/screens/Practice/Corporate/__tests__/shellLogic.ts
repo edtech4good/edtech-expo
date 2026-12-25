@@ -287,6 +287,7 @@ check('a freshly shown question ignores presses for ARM_MS', () => {
   assert.equal(pressArmed(1000, 1000), false);
   assert.equal(pressArmed(1000, 1000 + ARM_MS - 1), false);
   assert.equal(pressArmed(1000, 1000 + ARM_MS), true);
+  assert.equal(pressArmed(1000, 999), true, 'a clock set back');
   let calls = 0;
   const c = ctx({ armed: false, evaluate: () => (calls++, RIGHT) });
   for (const id of ALL) {
