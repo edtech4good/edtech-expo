@@ -240,6 +240,7 @@ function main() {
     tap(r, 'fill-tile-in');
     assert.equal(ghostHeight(), 48);
     assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
+    assert.equal(drag.renderLifted('blank:0').props.style.width, 'max-content', 'and its natural width on the web');
     // A short word in a wider blank: the copy may still be as wide as the blank.
     const blankLaidOut = (width: number) => {
       const wrapper = r.root
