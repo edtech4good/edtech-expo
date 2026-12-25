@@ -342,7 +342,7 @@ check('the ring on a pass is filled with the fifth card colour in kids and the s
 
 // The sizes that reach each layout: stacked, stacked and low, narrow split
 // screen, small phone sideways, wide sideways, tablet.
-const SIZES = [[390, 800], [360, 740], [360, 499], [667, 375], [844, 390], [768, 1024], [960, 540], [1280, 900]] as const;
+const SIZES = [[390, 800], [360, 740], [360, 499], [667, 375], [844, 390], [768, 1024], [640, 540], [960, 540], [1280, 900]] as const;
 const hostById = (r: ReactTestRenderer, id: string) =>
   r.root.findAll(n => typeof n.type === 'string' && (n.props['data-testid'] ?? n.props.testID) === id)[0];
 const ancestors = (node: any) => {
@@ -371,14 +371,21 @@ check('on a small phone sideways Finish is under the card; when wider it is unde
     const above = ancestors(slot);
     const all = r.root.findAll(() => true);
     assert.ok(all.indexOf(card) < all.indexOf(slot), 'the card comes first');
-    return ancestors(card).find(n => above.includes(n));
+    // The nearest View around both: host nodes carry no layout style to read.
+    return ancestors(card).find(n => n.type === RN.View && above.includes(n));
   };
   at(667, 375, () => {
     const column = shared(kids(CLOSE));
     assert.ok(!holds(column, 'result-picture'), 'the picture is beside the card and Finish, not above Finish');
     assert.notEqual(flat(column).flexDirection, 'row', 'Finish is below the card, not beside it');
   });
-  at(844, 390, () => assert.ok(holds(shared(kids(CLOSE)), 'result-picture'), 'under the whole row'));
+  for (const [width, height] of [[844, 390], [960, 540]]) {
+    at(width, height, () => {
+      const around = shared(kids(CLOSE));
+      assert.ok(holds(around, 'result-picture'), `under the whole row at ${width}x${height}`);
+      assert.notEqual(flat(around).flexDirection, 'row', `Finish is not in the row at ${width}x${height}`);
+    });
+  }
 });
 
 check('nothing over the kids scenery is opaque except the card', () => {
@@ -406,7 +413,9 @@ const LOW_TABLETS = [
   [1280, 696], [1280, 720], [1280, 752], [1280, 800], [1280, 849], [768, 600],
 ] as const;
 // Portrait at any height, a wide window with height to spare, and one too narrow.
-const STACKED = [[390, 844], [600, 700], [768, 1024], [800, 800], [800, 849], [1280, 850], [1280, 900], [767, 600]] as const;
+const STACKED = [[390, 844], [600, 700], [768, 1024], [800, 800], [800, 849], [1280, 850], [1280, 900], [767, 720], [767, 800], [683, 683], [479, 470]] as const;
+// Wider than high, too low to stack and too narrow for the large sizes.
+const LOW_AND_NARROW = [[480, 470], [640, 540], [683, 600], [683, 630], [720, 552], [767, 600], [767, 719]] as const;
 const sizesShown = (r: ReactTestRenderer) => ({
   picture: flat(picture(r)).height,
   ring: r.root.findAll(n => n.type === 'svg')[0].props.width,
@@ -427,6 +436,22 @@ check('a low tablet puts the kids picture beside the card at the large sizes', (
 check('a portrait window, a high one and a narrow one keep the kids page stacked', () => {
   for (const [width, height] of STACKED) {
     at(width, height, () => assert.ok(!sideBySide(kids(FAR), 'result-picture'), `stacked at ${width}x${height}`));
+  }
+});
+
+check('a low, narrow window puts the kids picture beside the card at the small sizes', () => {
+  for (const [width, height] of LOW_AND_NARROW) {
+    at(width, height, () => {
+      const r = kids(FAR);
+      assert.ok(sideBySide(r, 'result-picture'), `beside at ${width}x${height}`);
+      assert.deepEqual(sizesShown(r), { picture: 112, ring: 112 }, `sizes at ${width}x${height}`);
+    });
+  }
+});
+
+check('corporate stays stacked in a low, narrow window of 500 or more', () => {
+  for (const [width, height] of [[640, 540], [683, 600], [767, 600]]) {
+    at(width, height, () => assert.ok(!sideBySide(corporate(FAR), 'corporate-mascot'), `stacked at ${width}x${height}`));
   }
 });
 

@@ -22,7 +22,8 @@ import useReducedMotion from './useReducedMotion';
 /**
  * `stacked`: picture, words and Finish one under another. `beside`: picture
  * left of the words, at full size (kids, a low tablet). `compact`: the same
- * row in small sizes (a phone on its side).
+ * row in small sizes (a phone on its side; kids, a low window too narrow for
+ * the full sizes).
  */
 export type ResultLayout = 'stacked' | 'beside' | 'compact';
 
@@ -57,7 +58,7 @@ const FINISH_MAX_WIDTH = 360;
 const CARD_MAX_WIDTH = 560;
 /** Phones turned sideways are too short for the stacked layout. */
 const COMPACT_HEIGHT = 500;
-/** With scenery, a short window this narrow (split screen) still stacks. */
+/** With scenery, a window narrower than this (split screen) always stacks. */
 const SIDE_BY_SIDE_MIN_WIDTH = 480;
 /** With scenery, Finish is as wide as the card below this width. */
 const CARD_WIDE_FINISH_BELOW = 768;
@@ -72,6 +73,12 @@ const ROOMY_HEIGHT = 800;
 const STACKED_MIN_HEIGHT = 850;
 /** Below this width the large picture and ring do not fit beside the words. */
 const BESIDE_MIN_WIDTH = 768;
+/**
+ * With scenery, a window wider than high but narrower than that goes side by
+ * side in the small sizes under this height. The stacked page needs 696 here;
+ * 24 more is left for a status bar.
+ */
+const NARROW_STACKED_MIN_HEIGHT = 720;
 
 /** Readable by screen readers, invisible and out of the layout. */
 const VISUALLY_HIDDEN = {
@@ -190,8 +197,15 @@ export default function CorporateResult({
   const body = useTypeRole('body');
   // One mascot per mount: random, never re-rolled by a re-render.
   const [character] = useState(() => pickCharacter());
+  const lowAndNarrow =
+    Boolean(scenery) &&
+    width > height &&
+    width >= SIDE_BY_SIDE_MIN_WIDTH &&
+    width < BESIDE_MIN_WIDTH &&
+    height < NARROW_STACKED_MIN_HEIGHT;
   const compact =
-    height < COMPACT_HEIGHT && (!scenery || width >= SIDE_BY_SIDE_MIN_WIDTH);
+    lowAndNarrow ||
+    (height < COMPACT_HEIGHT && (!scenery || width >= SIDE_BY_SIDE_MIN_WIDTH));
   const low =
     Boolean(scenery) &&
     !compact &&

@@ -15,8 +15,8 @@ import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
 
 /**
- * Height of the kids picture: full size, except beside the card on a phone held
- * sideways, and stacked in a window too low for the full size and Finish.
+ * Height of the kids picture: full size, except in the small side-by-side
+ * layout, and stacked in a window too low for the full size and Finish.
  */
 const PICTURE_SIZE = 160;
 const PICTURE_SIZE_COMPACT = 112;
