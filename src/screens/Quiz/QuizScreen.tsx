@@ -27,10 +27,12 @@ import {
   getSelectedUnit,
 } from '@/redux/slices';
 import {
+  useDesign,
   useFont,
   useNavShell,
   useQuiz,
   useResult,
+  useTypeRole,
   notifyResultQueued,
 } from '@/services';
 import { NAV_RAIL_WIDTH } from '@/components/ui/NavRail';
@@ -68,6 +70,9 @@ export default function QuizScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const displayBold = useFont('bold', 'display');
+  const { isCorporate } = useDesign();
+  // The kids counter is in the type scale's eyebrow size (see PracticeScreen).
+  const kidsCounter = useTypeRole('eyebrow');
   const navigation = useNavigation();
   const { width: windowWidth } = useWindowDimensions();
   const { isRail, isSidebar } = useNavShell();
@@ -181,9 +186,14 @@ export default function QuizScreen() {
         questions.length === 0 ? null : (
           <EyebrowText
             testID="practice-progress-label"
-            size={theme.fontSizes.eyebrow}
+            size={isCorporate ? theme.fontSizes.eyebrow : kidsCounter.fontSize}
             color={theme.colors.primary}
-            style={{ marginRight: theme.layouts.pageHorizontalPadding }}>
+            style={{
+              marginRight: theme.layouts.pageHorizontalPadding,
+              ...(isCorporate
+                ? null
+                : { fontSize: kidsCounter.fontSize, lineHeight: kidsCounter.lineHeight }),
+            }}>
             {t('screen.practice.progressLabel', {
               i: question + 1,
               n: questions.length,
@@ -201,6 +211,9 @@ export default function QuizScreen() {
     isRail,
     isSidebar,
     isKhmer,
+    isCorporate,
+    kidsCounter.fontSize,
+    kidsCounter.lineHeight,
   ]);
 
   useEffect(() => {

@@ -24,15 +24,18 @@ import {
   state,
 } from '../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion } from '../../../transforms/__tests__/contentFixtures';
+import kidsTokens from '../../../themes/tokens/kids';
 
 const world: {
+  language: string;
   back: number;
   replaced: unknown[];
   canGoBack: boolean;
   navOptions: any;
   fetches: number;
   mode: 'ready' | 'loading' | 'needsConnection' | 'unavailable';
-} = { back: 0, replaced: [], canGoBack: true, navOptions: null, fetches: 0, mode: 'ready' };
+} = {
+  language: 'en', back: 0, replaced: [], canGoBack: true, navOptions: null, fetches: 0, mode: 'ready' };
 
 const ROWS = [1, 2].map(n => ({
   lessonpracticeid: 'p1',
@@ -90,7 +93,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
-  getSelectedLanguage: () => 'en',
+  getSelectedLanguage: () => world.language,
   getSelectedLesson: () => ({ lessonid: 'ls1' }),
   getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: PRACTICE_NAME }),
 };
@@ -153,6 +156,20 @@ async function check2(name: string, fn: () => Promise<void>) {
     throw e;
   }
 }
+// The kids type scale's tablet eyebrow, so a counter that reads that role shows it.
+const EYEBROW = kidsTokens.typeScale.km.tablet.eyebrow;
+services.useTypeRole = (role: string) => ({
+  fontFamily: 'NotoSansKhmer',
+  ...(role === 'eyebrow' ? EYEBROW : { fontSize: 20, lineHeight: 26 }),
+});
+/** The size, line height and right margin the header's counter is drawn with. */
+function counterStyle() {
+  const r = render(world.navOptions.headerRight());
+  const node = r.root.findAll((n: any) => n.type === require('react-native-web').Text)[0];
+  const style = require('react-native-web').StyleSheet.flatten(node.props.style);
+  r.unmount();
+  return [style.fontSize, style.lineHeight, style.marginRight];
+}
 const Screen = () => h(require('../PracticeScreen').default);
 
 async function main() {
@@ -181,6 +198,24 @@ async function main() {
       });
     }
   }
+
+  await check2('the counter: kids take the eyebrow role\'s size, corporate keeps its own', async () => {
+    for (const [language, corporate] of [['en', [12, undefined]], ['km', [13, 20]]] as const) {
+      reset('ready');
+      world.language = language;
+      const r = render(h(Screen));
+      assert.deepEqual(counterStyle(), [...corporate, 20], `corporate ${language}`);
+      r.unmount();
+      reset('ready');
+      world.language = language;
+      state.isCorporate = false;
+      const kids = render(h(Screen));
+      assert.deepEqual(counterStyle(), [14, 24, 20], `kids ${language}`);
+      kids.unmount();
+      state.isCorporate = true;
+    }
+    world.language = 'en';
+  });
 
   await check2('nothing to go back to: Back goes to the lesson', async () => {
     reset('needsConnection');

@@ -31,10 +31,12 @@ import {
 } from '../../../components/ui/__tests__/a11yHarness';
 import type { ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion, OPT_A, OPT_B } from '../../../transforms/__tests__/contentFixtures';
+import kidsTokens from '../../../themes/tokens/kids';
 
 // ---- what the stand-ins read and record -----------------------------------
 
 const world: {
+  language: string;
   params: Record<string, string>;
   dispatched: any[];
   saved: Array<{ id: string; kind: string; payload: any }>;
@@ -54,6 +56,7 @@ const world: {
   /** What the quiz hook reports when it has no questions to give: null = the normal rows. */
   noQuestions: null | 'loading' | 'needsConnection' | 'unavailable';
 } = {
+  language: 'en',
   params: {},
   dispatched: [],
   saved: [],
@@ -144,7 +147,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
-  getSelectedLanguage: () => 'en',
+  getSelectedLanguage: () => world.language,
   // A stale selection from an earlier lesson quiz: the module quiz must not use it.
   getSelectedLesson: () => ({ lessonid: 'old-lesson' }),
   getSelectedModule: () => ({ lessonquizid: 'lq-old', lessonquizname: world.quizName }),
@@ -251,6 +254,20 @@ const tick = () => {
   Date.now = () => realNow() + offset;
 };
 
+// The kids type scale's tablet eyebrow, so a counter that reads that role shows it.
+const EYEBROW = kidsTokens.typeScale.km.tablet.eyebrow;
+services.useTypeRole = (role: string) => ({
+  fontFamily: 'NotoSansKhmer',
+  ...(role === 'eyebrow' ? EYEBROW : { fontSize: 20, lineHeight: 26 }),
+});
+/** The size, line height and right margin the header's counter is drawn with. */
+function counterStyle() {
+  const r = render(world.navOptions.headerRight());
+  const node = r.root.findAll((n: any) => n.type === require('react-native-web').Text)[0];
+  const style = require('react-native-web').StyleSheet.flatten(node.props.style);
+  r.unmount();
+  return [style.fontSize, style.lineHeight, style.marginRight];
+}
 const reset = (params: Record<string, string>) => {
   world.params = params;
   world.dispatched = [];
@@ -547,6 +564,24 @@ async function main() {
     assert.ok(r.root.findAll(n => n.props?.testID === 'practice-progress-track').length > 0, 'the progress bar');
     r.unmount();
     state.isCorporate = true;
+  });
+
+  await check2('the counter: kids take the eyebrow role\'s size, corporate keeps its own', async () => {
+    for (const [language, corporate] of [['en', [12, undefined]], ['km', [13, 20]]] as const) {
+      reset({});
+      world.language = language;
+      const r = render(h(Screen));
+      assert.deepEqual(counterStyle(), [...corporate, 20], `corporate ${language}`);
+      r.unmount();
+      reset({});
+      world.language = language;
+      state.isCorporate = false;
+      const kids = render(h(Screen));
+      assert.deepEqual(counterStyle(), [14, 24, 20], `kids ${language}`);
+      kids.unmount();
+      state.isCorporate = true;
+    }
+    world.language = 'en';
   });
 
   await check2('kids module quiz: no right or wrong along the way', async () => {

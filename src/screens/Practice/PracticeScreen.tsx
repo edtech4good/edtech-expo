@@ -21,6 +21,7 @@ import {
   useFont,
   useNavShell,
   usePractice,
+  useTypeRole,
   notifyResultQueued,
 } from '@/services';
 import { NAV_RAIL_WIDTH } from '@/components/ui/NavRail';
@@ -55,8 +56,8 @@ import { AnnouncerProvider } from '@/components/kit/Announcer';
 // stays centred instead of drifting toward whichever slot is smaller.
 // LEFT_SLOT ~ BackButton's 36px icon + 16px left margin + a few px of
 // native-stack left padding, rounded up. RIGHT_SLOT ~ the longest counter
-// label, "1 ក្នុងចំណោម 10" at the Khmer eyebrow's fixed 13px (~110dp),
-// plus its own right margin (pageHorizontalPadding).
+// label, "1 ក្នុងចំណោម 10" at the Khmer eyebrow's 13px, 14px on a kids tablet
+// (~110-120dp), plus its own right margin (pageHorizontalPadding).
 const LEFT_SLOT = 64;
 const RIGHT_SLOT = 130;
 const HEADER_SIDE_SLOT = Math.max(LEFT_SLOT, RIGHT_SLOT);
@@ -98,6 +99,9 @@ export default function PracticeScreen() {
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
   const displayBold = useFont('bold', 'display');
+  // The kids counter is in the type scale's eyebrow size: larger than
+  // corporate's, and larger again on a tablet.
+  const kidsCounter = useTypeRole('eyebrow');
   const navigation = useNavigation();
   const { width: windowWidth } = useWindowDimensions();
   const { isRail, isSidebar } = useNavShell();
@@ -199,9 +203,15 @@ export default function PracticeScreen() {
             headerRight: () => (
               <EyebrowText
                 testID="practice-progress-label"
-                size={theme.fontSizes.eyebrow}
+                size={isCorporate ? theme.fontSizes.eyebrow : kidsCounter.fontSize}
                 color={theme.colors.primary}
-                style={{ marginRight: theme.layouts.pageHorizontalPadding }}>
+                style={{
+                  marginRight: theme.layouts.pageHorizontalPadding,
+                  // Stated here too: the Khmer eyebrow is otherwise a fixed size.
+                  ...(isCorporate
+                    ? null
+                    : { fontSize: kidsCounter.fontSize, lineHeight: kidsCounter.lineHeight }),
+                }}>
                 {t('screen.practice.progressLabel', {
                   i: question + 1,
                   n: questions.length,
@@ -222,6 +232,8 @@ export default function PracticeScreen() {
     isRail,
     isSidebar,
     isKhmer,
+    kidsCounter.fontSize,
+    kidsCounter.lineHeight,
   ]);
 
   useEffect(() => {
