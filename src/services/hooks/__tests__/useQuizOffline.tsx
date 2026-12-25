@@ -67,7 +67,7 @@ const extra: Record<string, unknown> = {
   '../api/ApiContext': { __esModule: true, useApi: () => api },
   '../pendingResults': { __esModule: true, submitResult: async () => ({ synced: true }) },
   '../awards': { __esModule: true, refreshAwardsAfterResult: () => undefined },
-  './useDesign': { __esModule: true, default: () => ({ isCorporate: true }) },
+  './hooks/useDesign': { __esModule: true, default: () => ({ design: 'corporate' }) },
   './useConnectivity': { __esModule: true, default: () => ({ isOffline: world.offline }) },
   '@/redux': {
     __esModule: true,

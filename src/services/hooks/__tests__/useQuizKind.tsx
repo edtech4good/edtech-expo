@@ -52,7 +52,10 @@ const extra: Record<string, unknown> = {
       world.awardsChecks.push(startMs);
     },
   },
-  './useDesign': { __esModule: true, default: () => ({ isCorporate: world.isCorporate }) },
+  './hooks/useDesign': {
+    __esModule: true,
+    default: () => ({ design: world.isCorporate ? 'corporate' : 'no-awards' }),
+  },
   './useConnectivity': { __esModule: true, default: () => ({ isOffline: false }) },
   // No quiz is kept on the device here (the offline cases are in useQuizOffline.tsx).
   '@/redux': {

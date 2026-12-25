@@ -8,7 +8,7 @@ import {
 import { submitResult } from '../pendingResults';
 import { refreshAwardsAfterResult } from '../awards';
 import { saveResultThenAwards } from '../awardsFlow';
-import useDesign from './useDesign';
+import { useRecognition } from '../recognition';
 import useCachedQuestions from './useCachedQuestions';
 export type { QuizLoadStatus } from './useCachedQuestions';
 
@@ -22,15 +22,15 @@ export type QuizKind = 'lesson' | 'level';
  */
 export default function useQuiz(quizId: string, kind: QuizKind = 'lesson') {
   const api = useApi();
-  const { isCorporate } = useDesign();
+  const recognition = useRecognition();
   // Fetch, the copy kept on the device, the offline states and the language
   // overlay are shared with the practice screen (useCachedQuestions).
   const { fetch, isFetching, questions, status } = useCachedQuestions<
     LessonQuizResource | LevelQuizResource
   >(quizId, kind);
 
-  // The save is exactly the pre-awards one (enqueue, then flush). Corporate
-  // only, and only once the server has accepted it, awards are looked for in
+  // The save is exactly the pre-awards one (enqueue, then flush). Only with
+  // awards on (services/recognition), and only once the server has accepted it, awards are looked for in
   // the background; that check is never awaited here (awardsFlow).
   const saveResult = (results: QuizResult | LevelQuizResult) =>
     saveResultThenAwards({
@@ -49,7 +49,7 @@ export default function useQuiz(quizId: string, kind: QuizKind = 'lesson') {
                 payload: results as QuizResult,
               },
         ),
-      enabled: isCorporate,
+      enabled: recognition,
       startMs: results.starttime,
       afterSynced: startMs => refreshAwardsAfterResult(api, startMs),
     });

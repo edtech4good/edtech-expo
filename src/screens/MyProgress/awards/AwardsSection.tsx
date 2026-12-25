@@ -249,7 +249,7 @@ function GroupBlock({
 }
 
 /**
- * The Awards section of My progress (corporate). Presentational: the screen
+ * The Awards section of My progress. Presentational: the screen
  * wires it to useAwardsOverview. Awards are never shown as earned until the
  * learning server has said so, so offline this is the last-known list.
  */
@@ -309,7 +309,10 @@ export default function AwardsSection({
           accessibilityRole="button"
           accessibilityLabel={t('awards.retry')}
           onPress={onRetry}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
+          style={{
+            minHeight: theme.button.height.md,
+            justifyContent: 'center',
+          }}>
           <Text
             style={{
               fontFamily: semi,

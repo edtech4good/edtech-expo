@@ -33,7 +33,7 @@ const TAB_BAR_PADDING_TOP_KM = 8;
 const TAB_BAR_PADDING_BOTTOM_KM = 6;
 
 // The "Award earned" sheet is mounted once, here at the home layout, next to
-// whichever shell is showing (it hides itself unless the design is corporate),
+// whichever shell is showing (it hides itself in a design without awards),
 // so it appears over any screen of the learner's: after a quiz or a practice.
 export default function Home() {
   return (
@@ -267,8 +267,8 @@ function HomeShell() {
         name="progress/index"
         options={{
           // Rail and sidebar: My progress carries its own large title, so no
-          // header bar (design v2 tablet and desktop mocks have none). The
-          // kids drawer has no entry for this route.
+          // header bar (design v2 tablet and desktop mocks have none). Kids
+          // has this header at every width, so the page shows no title.
           headerShown: !hasPermanentNav,
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,

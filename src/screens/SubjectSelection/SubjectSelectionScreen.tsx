@@ -241,7 +241,9 @@ export default function CourseSelectionScreen() {
       <DashboardCard
         themeIndex={imageIndex}
         title={item.curriculumname}
+        titleLanguage={item.textLanguage?.curriculumname}
         description={item.curriculumdescription}
+        descriptionLanguage={item.textLanguage?.curriculumdescription}
         onPress={() => handleItemPress(item)}
       />
     );

@@ -4,7 +4,7 @@ import { FontRole, FontWeight } from '@/constants';
 import type { CurriculumProgressRow, ProgressSummary } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useFont } from '@/services';
+import { useDesign, useFont, useTypeRole } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,9 +18,10 @@ import {
 } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
-// Corporate "My progress" (design handoff, "My progress (corporate)"):
+// "My progress" (design handoff "My progress (corporate)"; kids shows the
+// same information with its own tokens and type):
 // greeting, overall card (ring + lessons/levels stats) and the per-curriculum
-// list. Certificates are deliberately not rendered until certificates exist.
+// list. Awards and certificates are their own sections, below this one.
 // Presentational only: MyProgressScreen wires it to useProgressSummary, and
 // the dev gallery feeds it fixtures.
 
@@ -45,6 +46,8 @@ export interface MyProgressSectionProps {
   onRetry: () => void;
   studentName: string;
   variant: MyProgressVariant;
+  /** False when the header bar above already shows the page title. */
+  showTitle?: boolean;
 }
 
 // Code-point safe (not charAt) so a surrogate-pair character in a name
@@ -131,6 +134,8 @@ function pairs<T>(items: T[]): T[][] {
 function useMpText() {
   const theme = useTheme();
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
+  const { isCorporate } = useDesign();
+  const caption = useTypeRole('caption');
   const fonts: Record<`${FontRole}-${FontWeight}`, string> = {
     'display-bold': useFont('bold', 'display'),
     'display-semi': useFont('semi', 'display'),
@@ -150,11 +155,17 @@ function useMpText() {
     color: string,
     latinLineHeight?: number,
   ): TextStyle => {
-    const fontSize = isKhmer ? Math.max(13, size) : size;
+    // Kids has no type under 14: small text takes its caption size.
+    const small = !isCorporate && size < 14;
+    const floored = isKhmer ? Math.max(13, size) : size;
+    const fontSize = small ? caption.fontSize : floored;
+    const lineHeight = isKhmer
+      ? Math.round(fontSize * 1.6)
+      : latinLineHeight;
     return {
       fontFamily: fonts[`${role}-${weight}`],
       fontSize,
-      lineHeight: isKhmer ? Math.round(fontSize * 1.6) : latinLineHeight,
+      lineHeight: small ? caption.lineHeight : lineHeight,
       letterSpacing: 0,
       color,
     };
@@ -407,6 +418,7 @@ export default function MyProgressSection({
   onRetry,
   studentName,
   variant,
+  showTitle = true,
 }: MyProgressSectionProps) {
   const { t, i18n } = useTranslation();
   const { text, theme, isKhmer } = useMpText();
@@ -476,7 +488,7 @@ export default function MyProgressSection({
           minWidth: 0,
           marginLeft: isDesktop ? 20 : isTablet ? 16 : 12,
         }}>
-        {isTablet || isDesktop ? (
+        {(isTablet || isDesktop) && showTitle ? (
           <>
             <Text
               style={text(
@@ -540,7 +552,10 @@ export default function MyProgressSection({
           accessibilityRole="button"
           hitSlop={8}
           onPress={() => setExpanded(v => !v)}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
+          style={{
+            minHeight: theme.button.height.md,
+            justifyContent: 'center',
+          }}>
           <Text style={text('body', 'semi', 15, theme.colors.primary, 20)}>
             {expanded
               ? t('screen.myProgress.showLess')
@@ -672,8 +687,8 @@ export default function MyProgressSection({
         accessibilityRole="button"
         onPress={onRetry}
         style={{
-          minHeight: 44,
-          minWidth: 44,
+          minHeight: theme.button.height.md,
+          minWidth: theme.button.height.md,
           justifyContent: 'center',
           paddingHorizontal: 6,
         }}>

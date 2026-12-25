@@ -115,6 +115,9 @@ jobs:
       - name: Certificates in My progress (overview, wording, seen/new rule, buttons, hidden section)
         run: yarn test:certificates
 
+      - name: Awards, certificates and progress in both designs (one switch, kids page, badge and cards)
+        run: yarn test:recognition
+
       - name: Profile date of birth (shows dateofbirth, not the join date)
         run: yarn test:profile
 

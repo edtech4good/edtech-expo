@@ -1,0 +1,475 @@
+/**
+ * Awards, certificates and "progress" in both designs: the one switch
+ * (services/recognition), the kids My progress page and badge, and the percent
+ * on the kids module and library cards.
+ *
+ * Renders the REAL screens, hooks and cards with the data they are fed stood in
+ * for. Plain script run by `tsx` (package.json `test:recognition`). Exits
+ * non-zero on the first failure.
+ */
+import {
+  act,
+  assert,
+  Box,
+  check,
+  done,
+  extra,
+  h,
+  Pass,
+  real,
+  render,
+  services,
+  state,
+  THEME,
+} from '../../../components/ui/__tests__/a11yHarness';
+import type { ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
+import React from 'react';
+import kidsTokens from '../../../themes/tokens/kids';
+import corporateTokens from '../../../themes/tokens/corporate';
+import { normaliseAwardsOverview } from '../awards/awardsLogic';
+import { normaliseCertificatesOverview } from '../certificates/certificatesLogic';
+
+const KHMER_MODULE = 'រាប់លេខ';
+const KHMER_PROGRAMME = 'គណិតវិទ្យា';
+
+const world = {
+  design: 'kids',
+  width: 390,
+  outcome: 'ok' as 'ok' | 'unsupported',
+  calls: [] as string[],
+  awardsChecks: [] as boolean[],
+  awards: undefined as any,
+  certificates: undefined as any,
+  sheet: undefined as any,
+  summary: undefined as any,
+};
+
+const useTheTheme = (tokens: any) =>
+  Object.assign(THEME, tokens, {
+    breakpoints: { DEFAULT_MIN_WIDTH: 768, SIDEBAR_MIN_WIDTH: 1280 },
+    layouts: { pageHorizontalPadding: 20, pageVerticalPadding: 20, tiny: 4, small: 8, medium: 12, large: 16, xlarge: 24 },
+    fontSizes: { caption: 12, eyebrow: 10, subtitle: 18, h1: 40, h2: 32, h4: 28, h5: 16, h6: 20 },
+    lineHeights: { h4: 40, h6: 24 },
+  });
+const useDesignNow = () => ({ design: world.design, isCorporate: world.design === 'corporate' });
+const setDesign = (design: 'kids' | 'corporate') => {
+  world.design = design;
+  state.isCorporate = design === 'corporate';
+  useTheTheme(design === 'corporate' ? corporateTokens : kidsTokens);
+};
+
+const profile = { studentid: 's1', studentfirstname: 'Ann', studentlastname: 'Lee' };
+extra['./hooks/useDesign'] = { __esModule: true, default: useDesignNow };
+extra['./useNavShell'] = { __esModule: true, default: () => ({ usesTabletType: false }) };
+extra['@/redux'] = {
+  __esModule: true,
+  useAppSelector: (select: (s: unknown) => unknown) => select({ setting: { language: state.language } }),
+  useAppDispatch: () => () => undefined,
+};
+extra['@/redux/slices'] = {
+  __esModule: true,
+  getSelectedLanguage: (s: { setting: { language: string } }) => s.setting.language,
+  getSelectedCourse: () => ({ gradeid: 'G1' }),
+  getSelectedUnit: () => ({ levelid: 'L1' }),
+  getProfile: () => profile,
+  getStudentAwards: () => () => (world.awards ? { overview: world.awards, seenAwardIds: [] } : undefined),
+  getStudentCertificates: () => () =>
+    world.certificates ? { overview: world.certificates, seenCertificateIds: [] } : undefined,
+  getAwardSheet: () => world.sheet,
+  liveAwardSheetIds: (sheet: any) => sheet?.queue.map((q: any) => q.awardId) ?? [],
+  AwardsActions: { markAwardsSeen: () => ({}) },
+  AwardSheetActions: { clearAwardSheet: () => ({}), dropExpiredAwardSheet: () => ({}) },
+  SelectionActions: {},
+};
+extra['../api/ApiContext'] = { __esModule: true, useApi: () => ({}) };
+extra['../awards'] = {
+  __esModule: true,
+  fetchAndStoreAwards: async () => (world.calls.push('awards'), world.outcome),
+  refreshAwardsAfterResult: () => undefined,
+};
+extra['../certificates'] = {
+  __esModule: true,
+  fetchAndStoreCertificates: async () => (world.calls.push('certificates'), world.outcome),
+};
+extra['../awardsFlow'] = {
+  __esModule: true,
+  saveResultThenAwards: async (args: { enabled: boolean }) => (world.awardsChecks.push(args.enabled), { synced: true }),
+};
+extra['../pendingResults'] = { __esModule: true, submitResult: async () => ({ synced: true }) };
+extra['./useCachedQuestions'] = {
+  __esModule: true,
+  default: () => ({ fetch: () => undefined, isFetching: false, questions: [], status: 'ready' }),
+};
+extra['expo-router'] = {
+  __esModule: true,
+  router: { navigate: () => undefined },
+  Redirect: () => null,
+  useFocusEffect: (effect: () => void) => React.useEffect(effect, [effect]),
+  useLocalSearchParams: () => ({ gradeid: 'G1' }),
+  useNavigation: () => ({ setOptions: () => undefined }),
+};
+extra['react-native-svg'] = {
+  __esModule: true,
+  default: (p: any) => h('svg', p),
+  Circle: (p: any) => h('circle', p),
+  Polygon: (p: any) => h('polygon', p),
+};
+extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null };
+const weights = { normal: 'Regular', semi: 'SemiBold', bold: 'Bold' };
+extra['@/constants'] = {
+  __esModule: true,
+  familyWeights: {
+    Poppins: weights,
+    NotoSansKhmer: weights,
+    Inter: weights,
+    SpaceGrotesk: weights,
+    JetBrainsMono: weights,
+  },
+  ProgressCardColors: kidsTokens.colors.cards.map(c => ({ background: c.light, primary: c.highlight, image: 1 })),
+  UnitCardColors: [{}],
+};
+extra['@/transforms/Content'] = { __esModule: true, carryContent: () => ({}) };
+extra['@/components/ui'] = {
+  __esModule: true,
+  AppButton: (p: any) => h('button', { onClick: p.onPress }, p.label),
+  ProgressBar: () => null,
+  EyebrowText: Pass,
+  CorporateCardGrid: () => null,
+};
+extra['@/components'] = {
+  __esModule: true,
+  ProgressRing: Pass,
+  ProgressCard: real('../../ProgressCard'),
+  CurriculumCard: () => null,
+  DefaultBackgroundImage: () => null,
+  EyebrowText: Pass,
+  LayoutScrollView: Pass,
+  CorporateCardGrid: () => null,
+  SizedBox: Box,
+};
+
+// The harness fixes the window at 390; the page and the lists are also tried wide.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function (request: string, ...rest: unknown[]) {
+  const loaded = load.call(this, request, ...rest);
+  if (request === 'react-native')
+    return new Proxy(loaded, {
+      get: (t, k) => (k === 'useWindowDimensions' ? () => ({ width: world.width, height: 800 }) : t[k]),
+    });
+  return loaded;
+};
+
+Object.assign(services, {
+  useDesign: useDesignNow,
+  useTypeRole: (role: string) => ({ fontFamily: 'f', ...(THEME as any).typeScale[state.language].phone[role] }),
+  useAuth: () => ({ profile }),
+  useFontForText: () => () => 'f',
+  useProgressSummary: () => ({ summary: world.summary, loading: false, error: false, isStale: false, refresh: () => undefined }),
+});
+useTheTheme(kidsTokens);
+
+const useAwardsOverview = require('../../../services/hooks/useAwardsOverview').default;
+const useCertificatesOverview = require('../../../services/hooks/useCertificatesOverview').default;
+const usePractice = require('../../../services/hooks/usePractice').default;
+const useQuiz = require('../../../services/hooks/useQuiz').default;
+services.useAwardsOverview = useAwardsOverview;
+services.useCertificatesOverview = useCertificatesOverview;
+const { RECOGNITION_DESIGNS, showsRecognition } = require('../../../services/recognition');
+const AwardBadgeModule = require('../awards/AwardBadge');
+const AwardBadge = AwardBadgeModule.default;
+const MyProgressScreen = require('../MyProgressScreen').default;
+const MyProgressSection = require('../Components/MyProgressSection').default;
+const AwardEarnedSheet = require('../awards/AwardEarnedSheet').default;
+
+const flat = (style: unknown): Record<string, any> =>
+  Array.isArray(style) ? Object.assign({}, ...style.map(flat)) : ((style as object) ?? {});
+const hosts = (r: ReactTestRenderer, type: string) => r.root.findAll(n => n.type === type);
+const texts = (r: ReactTestRenderer) =>
+  r.root
+    .findAll(n => typeof n.type === 'string')
+    .flatMap(n => n.children.filter((c): c is string => typeof c === 'string'));
+const styleOf = (r: ReactTestRenderer, text: string) =>
+  flat(r.root.findAll(n => typeof n.type === 'string' && n.children[0] === text)[0].props.style);
+const byTestId = (r: ReactTestRenderer, id: string) =>
+  r.root.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === id);
+const settle = () => act(async () => new Promise<void>(resolve => setImmediate(resolve)));
+const hex = (c: string): string => {
+  const m = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c);
+  return m ? '#' + [m[1], m[2], m[3]].map(v => Number(v).toString(16).padStart(2, '0')).join('').toUpperCase() : c.toUpperCase();
+};
+const luminance = (color: string) => {
+  const [r, g, b] = [1, 3, 5]
+    .map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+const awards = normaliseAwardsOverview('s1', {
+  curricula: [
+    {
+      curid: 'c1',
+      curriculumname: KHMER_PROGRAMME,
+      recognition: { level: 'award' },
+      grades: [
+        {
+          gradeid: 'G1',
+          gradename: 'ថ្នាក់ទី ១',
+          levels: [
+            { levelid: 'L1', levelname: KHMER_MODULE, levelorder: 1, progress: 100, award: { studentawardid: 'a1', earnedat: '2026-12-01T00:00:00.000Z' } },
+            { levelid: 'L2', levelname: 'Shapes', levelorder: 2, progress: 30 },
+          ],
+        },
+      ],
+    },
+  ],
+});
+const certificates = normaliseCertificatesOverview('s1', {
+  curricula: [
+    {
+      curriculumid: 'c1',
+      curriculumname: KHMER_PROGRAMME,
+      items: [
+        {
+          scope: 'level', scopeid: 'L1', name: KHMER_MODULE, status: 'issued', reasons: [],
+          certificate: { certificateid: 'cert-1', shortcode: 'ABCD-1234', issuedat: '2026-12-01T00:00:00.000Z' },
+        },
+      ],
+    },
+  ],
+});
+const summaryWith = (percent: number) => ({
+  studentId: 's1',
+  fetchedAt: Date.now(),
+  overallPercent: 0,
+  lessonsCompleted: 0,
+  lessonsTotal: 5,
+  levelsCompleted: 0,
+  levelsTotal: 2,
+  levelsPercent: 0,
+  curricula: [
+    {
+      curriculumId: 'c1', name: KHMER_PROGRAMME, percent: 0, lessonsCompleted: 0, lessonsTotal: 5,
+      levelsCompleted: 0, levelsTotal: 2, currentLevel: null,
+      grades: [{ gradeId: 'G1', percent: 0, levels: [{ levelId: 'L1', percent }] }],
+    },
+  ],
+});
+
+/** Mounts the four hooks and hands back what they gave. */
+function mountHooks() {
+  const box: any = {};
+  const Probe = () => {
+    box.awards = useAwardsOverview();
+    box.certificates = useCertificatesOverview();
+    box.practice = usePractice('lesson-1');
+    box.quiz = useQuiz('quiz-1');
+    return null;
+  };
+  render(h(Probe));
+  return box;
+}
+const sheetUp = () => {
+  world.sheet = { studentId: 's1', queue: [{ awardId: 'a1', expiresAt: Date.now() + 60000 }] };
+  return render(h(AwardEarnedSheet));
+};
+const reset = () => {
+  setDesign('kids');
+  world.width = 390;
+  world.outcome = 'ok';
+  world.calls = [];
+  world.awardsChecks = [];
+  world.awards = awards;
+  world.certificates = undefined;
+  world.sheet = undefined;
+  world.summary = summaryWith(40);
+  state.language = 'en';
+};
+const page = async () => {
+  const r = render(h(MyProgressScreen));
+  await settle();
+  return r;
+};
+
+async function main() {
+  check('both designs have awards and certificates; an unknown design has none', () => {
+    assert.equal(showsRecognition('kids'), true);
+    assert.equal(showsRecognition('corporate'), true);
+    assert.equal(showsRecognition('plain'), false);
+  });
+
+  for (const design of ['kids', 'corporate'] as const) {
+    reset();
+    setDesign(design);
+    const box = mountHooks();
+    await settle();
+    await box.practice.saveResult({ starttime: 1 });
+    await box.quiz.saveResult({ starttime: 1 });
+    const sheet = sheetUp();
+    check(`${design}: both overviews are asked for, results check awards, and the sheet opens`, () => {
+      assert.deepEqual([...world.calls].sort(), ['awards', 'certificates']);
+      assert.deepEqual(world.awardsChecks, [true, true]);
+      assert.equal(hosts(sheet, 'modal').length, 1);
+    });
+
+    reset();
+    setDesign(design);
+    const at = RECOGNITION_DESIGNS.indexOf(design);
+    RECOGNITION_DESIGNS.splice(at, 1);
+    const off = mountHooks();
+    await settle();
+    await act(async () => {
+      await off.awards.refresh();
+      await off.certificates.refresh();
+    });
+    await off.practice.saveResult({ starttime: 1 });
+    await off.quiz.saveResult({ starttime: 1 });
+    const closed = sheetUp();
+    world.certificates = certificates;
+    const bare = await page();
+    check(`${design} taken off the list: no request, no check, no sheet, no section`, () => {
+      assert.deepEqual(world.calls, []);
+      assert.deepEqual(world.awardsChecks, [false, false]);
+      assert.equal(hosts(closed, 'modal').length, 0);
+      assert.equal(byTestId(bare, 'awards-section').length, 0);
+      assert.equal(byTestId(bare, 'certificates-section').length, 0);
+    });
+    RECOGNITION_DESIGNS.splice(at, 0, design);
+  }
+
+  reset();
+  world.certificates = certificates;
+  const full = await page();
+  check('kids My progress shows the awards and certificates sections with their data', () => {
+    assert.equal(byTestId(full, 'awards-section').length, 1);
+    assert.equal(byTestId(full, 'certificates-section').length, 1);
+    assert.equal(byTestId(full, 'award-row-a1').length, 1);
+    assert.equal(byTestId(full, 'certificate-card-cert-1').length, 1);
+  });
+
+  reset();
+  world.awards = undefined;
+  world.outcome = 'unsupported';
+  const old = await page();
+  check('kids My progress: a server without these pages (404) hides both sections quietly', () => {
+    assert.deepEqual([...world.calls].sort(), ['awards', 'certificates']);
+    assert.equal(byTestId(old, 'awards-section').length, 0);
+    assert.equal(byTestId(old, 'certificates-section').length, 0);
+    assert.equal(texts(old).filter(s => /^(awards|certificates)\./.test(s)).length, 0);
+  });
+
+  for (const width of [390, 1024, 1280]) {
+    reset();
+    world.width = width;
+    const kids = await page();
+    check(`kids at ${width}: the page leaves the title to the header bar`, () => {
+      assert.equal(texts(kids).filter(s => s === 'screen.myProgress.title').length, 0);
+    });
+  }
+  reset();
+  setDesign('corporate');
+  world.width = 1024;
+  const wide = await page();
+  check('corporate at 1024: the page keeps its own title', () => {
+    assert.equal(texts(wide).filter(s => s === 'screen.myProgress.title').length, 1);
+  });
+
+  for (const [design, size] of [['kids', 14], ['corporate', 12]] as const) {
+    reset();
+    setDesign(design);
+    const r = render(
+      h(MyProgressSection, { loading: false, error: true, isStale: false, onRetry: () => undefined, studentName: 'Ann', variant: 'phone' }),
+    );
+    check(`${design}: the small error text is ${size}`, () => {
+      assert.equal(styleOf(r, 'screen.myProgress.loadError').fontSize, `${size}px`);
+    });
+  }
+
+  // ---------------------------------------------------------------- badge
+  reset();
+  const colors: string[] = [];
+  const Colors = () => {
+    for (let i = 0; i < 5; i += 1) colors[i] = AwardBadgeModule.useBadgeColor(i);
+    return null;
+  };
+  render(h(Colors));
+  check('kids: every ring colour reaches 3:1 on the white disc', () => {
+    assert.equal(colors.length, 5);
+    for (const color of colors) assert.ok(contrast(color, kidsTokens.colors.surface) >= 3, color);
+  });
+
+  const badge = (earned: boolean) => render(h(AwardBadge, { number: 3, earned, color: '#16729A', size: 100 }));
+  check('kids badge, earned: a white disc with a solid ring of 8% in the programme colour, number in ink', () => {
+    const r = badge(true);
+    const ring = hosts(r, 'circle')[0].props;
+    assert.equal(ring.fill, kidsTokens.colors.surface);
+    assert.equal(ring.stroke, '#16729A');
+    assert.equal(ring.strokeWidth, 8);
+    assert.equal(ring.strokeDasharray, undefined);
+    assert.equal(hex(styleOf(r, '3').color), kidsTokens.colors.onSurface);
+    assert.equal(hosts(r, 'polygon').length, 0);
+  });
+  check('kids badge, not earned: a thinner dashed ring in the outline colour, number muted', () => {
+    const r = badge(false);
+    const ring = hosts(r, 'circle')[0].props;
+    assert.equal(ring.stroke, kidsTokens.colors.outline);
+    assert.equal(ring.strokeWidth, 4);
+    assert.ok(ring.strokeDasharray);
+    assert.equal(hex(styleOf(r, '3').color), kidsTokens.colors.onSurfaceVariant);
+  });
+  check('corporate badge is still the hexagon', () => {
+    setDesign('corporate');
+    const r = badge(true);
+    assert.equal(hosts(r, 'circle').length, 0);
+    assert.equal(hosts(r, 'polygon')[0].props.fill, '#16729A');
+    assert.equal(hex(styleOf(r, '3').color), corporateTokens.colors.onPrimary);
+  });
+
+  // ---------------------------------------------------------------- cards
+  const unit = { levelid: 'L1', levelname: KHMER_MODULE, leveldescription: 'About', progress: 90, textLanguage: { levelname: 'km' } };
+  services.useFont = require('../../../services/hooks/useFont').default;
+  services.useTypeRole = require('../../../services/hooks/useTypeRole').default;
+  services.useUnit = () => ({ fetch: () => undefined, clear: () => undefined, units: [unit], selectUnit: async () => undefined });
+  services.useLibrary = () => ({
+    curricula: [{ curriculumid: 'c1', curriculumname: 'P', grades: [{ gradeid: 'G1', gradename: 'G', levels: [{ ...unit, number_lessons: 5, number_completed_lessons: 0 }] }] }],
+    isLoading: false, isEmpty: false, isUnavailable: false, hasEntry: true,
+  });
+  const UnitScreen = require('../../UnitSelection/UnitSelectionScreen').default;
+  const LibraryScreen = require('../../Library/LibraryScreen').default;
+  for (const [name, Screen] of [['module', UnitScreen], ['library', LibraryScreen]] as const) {
+    reset();
+    const r = render(h(Screen));
+    check(`kids ${name} card: the summary's percent, not the server's; a Khmer name in the Khmer font`, () => {
+      assert.deepEqual(texts(r).filter(s => s.includes('%')), ['screen.level.progressLabel 40%']);
+      assert.equal(styleOf(r, KHMER_MODULE).fontFamily, 'NotoSansKhmerBold');
+    });
+    reset();
+    world.summary = undefined;
+    const none = render(h(Screen));
+    check(`kids ${name} card: no summary row, no line and no bar`, () => {
+      assert.ok(texts(none).includes(KHMER_MODULE));
+      assert.equal(texts(none).filter(s => s.includes('%')).length, 0);
+      assert.equal(byTestId(none, 'progress-card-bar').length, 0);
+    });
+  }
+  for (const [width, columns] of [[390, 1], [768, 2], [1280, 3]]) {
+    reset();
+    world.width = width;
+    const r = render(h(LibraryScreen));
+    check(`kids library at ${width}: ${columns} column(s), in a scrolling list`, () => {
+      const list = r.root.findAll(n => typeof n.props.numColumns === 'number')[0];
+      assert.equal(list.props.numColumns, columns);
+    });
+  }
+
+  done();
+}
+main().catch(e => {
+  console.error(e);
+  process.exit(1);
+});
