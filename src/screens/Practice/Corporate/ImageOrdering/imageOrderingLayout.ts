@@ -1,4 +1,4 @@
-// Corporate picture ordering: how big the pictures are. No react-native
+// Picture ordering, both designs: how big the pictures are. No react-native
 // imports (tested in plain node).
 //
 // The approved design is 2 across on a phone (picture 104 high) and 4 across
@@ -18,6 +18,7 @@
 // costs a whole picture's height on a short screen.
 import { gridColumns, gridItemWidth } from '../../../../components/drag/reorder';
 import {
+  captionRowHeight,
   COMPACT_ORDERING_CHROME,
   COMPACT_ORDERING_MIN_IMAGE,
 } from '../../../../components/kit/compactTile';
@@ -33,6 +34,10 @@ export const PHONE_IMAGE_HEIGHT = 104;
 export const DESKTOP_IMAGE_HEIGHT = 128;
 /** A tile beyond its picture: 7 + 7 padding, 6 gap and the 44 caption / audio row. */
 export const TILE_CHROME = 64;
+/** The same at the kit's scale: the caption row grows, the frame and gap do not. */
+export function tileChrome(scale: number): number {
+  return TILE_CHROME - 44 + captionRowHeight(scale);
+}
 /** Compact: a tile beyond its picture is only its frame (the caption is on the picture). */
 export const COMPACT_TILE_CHROME = COMPACT_ORDERING_CHROME;
 /** Compact: the smallest picture (the audio circle still clears the mark). */
@@ -65,6 +70,7 @@ export function imageOrderingLayout({
   gridTop,
   count,
   compact,
+  scale = 1,
 }: {
   /** The shell's `layout.availableWidth`. */
   availableWidth: number;
@@ -74,6 +80,8 @@ export function imageOrderingLayout({
   gridTop: number;
   count: number;
   compact: boolean;
+  /** The kit's scale: the caption row under a regular tile grows with it. */
+  scale?: number;
 }): ImageOrderingLayout {
   const columns = compact ? compactColumns(availableWidth, count) : gridColumns(availableWidth);
   const gap = compact ? COMPACT_GAP : columns === 4 ? 16 : 12;
@@ -83,7 +91,7 @@ export function imageOrderingLayout({
   if (!(room > 0) || count <= 0) return { columns, gap, tileWidth, imageHeight: preferred };
   const rows = Math.ceil(count / columns);
   const perRow = (room - gap * (rows - 1)) / rows;
-  const fit = Math.floor(perRow - (compact ? COMPACT_TILE_CHROME : TILE_CHROME));
+  const fit = Math.floor(perRow - (compact ? COMPACT_TILE_CHROME : tileChrome(scale)));
   const floor = compact ? COMPACT_MIN_IMAGE_HEIGHT : MIN_IMAGE_HEIGHT;
   return { columns, gap, tileWidth, imageHeight: Math.min(preferred, Math.max(floor, fit)) };
 }

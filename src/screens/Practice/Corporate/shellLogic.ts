@@ -1,4 +1,4 @@
-// The corporate question shell's rules, with no react-native imports so they
+// The question shell's rules, with no react-native imports so they
 // run in plain node (`yarn test:shell`). CorporateQuestionShell.tsx only
 // renders what these return and performs the effect of each press.
 //
@@ -14,7 +14,9 @@
 //   try: it is what practiceRef.retry() does after the popup.
 // - Today's popup forces "Show answer" once tries > 2, so a learner gets at
 //   most three attempts. The inline footer keeps that cap: Try again is
-//   offered while tries <= 2; Show answer is offered after any wrong answer.
+//   offered while tries <= 2. Show answer is offered from try `showAnswerFrom`
+//   on: any wrong answer by default, and only once the three tries are used in
+//   the kids design.
 // - After Show answer, Next sends onSubmit(tries, false, true) with no
 //   answer: the screen moves on without recording anything, as today.
 // - Quiz has one attempt: after any answer, Next moves on (what the popup's
@@ -34,19 +36,23 @@ import type {
 export const MAX_PRACTICE_TRIES = 3;
 
 /**
- * How long a freshly shown question ignores taps. The second tap of a quick
- * double tap on Next lands where the next question's Submit now sits (the
- * footer does not move), and multiple choice is ready at once, so without
- * this it would submit a blank answer on the new question. Readiness cannot
- * be the guard: a body may be ready immediately. 500 ms covers a double tap
- * (OS double-tap windows are 300 to 500 ms) and is shorter than anyone
- * reads a new question and answers it.
+ * How long new footer buttons ignore taps: those of a freshly shown question,
+ * those that replace the last ones when the result state changes (Submit,
+ * Try again, Show answer), and those of a new attempt (Retry, which stays
+ * where it is). The footer does not move, so the second tap of a quick double
+ * tap lands on whatever took the first button's place: a blank Submit on the
+ * next question, Next before the result was seen, or a second Retry that
+ * costs another try. Readiness cannot be the guard: a body may be ready
+ * immediately. 500 ms covers a double tap (OS double-tap windows are 300 to
+ * 500 ms) and is shorter than anyone reads a new question or a result and
+ * acts on it.
  */
 export const ARM_MS = 500;
 
-/** Whether a question shown at `mountedAt` accepts taps at `now`. */
-export function pressArmed(mountedAt: number, now: number): boolean {
-  return now - mountedAt >= ARM_MS;
+/** Whether buttons that appeared at `shownAt` accept taps at `now`. */
+export function pressArmed(shownAt: number, now: number): boolean {
+  // A clock set back while a question is open must not leave them dead.
+  return now < shownAt || now - shownAt >= ARM_MS;
 }
 
 export interface ShellState {
@@ -95,6 +101,8 @@ export interface FooterInput {
   scoreAtEnd?: boolean;
   /** Whether this is the last question (names the button Finish under `scoreAtEnd`). */
   isLast?: boolean;
+  /** Practice: the first try after whose wrong answer "Show answer" is offered (default 1). */
+  showAnswerFrom?: number;
 }
 
 /** Whether "Try again" is still offered after a wrong answer (practice). */
@@ -147,7 +155,7 @@ function footerActionsFor(input: FooterInput): ShellAction[] {
     case 'incorrect':
       if (mode === 'quiz') return [next];
       return footerActions('incorrect', {
-        canShowAnswer: true,
+        canShowAnswer: tries >= (input.showAnswerFrom ?? 1),
         canRetry: canTryAgain(mode, tries),
       }).map(a => ({ ...a, disabled: false }));
     default:
@@ -183,10 +191,12 @@ export interface PressContext {
   hideRetry?: boolean;
   /** The body's evaluate(); only called for Submit. */
   evaluate: () => QuestionEvaluation;
-  /** False while the question is still inside ARM_MS (see pressArmed). */
+  /** False while the buttons are still inside ARM_MS (see pressArmed). */
   armed?: boolean;
   /** Quiz only: no per-question result (see FooterInput). */
   scoreAtEnd?: boolean;
+  /** As FooterInput.showAnswerFrom. */
+  showAnswerFrom?: number;
 }
 
 /**
@@ -207,6 +217,7 @@ export function shellPress(
     hideRetry: ctx.hideRetry,
     leaving: state.leaving,
     scoreAtEnd: ctx.scoreAtEnd,
+    showAnswerFrom: ctx.showAnswerFrom,
   }).find(a => a.id === id && !a.disabled);
   const none = { state, effect: { kind: 'none' } as ShellEffect };
   if (!offered || ctx.armed === false) return none;

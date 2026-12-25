@@ -11,7 +11,7 @@ import type { ReorderItem, ReorderStatus } from '@/components/drag';
 import MovableTile from '@/components/kit/MovableTile';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import { ORDERING_COMPACT_AUDIO_DISC_OFFSET } from '@/components/kit/compactTile';
-import { useSmallText } from '@/components/kit/kitText';
+import { useKitScale, useSmallText } from '@/components/kit/kitText';
 import { tileFrameStyle } from '@/components/kit/tileStyle';
 import { useReportAnswer } from '../useReportAnswer';
 import type { QuestionBodyProps } from '../types';
@@ -52,6 +52,7 @@ export default function ImageOrderingBody({
   const theme = useTheme();
   const { t } = useTranslation();
   const small = useSmallText();
+  const scale = useKitScale();
 
   const questionOptions = useMemo(
     () => _.get(question, 'questionobject.questionoptions', []) as QuestionOption[],
@@ -114,6 +115,7 @@ export default function ImageOrderingBody({
     gridTop,
     count: items.length,
     compact,
+    scale,
   });
 
   const frameFor = useCallback(

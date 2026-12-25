@@ -1,5 +1,5 @@
-// The shared corporate question kit (docs/design/corporate-question-types).
-// Corporate-theme schools only: kids-theme schools keep today's screens.
+// The shared question kit (docs/design/corporate-question-types). Its question
+// pieces draw in both designs; kids gets larger sizes (useKitScale).
 export { default as MovableTile, AUDIO_RESERVE } from './MovableTile';
 export type { MovableTileProps } from './MovableTile';
 export { default as Slot } from './Slot';

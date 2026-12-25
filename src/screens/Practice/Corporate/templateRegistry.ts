@@ -4,8 +4,8 @@
 import { TemplateTypeId } from '../../../constants/QuestionTemplate';
 
 /**
- * One corporate module per question type, each in its own file in this
- * folder. Steps 2 to 6 of the rebuild each replace ONE of those files.
+ * One rebuilt module per question type, each in its own file in this folder,
+ * shown in both designs.
  */
 export type CorporateModuleName =
   | 'MCQText'
@@ -15,7 +15,7 @@ export type CorporateModuleName =
   | 'Matching'
   | 'FillBlank';
 
-/** Templates 1 to 8. Anything else (fractions, the prototypes) keeps today's renderer. */
+/** Templates 1 to 8. Anything else (fractions, the prototypes) keeps its legacy renderer. */
 export const CORPORATE_MODULE_BY_TEMPLATE: Readonly<Record<number, CorporateModuleName>> = {
   [TemplateTypeId.MCQSingleText]: 'MCQText',
   [TemplateTypeId.MCQMultiText]: 'MCQText',
@@ -28,15 +28,15 @@ export const CORPORATE_MODULE_BY_TEMPLATE: Readonly<Record<number, CorporateModu
 };
 
 export type ModuleChoice =
-  | { theme: 'corporate'; name: CorporateModuleName }
-  | { theme: 'kids'; templateId: number };
+  | { kind: 'module'; name: CorporateModuleName }
+  | { kind: 'legacy'; templateId: number };
 
 /**
- * Corporate schools get the corporate module for templates 1 to 8; every
- * other case (a kids-theme school, or a template the corporate set does
- * not cover) gets today's renderer for the template.
+ * Templates 1 to 8 get the rebuilt module, in both designs; every other
+ * template (fractions and the prototypes, or an unknown id) gets its legacy
+ * renderer.
  */
-export function chooseModule(templateId: number, isCorporate: boolean): ModuleChoice {
-  const name = isCorporate ? CORPORATE_MODULE_BY_TEMPLATE[templateId] : undefined;
-  return name ? { theme: 'corporate', name } : { theme: 'kids', templateId };
+export function chooseModule(templateId: number): ModuleChoice {
+  const name = CORPORATE_MODULE_BY_TEMPLATE[templateId];
+  return name ? { kind: 'module', name } : { kind: 'legacy', templateId };
 }

@@ -2,7 +2,7 @@ import { AppButton, EyebrowText } from '@/components';
 import { QuestionColumn } from '@/components/kit';
 import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import { useFont, useTypeRole } from '@/services';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
@@ -19,6 +19,14 @@ import { pickCharacter } from './mascot';
 import ResultIllustration, { hasResultIllustration, MASCOT_GAP } from './ResultIllustration';
 import useReducedMotion from './useReducedMotion';
 
+/**
+ * `stacked`: picture, words and Finish one under another. `beside`: picture
+ * left of the words, at full size (kids, a low tablet). `compact`: the same
+ * row in small sizes (a phone on its side; kids, a low window too narrow for
+ * the full sizes).
+ */
+export type ResultLayout = 'stacked' | 'beside' | 'compact';
+
 export interface CorporateResultProps {
   band: ResultBand;
   score: number;
@@ -26,14 +34,51 @@ export interface CorporateResultProps {
   percentage: number;
   metaLine: string;
   onFinish: () => void;
+  /** The language of the names in `metaLine`, when it is not the interface's. */
+  metaLanguage?: string;
+  /**
+   * Kids design: the picture drawn instead of the animated mascot, sized for
+   * the layout it is in.
+   */
+  illustration?: (layout: ResultLayout) => ReactNode;
+  /**
+   * Kids design: a picture behind the page. With it the page is `surface` and
+   * the result sits on a card, so the picture never runs behind the words.
+   */
+  scenery?: ReactNode;
+  /** The ring's fill on a pass, where the theme's mint card colour is another. */
+  passFill?: string;
 }
 
 const EASE = Easing.bezier(0.22, 1, 0.36, 1);
 const RING_MS = 900;
 /** On wide screens the Finish pill stops at this width, centred. */
 const FINISH_MAX_WIDTH = 360;
+/** The card under the words when there is scenery behind the page. */
+const CARD_MAX_WIDTH = 560;
 /** Phones turned sideways are too short for the stacked layout. */
 const COMPACT_HEIGHT = 500;
+/** With scenery, a window narrower than this (split screen) always stacks. */
+const SIDE_BY_SIDE_MIN_WIDTH = 480;
+/** With scenery, Finish is as wide as the card below this width. */
+const CARD_WIDE_FINISH_BELOW = 768;
+/** With scenery, a stacked window under this height closes up its gaps. */
+const ROOMY_HEIGHT = 800;
+/**
+ * With scenery, a window wider than high and under this height puts the picture
+ * beside the card, so that Finish is in view. The stacked page needs 826 with
+ * the header (Khmer, the longest hint, names on two lines); 24 more is left for
+ * a status bar.
+ */
+const STACKED_MIN_HEIGHT = 850;
+/** Below this width the large picture and ring do not fit beside the words. */
+const BESIDE_MIN_WIDTH = 768;
+/**
+ * With scenery, a window wider than high but narrower than that goes side by
+ * side in the small sizes under this height. The stacked page needs 696 here;
+ * 24 more is left for a status bar.
+ */
+const NARROW_STACKED_MIN_HEIGHT = 720;
 
 /** Readable by screen readers, invisible and out of the layout. */
 const VISUALLY_HIDDEN = {
@@ -127,6 +172,11 @@ function ScoreRing({
 }
 
 // ---------------------------------------------------------------- screen
+/**
+ * The result of a quiz, for both designs. Corporate passes only the result;
+ * kids also passes its picture and its scenery, and takes its colours from the
+ * kids theme.
+ */
 export default function CorporateResult({
   band,
   score,
@@ -134,23 +184,48 @@ export default function CorporateResult({
   percentage,
   metaLine,
   onFinish,
+  metaLanguage,
+  illustration,
+  scenery,
+  passFill,
 }: CorporateResultProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const title = useTypeRole('screenTitle');
   const body = useTypeRole('body');
   // One mascot per mount: random, never re-rolled by a re-render.
   const [character] = useState(() => pickCharacter());
-  const compact = height < COMPACT_HEIGHT;
+  const lowAndNarrow =
+    Boolean(scenery) &&
+    width > height &&
+    width >= SIDE_BY_SIDE_MIN_WIDTH &&
+    width < BESIDE_MIN_WIDTH &&
+    height < NARROW_STACKED_MIN_HEIGHT;
+  const compact =
+    lowAndNarrow ||
+    (height < COMPACT_HEIGHT && (!scenery || width >= SIDE_BY_SIDE_MIN_WIDTH));
+  const low =
+    Boolean(scenery) &&
+    !compact &&
+    width > height &&
+    width >= BESIDE_MIN_WIDTH &&
+    height < STACKED_MIN_HEIGHT;
+  const sideBySide = compact || low;
+  const layout: ResultLayout = compact ? 'compact' : low ? 'beside' : 'stacked';
+  const tight = Boolean(scenery) && !sideBySide && height < ROOMY_HEIGHT;
+  const cardWideFinish = Boolean(scenery) && width < CARD_WIDE_FINISH_BELOW;
   const passed = band === 'passed';
 
   // Colour follows the band, never red or orange. Pass: success green text
-  // (successText, 5.4:1 on white) with a green arc on a pale mint disc.
+  // (successText, 5.4:1 on white) with a green arc on a pale disc: mint in
+  // corporate, the colour passed in as `passFill` otherwise.
   // Otherwise: the brand blue arc and ink.
   const arc = passed ? theme.colors.successText : theme.colors.primary;
-  const ringFill = passed ? theme.colors.cards[1].primary : theme.colors.primaryLight;
+  const ringFill = passed
+    ? passFill ?? theme.colors.cards[1].primary
+    : theme.colors.primaryLight;
   const headlineColor = passed ? theme.colors.successText : theme.colors.onBackground;
 
   const headline = t(`corporate.result.${band}Title`);
@@ -179,7 +254,7 @@ export default function CorporateResult({
           fontSize: title.fontSize,
           lineHeight: title.lineHeight,
           color: headlineColor,
-          textAlign: compact ? 'left' : 'center',
+          textAlign: sideBySide ? 'left' : 'center',
         }}>
         {headline}
       </Text>
@@ -187,7 +262,7 @@ export default function CorporateResult({
   );
 
   const textColumn = (
-    <View style={{ alignItems: compact ? 'flex-start' : 'center', flexShrink: 1 }}>
+    <View style={{ alignItems: sideBySide ? 'flex-start' : 'center', flexShrink: 1 }}>
       {headlineNode}
       {/* Native reads the label. Web ignores aria-label on a plain Text, so
           there the visible line is hidden from assistive tech and the full
@@ -201,7 +276,7 @@ export default function CorporateResult({
           fontSize: body.fontSize + 1,
           lineHeight: body.lineHeight + 2,
           color: theme.colors.onSurface,
-          textAlign: compact ? 'left' : 'center',
+          textAlign: sideBySide ? 'left' : 'center',
         }}>
         {score_}
       </Text>
@@ -217,14 +292,18 @@ export default function CorporateResult({
             fontSize: body.fontSize,
             lineHeight: body.lineHeight,
             color: theme.colors.onSurfaceVariant,
-            textAlign: compact ? 'left' : 'center',
+            textAlign: sideBySide ? 'left' : 'center',
           }}>
           {hint}
         </Text>
       )}
       {metaLine.length > 0 && (
         <View style={{ marginTop: compact ? 8 : 16 }}>
-          <EyebrowText>{metaLine}</EyebrowText>
+          <EyebrowText
+            textLanguage={metaLanguage}
+            style={scenery && !sideBySide ? { textAlign: 'center' } : undefined}>
+            {metaLine}
+          </EyebrowText>
         </View>
       )}
     </View>
@@ -243,8 +322,10 @@ export default function CorporateResult({
     </View>
   );
 
-  const showMascot = hasResultIllustration();
-  const mascot = (
+  const showMascot = Boolean(illustration) || hasResultIllustration();
+  const mascot = illustration ? (
+    illustration(layout)
+  ) : (
     <ResultIllustration
       band={band}
       character={character}
@@ -253,9 +334,67 @@ export default function CorporateResult({
     />
   );
 
-  return (
+  const summary = sideBySide ? (
+    <>
+      {ring}
+      {textColumn}
+    </>
+  ) : (
+    <>
+      {/* The stack header already says "Result"; don't read it twice (F-09). */}
+      <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
+        {t('screen.result.header')}
+      </EyebrowText>
+      <View style={{ height: tight ? 12 : 20 }} />
+      {ring}
+      <View style={{ height: tight ? 12 : 24 }} />
+      {textColumn}
+    </>
+  );
+  // Without scenery the words sit straight on the page.
+  const framed = scenery ? (
+    <View
+      testID="result-card"
+      style={{
+        backgroundColor: theme.colors.surface,
+        borderWidth: 1,
+        borderColor: theme.colors.divider,
+        borderRadius: theme.radii.card,
+        padding: 24,
+        maxWidth: CARD_MAX_WIDTH,
+        alignItems: 'center',
+        ...(sideBySide
+          ? { flexDirection: 'row', gap: 28, flexShrink: 1 }
+          : { width: '100%' }),
+      }}>
+      {summary}
+    </View>
+  ) : (
+    summary
+  );
+
+  const finish = (
+    // A normal pill: full width on phones, capped and centred on wide screens.
+    <View
+      testID={scenery ? 'finish-slot' : undefined}
+      style={{
+        width: '100%',
+        maxWidth: cardWideFinish ? CARD_MAX_WIDTH : FINISH_MAX_WIDTH,
+        alignSelf: 'center',
+      }}>
+      <AppButton label={t('screen.result.finishButton')} onPress={onFinish} fullWidth />
+    </View>
+  );
+  // Side by side below 768 (a small phone sideways, or a low, narrow window such
+  // as half of a laptop's browser), Finish goes under the card to share its width.
+  const finishUnderCard = compact && cardWideFinish;
+
+  const page = (
     <ScrollView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      style={{
+        flex: 1,
+        backgroundColor: scenery ? 'transparent' : theme.colors.background,
+      }}
       contentContainerStyle={{
         flexGrow: 1,
         justifyContent: 'center',
@@ -263,34 +402,42 @@ export default function CorporateResult({
       }}>
       <QuestionColumn>
         <View style={{ alignItems: 'center' }}>
-          {!compact && showMascot && (
-            <View style={{ marginBottom: MASCOT_GAP }}>{mascot}</View>
+          {!sideBySide && showMascot && (
+            <View style={{ marginBottom: tight ? 8 : MASCOT_GAP }}>{mascot}</View>
           )}
-          {compact ? (
+          {sideBySide ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
               {showMascot && mascot}
-              {ring}
-              {textColumn}
+              {finishUnderCard ? (
+                <View style={{ flexShrink: 1 }}>
+                  {framed}
+                  <View style={{ height: 16 }} />
+                  {finish}
+                </View>
+              ) : (
+                framed
+              )}
             </View>
           ) : (
+            framed
+          )}
+          {!finishUnderCard && (
             <>
-              {/* The stack header already says "Result"; don't read it twice (F-09). */}
-              <EyebrowText {...HIDE_FROM_SCREEN_READERS}>
-                {t('screen.result.header')}
-              </EyebrowText>
-              <View style={{ height: 20 }} />
-              {ring}
-              <View style={{ height: 24 }} />
-              {textColumn}
+              <View style={{ height: compact || tight ? 16 : 32 }} />
+              {finish}
             </>
           )}
-          <View style={{ height: compact ? 16 : 32 }} />
-          {/* A normal pill: full width on phones, capped and centred on wide screens. */}
-          <View style={{ width: '100%', maxWidth: FINISH_MAX_WIDTH, alignSelf: 'center' }}>
-            <AppButton label={t('screen.result.finishButton')} onPress={onFinish} fullWidth />
-          </View>
         </View>
       </QuestionColumn>
     </ScrollView>
+  );
+
+  if (!scenery) return page;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      {scenery}
+      {page}
+    </View>
   );
 }

@@ -1,5 +1,5 @@
-// Corporate matching (template 7): the tap state machine, readiness, grading
-// and marks. No react-native imports (tested in plain node).
+// Matching (template 7), both designs: the tap state machine, readiness,
+// grading and marks. No react-native imports (tested in plain node).
 //
 // Vocabulary. Each question option is a prompt AND the id of its slot; its
 // `questionassociate` is the answer chip that belongs on it. So a chip is
@@ -338,4 +338,30 @@ export function instructionText(
     });
   if (tap.activeSlot !== null) return t('corporate.matching.slotHint', { label: activePrompt });
   return t(allText ? 'corporate.matching.instruction' : 'corporate.matching.instructionPrompt');
+}
+
+/** A picture answer in the bank, at scale 1. */
+export const BANK_PICTURE_WIDTH = 150;
+
+/**
+ * At a larger kit scale a phone's slot is too narrow for a picture, its words
+ * and the mark side by side (a word would break in the middle), so the words
+ * go under the picture there. At scale 1 the slot keeps one line.
+ */
+export const STACKED_SLOT_BELOW = 480;
+
+export function stackPlacedPicture(scale: number, availableWidth: number | undefined): boolean {
+  return scale !== 1 && availableWidth !== undefined && availableWidth < STACKED_SLOT_BELOW;
+}
+
+/**
+ * The width of a picture answer in the bank: 150, or at a larger kit scale that
+ * much scaled but no wider than half the bank, so two still sit side by side on
+ * a phone. `availableWidth` is the shell's measured width, unknown on the first
+ * frame. The bank takes 12 of it (border and padding) and 10 between two.
+ */
+export function bankPictureWidth(scale: number, availableWidth: number | undefined): number {
+  if (scale === 1 || availableWidth === undefined) return BANK_PICTURE_WIDTH;
+  const half = Math.floor((availableWidth - 12 - 10) / 2);
+  return Math.min(Math.round(BANK_PICTURE_WIDTH * scale), half);
 }

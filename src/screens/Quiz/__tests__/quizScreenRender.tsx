@@ -31,10 +31,12 @@ import {
 } from '../../../components/ui/__tests__/a11yHarness';
 import type { ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion, OPT_A, OPT_B } from '../../../transforms/__tests__/contentFixtures';
+import kidsTokens from '../../../themes/tokens/kids';
 
 // ---- what the stand-ins read and record -----------------------------------
 
 const world: {
+  language: string;
   params: Record<string, string>;
   dispatched: any[];
   saved: Array<{ id: string; kind: string; payload: any }>;
@@ -49,9 +51,12 @@ const world: {
   popupVisible: boolean[];
   queued: boolean;
   notified: number;
+  /** The selected lesson quiz's name. */
+  quizName: string;
   /** What the quiz hook reports when it has no questions to give: null = the normal rows. */
   noQuestions: null | 'loading' | 'needsConnection' | 'unavailable';
 } = {
+  language: 'en',
   params: {},
   dispatched: [],
   saved: [],
@@ -66,6 +71,7 @@ const world: {
   popupVisible: [],
   queued: false,
   notified: 0,
+  quizName: 'Old lesson quiz',
   noQuestions: null,
 };
 
@@ -141,10 +147,10 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
-  getSelectedLanguage: () => 'en',
+  getSelectedLanguage: () => world.language,
   // A stale selection from an earlier lesson quiz: the module quiz must not use it.
   getSelectedLesson: () => ({ lessonid: 'old-lesson' }),
-  getSelectedModule: () => ({ lessonquizid: 'lq-old', lessonquizname: 'Old lesson quiz' }),
+  getSelectedModule: () => ({ lessonquizid: 'lq-old', lessonquizname: world.quizName }),
   getSelectedUnit: () => ({ levelid: 'L-selected' }),
 };
 extra['@/utils'] = { ...(extra['@/utils'] as object), createTimeStamp: () => 1700000000000 };
@@ -157,15 +163,6 @@ extra['../Practice/Components/ResultPopUpModal'] = {
     return null;
   },
 };
-for (const legacy of [
-  '../Practice/Components/MCQText/PracticeMCQText',
-  '../Practice/Components/MCQImage/PracticeMCQImage',
-  '../Practice/Components/ArrangeText/PracticeArrangeText',
-  '../Practice/Components/FillBlank/PracticeFillBlank',
-  '../Practice/Components/ArrangeImage/PracticeArrangeImage',
-  '../Practice/Components/DragDrop/PracticeDragDrop',
-])
-  extra[legacy] = { __esModule: true, default: () => null };
 const baseUi = extra['@/components/ui'] as any;
 extra['@/components/ui'] = {
   ...baseUi,
@@ -251,12 +248,27 @@ services.useQuiz = (id: string, kind?: string) => {
 
 const realNow = Date.now;
 let offset = 0;
-// The shell ignores taps for 500 ms after a question shows; each tap moves the clock on.
+// The shell ignores taps for 500 ms after a question shows and after each result
+// change; each tap moves the clock on.
 const tick = () => {
   offset += 5000;
   Date.now = () => realNow() + offset;
 };
 
+// The kids type scale's tablet eyebrow, so a counter that reads that role shows it.
+const EYEBROW = kidsTokens.typeScale.km.tablet.eyebrow;
+services.useTypeRole = (role: string) => ({
+  fontFamily: 'NotoSansKhmer',
+  ...(role === 'eyebrow' ? EYEBROW : { fontSize: 20, lineHeight: 26 }),
+});
+/** The size, line height, right margin and letter spacing the header's counter is drawn with. */
+function counterStyle() {
+  const r = render(world.navOptions.headerRight());
+  const node = r.root.findAll((n: any) => n.type === require('react-native-web').Text)[0];
+  const style = require('react-native-web').StyleSheet.flatten(node.props.style);
+  r.unmount();
+  return [style.fontSize, style.lineHeight, style.marginRight, Math.round(style.letterSpacing * 10) / 10];
+}
 const reset = (params: Record<string, string>) => {
   world.params = params;
   world.dispatched = [];
@@ -272,6 +284,7 @@ const reset = (params: Record<string, string>) => {
   world.popupVisible = [];
   world.queued = false;
   world.notified = 0;
+  world.quizName = 'Old lesson quiz';
   world.noQuestions = null;
 };
 const textOf = (n: any): string =>
@@ -387,6 +400,7 @@ async function main() {
       footer(r).props.onPress();
     });
     await answer(r, '12');
+    tick();
     await act(async () => {
       footer(r).props.onPress();
     });
@@ -538,6 +552,54 @@ async function main() {
     const r2 = render(h(Screen));
     assert.equal(world.navOptions.title, 'Old lesson quiz');
     r2.unmount();
+  });
+
+  await check2('kids: the counter, the progress bar and the quiz\'s own Khmer name as a wrapped title', async () => {
+    reset({});
+    state.isCorporate = false;
+    world.quizName = 'សំណួរអំពីការរាប់លេខពីមួយដល់ម្ភៃ';
+    const r = render(h(Screen));
+    assert.equal(world.navOptions.title, world.quizName);
+    assert.ok(JSON.stringify(world.navOptions.headerTitle()).includes(world.quizName), 'the wrapped title');
+    assert.equal(world.navOptions.headerRight().props.testID, 'practice-progress-label');
+    assert.equal(world.navOptions.headerRight().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
+    assert.ok(r.root.findAll(n => n.props?.testID === 'practice-progress-track').length > 0, 'the progress bar');
+    r.unmount();
+    state.isCorporate = true;
+  });
+
+  await check2('the counter: kids take the eyebrow role\'s size, corporate keeps its own', async () => {
+    // [size, line height, margin, spacing]; Latin spacing follows the size.
+    for (const [language, corporate, kidsSpacing] of [['en', [12, undefined, 20, 1.2], 1.4], ['km', [13, 20, 20, 0], 0]] as const) {
+      reset({});
+      world.language = language;
+      const r = render(h(Screen));
+      assert.deepEqual(counterStyle(), [...corporate], `corporate ${language}`);
+      r.unmount();
+      reset({});
+      world.language = language;
+      state.isCorporate = false;
+      const kids = render(h(Screen));
+      assert.deepEqual(counterStyle(), [14, 24, 20, kidsSpacing], `kids ${language}`);
+      kids.unmount();
+      state.isCorporate = true;
+    }
+    world.language = 'en';
+  });
+
+  await check2('kids module quiz: no right or wrong along the way', async () => {
+    reset({ kind: 'level', levelid: 'L1' });
+    state.isCorporate = false;
+    const r = render(h(Screen));
+    await answer(r, '12');
+    assert.equal(strips(r).length, 0, 'no result strip after question 1');
+    await answer(r, '7');
+    assert.equal(strips(r).length, 0, 'no result strip after the last question');
+    assert.ok(world.popupVisible.every(v => v === false), 'the result popup never opens');
+    assert.equal(world.saved.length, 1);
+    assert.deepEqual(world.replaced, [{ pathname: '/home/result', params: { kind: 'level', levelid: 'L1' } }]);
+    r.unmount();
+    state.isCorporate = true;
   });
 
   Date.now = realNow;

@@ -1,4 +1,4 @@
-// Corporate fill in the blank (template 8): the pure rules. No react-native
+// Fill in the blank (template 8), both designs: the pure rules. No react-native
 // imports, so they run in plain node (`yarn test:fillblank`).
 //
 // Grading is today's rule (gradeFillBlank, shared with the kids renderer), so

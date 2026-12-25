@@ -1,4 +1,4 @@
-// Pure style rules for the corporate question kit. No react-native imports
+// Pure style rules for the question kit (both designs). No react-native imports
 // (this file is loaded by plain node/tsx in the tests), and no hex: every
 // colour comes from the theme tokens passed in.
 import hexAlpha from '../../utils/hexAlpha';

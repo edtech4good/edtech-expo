@@ -1,5 +1,5 @@
-// Corporate multiple choice, pictures (templates 2 and 4): grading, selection
-// and tile sizing. No react-native imports (tested in plain node:
+// Multiple choice, pictures (templates 2 and 4), both designs: grading,
+// selection and tile sizing. No react-native imports (tested in plain node:
 // `yarn test:mcqimage`).
 //
 // Grading is today's rule, shared with the kids renderer and the text half
@@ -8,9 +8,10 @@
 // kids path sends, in the same order. The re-exports below keep one rule.
 //
 // Selection follows selectionMode.ts (templates 1 and 2 single-select in
-// corporate, with the multi-correct fallback; 3 and 4 multi).
+// both designs, with the multi-correct fallback; 3 and 4 multi).
 
 import type { BodyLayout } from '../types';
+import { scaled } from '../../../../components/kit/kitScale';
 import {
   compactCaptionShown,
   MCQ_COMPACT_FRAME,
@@ -37,6 +38,10 @@ export const CARD_FRAME = 8;
 export const COMPACT_CARD_FRAME = MCQ_COMPACT_FRAME;
 /** Space under the picture in the regular layout: the gap, then the caption row. */
 export const CARD_CAPTION = 6 + 48;
+/** The same at the kit's scale: the gap stays, the caption row is scaled. */
+export function cardCaption(scale: number): number {
+  return 6 + scaled(48, scale);
+}
 /**
  * The smallest picture in the regular layout. Below #109's 96 because two rows
  * and the result strip must fit a portrait phone without scrolling; a 72
@@ -75,7 +80,15 @@ export interface ImageGridPlan {
   /** The card's border plus padding, each side. */
   frame: number;
   gap: number;
+  /**
+   * The card's width where it is wider than its picture: set only at a larger
+   * kit scale, so a caption word has room beside the control.
+   */
+  cardWidth?: number;
 }
+
+/** The narrowest captioned card at a larger kit scale, before scaling. */
+export const CAPTIONED_CARD_WIDTH = 150;
 
 /**
  * Columns and picture side, from the space the shell measured (`layout`),
@@ -98,8 +111,10 @@ export function planImageGrid(args: {
   count: number;
   breakpointSize: number;
   layout: BodyLayout | null;
+  /** The kit's scale (default 1): the caption row under a picture grows with it. */
+  scale?: number;
 }): ImageGridPlan {
-  const { count, breakpointSize, layout } = args;
+  const { count, breakpointSize, layout, scale = 1 } = args;
   if (!layout) {
     return { columns: count <= 1 ? 1 : 2, side: breakpointSize, compact: false, frame: CARD_FRAME, gap: GRID_GAP };
   }
@@ -123,24 +138,34 @@ export function planImageGrid(args: {
   const rows = Math.max(1, Math.ceil(count / columns));
   const cell = Math.floor((W - GRID_GAP * (columns - 1)) / columns);
   const perRow = (H - GRID_GAP * (rows - 1)) / rows;
-  const heightSide = Math.floor(perRow - 2 * CARD_FRAME - CARD_CAPTION);
+  const heightSide = Math.floor(perRow - 2 * CARD_FRAME - cardCaption(scale));
   const side = Math.min(
     breakpointSize,
     cell - 2 * CARD_FRAME,
     Math.max(REGULAR_MIN_TILE, heightSide),
   );
-  return { columns, side: Math.max(1, Math.floor(side)), compact: false, frame: CARD_FRAME, gap: GRID_GAP };
+  const plan: ImageGridPlan = {
+    columns,
+    side: Math.max(1, Math.floor(side)),
+    compact: false,
+    frame: CARD_FRAME,
+    gap: GRID_GAP,
+  };
+  if (scale === 1) return plan;
+  const cardWidth = Math.min(cell, scaled(CAPTIONED_CARD_WIDTH, scale));
+  return cardWidth > plan.side + 2 * CARD_FRAME ? { ...plan, cardWidth } : plan;
 }
 
 /** Width of the grid for a plan: exactly `columns` cards and their gaps. */
 export function planWidth(plan: ImageGridPlan): number {
-  return plan.columns * (plan.side + 2 * plan.frame) + (plan.columns - 1) * plan.gap;
+  const card = plan.cardWidth ?? plan.side + 2 * plan.frame;
+  return plan.columns * card + (plan.columns - 1) * plan.gap;
 }
 
 /** Height of the grid for a plan, for `count` cards, excluding captions' growth (regular: a caption row under each picture). */
-export function planHeight(plan: ImageGridPlan, count: number): number {
+export function planHeight(plan: ImageGridPlan, count: number, scale = 1): number {
   const rows = Math.max(1, Math.ceil(count / plan.columns));
-  const per = plan.side + 2 * plan.frame + (plan.compact ? 0 : CARD_CAPTION);
+  const per = plan.side + 2 * plan.frame + (plan.compact ? 0 : cardCaption(scale));
   return rows * per + (rows - 1) * plan.gap;
 }
 

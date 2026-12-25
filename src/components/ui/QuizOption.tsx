@@ -1,3 +1,4 @@
+import { scaled } from '@/components/kit/kitScale';
 import { useFont } from '@/services';
 import hexAlpha from '@/utils/hexAlpha';
 import { Pressable, Text, View } from 'react-native';
@@ -22,9 +23,9 @@ export interface QuizOptionProps {
   /**
    * What the option is to assistive tech. Leave it out for today's
    * behaviour (a radio, with `selected` state). 'radio' or 'checkbox'
-   * sets that role and `aria-checked`, as those roles expect: the
-   * corporate multiple choice passes 'radio' for single-select and
-   * 'checkbox' for multi.
+   * sets that role and `aria-checked`, as those roles expect: multiple
+   * choice (both designs) passes 'radio' for single-select and 'checkbox'
+   * for multi.
    */
   selectionRole?: 'radio' | 'checkbox';
   /**
@@ -33,16 +34,21 @@ export interface QuizOptionProps {
    */
   dense?: boolean;
   /**
-   * The name a screen reader hears, when it is more than `label` (the
-   * corporate multiple choice adds "correct" or "incorrect" after Submit).
+   * The name a screen reader hears, when it is more than `label` (multiple
+   * choice adds "correct" or "incorrect" after Submit).
    * Leave it out and the label is read as today.
    */
   accessibilityLabel?: string;
+  /**
+   * What the option's sizes are multiplied by (default 1). The rebuilt
+   * multiple choice passes the question kit's scale: larger for kids.
+   */
+  sizeScale?: number;
 }
 
-function CheckIcon({ color }: { color: string }) {
+function CheckIcon({ color, size }: { color: string; size: number }) {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M5 13l4 4L19 7"
         stroke={color}
@@ -54,9 +60,9 @@ function CheckIcon({ color }: { color: string }) {
   );
 }
 
-function XIcon({ color }: { color: string }) {
+function XIcon({ color, size }: { color: string; size: number }) {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M6 6l12 12M18 6L6 18"
         stroke={color}
@@ -78,9 +84,11 @@ export default function QuizOption({
   selectionRole,
   dense = false,
   accessibilityLabel,
+  sizeScale = 1,
 }: QuizOptionProps) {
   const theme = useTheme();
   const fontFamily = useFont('semi', 'body', labelLanguage);
+  const px = (n: number) => scaled(n, sizeScale);
   const scale = useSharedValue(1);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -97,15 +105,14 @@ export default function QuizOption({
     scale.value = withTiming(1, { duration: 100 });
   };
 
-  // NOTE: per the design spec, the "selected" state's border deliberately
-  // reuses colors.success (not colors.selection) — colors.selection is
-  // reserved for the radio ring accent. Implemented literally as specified.
+  // The picked border has its own token: corporate's design draws it in the
+  // success mint, the kids design in blue (a choice is not a right answer).
   let backgroundColor = theme.colors.surface;
   let borderColor = theme.colors.divider;
   let borderWidth = 1;
 
   if (state === 'selected') {
-    borderColor = theme.colors.success;
+    borderColor = theme.colors.selectionBorder;
     borderWidth = 2;
   } else if (state === 'correct') {
     backgroundColor = hexAlpha(theme.colors.success, 0.12);
@@ -130,7 +137,7 @@ export default function QuizOption({
           alignItems: 'center',
           // v2.1: min-height, not a fixed height — Khmer labels wrap to
           // more lines than English and must be able to grow the card.
-          minHeight: dense ? 48 : 56,
+          minHeight: px(dense ? 48 : 56),
           paddingHorizontal: 16,
           paddingVertical: dense ? 12 : 16,
           borderRadius: theme.radii.card,
@@ -142,10 +149,10 @@ export default function QuizOption({
       ]}>
       <View
         style={{
-          width: 24,
-          height: 24,
-          borderRadius: 12,
-          borderWidth: isRinged ? 6 : 1.5,
+          width: px(24),
+          height: px(24),
+          borderRadius: px(24) / 2,
+          borderWidth: isRinged ? px(6) : 1.5,
           borderColor: isRinged ? theme.colors.selection : theme.colors.outline,
         }}
       />
@@ -154,7 +161,7 @@ export default function QuizOption({
           flex: 1,
           marginLeft: 12,
           fontFamily,
-          fontSize: 15,
+          fontSize: px(15),
           // Selected: teal text per the design, from `selectionText` (4.77:1
           // on white) rather than `selection` (4.14:1, under 4.5 for text).
           color:
@@ -167,18 +174,18 @@ export default function QuizOption({
       {showTrailing && (
         <View
           style={{
-            width: 24,
-            height: 24,
-            borderRadius: 12,
+            width: px(24),
+            height: px(24),
+            borderRadius: px(24) / 2,
             marginLeft: 12,
             backgroundColor: trailingColor,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
           {state === 'correct' ? (
-            <CheckIcon color={theme.colors.onPrimary} />
+            <CheckIcon color={theme.colors.onPrimary} size={px(14)} />
           ) : (
-            <XIcon color={theme.colors.onPrimary} />
+            <XIcon color={theme.colors.onPrimary} size={px(14)} />
           )}
         </View>
       )}

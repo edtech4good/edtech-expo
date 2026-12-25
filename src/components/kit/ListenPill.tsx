@@ -6,7 +6,8 @@ import { useFont } from '@/services';
 import { ClipSource, formatClock } from './audio/audioManager';
 import { useAudioClip } from './audio/useAudioClip';
 import { LevelBars, PauseGlyph, PlayGlyph, WarnGlyph } from './glyphs';
-import { useSmallText } from './kitText';
+import { scaled } from './kitScale';
+import { useKitScale, useSmallText } from './kitText';
 
 export interface ListenPillProps {
   /** Unique per clip, e.g. `q-${questionid}`. */
@@ -33,6 +34,8 @@ export default function ListenPill({ clipId, source, compact = false, testID }: 
   const { t } = useTranslation();
   const small = useSmallText();
   const mono = useFont('normal', 'mono');
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const { state, available, toggle } = useAudioClip(clipId, source);
   if (!available) return null;
 
@@ -50,6 +53,12 @@ export default function ListenPill({ clipId, source, compact = false, testID }: 
 
   const pillStyle = [
     styles.pill,
+    {
+      height: px(44),
+      columnGap: px(10),
+      paddingLeft: px(5),
+      paddingRight: px(18),
+    },
     compact ? styles.compactPill : null,
     {
       backgroundColor: playing ? theme.colors.primary : theme.colors.surface,
@@ -61,6 +70,7 @@ export default function ListenPill({ clipId, source, compact = false, testID }: 
       <View
         style={[
           styles.disc,
+          { width: px(32), height: px(32), borderRadius: px(32) / 2 },
           compact ? styles.compactDisc : null,
           {
             backgroundColor: playing
@@ -71,32 +81,32 @@ export default function ListenPill({ clipId, source, compact = false, testID }: 
           },
         ]}>
         {failed ? (
-          <WarnGlyph color={theme.colors.error} size={18} />
+          <WarnGlyph color={theme.colors.error} size={px(18)} />
         ) : loading ? (
           <ActivityIndicator size="small" color={theme.colors.primary} />
         ) : paused ? (
           <View style={{ marginLeft: 1.5 }}>
-            <PlayGlyph color={theme.colors.primary} size={14} />
+            <PlayGlyph color={theme.colors.primary} size={px(14)} />
           </View>
         ) : playing ? (
-          <PauseGlyph color={theme.colors.primary} size={14} />
+          <PauseGlyph color={theme.colors.primary} size={px(14)} />
         ) : (
           <View style={{ marginLeft: 1.5 }}>
-            <PlayGlyph color={theme.colors.onPrimary} size={14} />
+            <PlayGlyph color={theme.colors.onPrimary} size={px(14)} />
           </View>
         )}
       </View>
       {compact ? null : playing ? (
         <>
           <LevelBars color={fg} />
-          <Text style={{ fontFamily: mono, fontSize: 12, color: fg }}>{elapsed}</Text>
+          <Text style={{ fontFamily: mono, fontSize: px(12), color: fg }}>{elapsed}</Text>
         </>
       ) : (
         <Text
           style={{
             fontFamily: small.fontFamily,
-            fontSize: 14,
-            lineHeight: small.km ? 24 : 20,
+            fontSize: px(14),
+            lineHeight: px(small.km ? 24 : 20),
             color: fg,
           }}>
           {label}
@@ -133,14 +143,10 @@ export default function ListenPill({ clipId, source, compact = false, testID }: 
 
 const styles = StyleSheet.create({
   pill: {
-    height: 44,
     borderRadius: 999,
     borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
-    columnGap: 10,
-    paddingLeft: 5,
-    paddingRight: 18,
     alignSelf: 'center',
   },
   compactTarget: {
@@ -160,9 +166,6 @@ const styles = StyleSheet.create({
   },
   compactDisc: { width: 25, height: 25, borderRadius: 12.5 },
   disc: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

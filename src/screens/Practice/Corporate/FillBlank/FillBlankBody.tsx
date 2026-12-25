@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
@@ -8,10 +8,12 @@ import { QuestionOption } from '@/models';
 import { useBreakpoint, useFont, useResource } from '@/services';
 import { fromQuestionDistractorToQuestionOption } from '@/transforms';
 import { DragStage, Draggable, DropTarget, useDragToTarget } from '@/components/drag';
+import { NATURAL_WIDTH } from '@/components/drag/naturalWidth';
 import MovableTile from '@/components/kit/MovableTile';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import Slot from '@/components/kit/Slot';
-import { useSmallText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import { useKitScale, useSmallText } from '@/components/kit/kitText';
 import { slotFrame } from '@/components/kit/tileStyle';
 import ExpandedWithLayout from '@/components/layouts/ExpandedWithLayout';
 import PracticeFile from '@/components/practices/PracticeFile';
@@ -33,6 +35,10 @@ import {
 } from './fillBlankLogic';
 import type { QuestionBodyProps } from '../types';
 import { useReportAnswer } from '../useReportAnswer';
+
+// The copy's natural width on the web, but never narrower than the frame it is
+// carried in: a copy dragged out of a blank stays as wide as the blank.
+const LIFTED_WIDTH = NATURAL_WIDTH && ({ ...NATURAL_WIDTH, minWidth: '100%' } as const);
 
 /**
  * Fill in the blank (template 8), for CorporateQuestionShell. Behaviour is
@@ -62,6 +68,8 @@ export default function FillBlankBody({
   const theme = useTheme();
   const { t } = useTranslation();
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const sentenceFont = useFont('bold', 'display');
   const wide =
     useBreakpoint({ mobile: false, phablet: false, tablet: true, desktop: true }) === true;
@@ -109,6 +117,12 @@ export default function FillBlankBody({
 
   const locked = disabled || resultState !== 'answering';
 
+  // Each bank word's size as last laid out. A long word wraps in its tile;
+  // once placed, its ghost and the copy under the finger keep that shape.
+  const tileSizes = useRef(new Map<string, TileSize>()).current;
+  // And each blank's width: a copy dragged out of one is as wide as it.
+  const blankWidths = useRef(new Map<number, number>()).current;
+
   // ---- Drag. Draggable ids: `bank:<tile>` and `blank:<index>`; target ids:
   // `blank:<index>` and `bank`.
   const onDrop = useCallback((dragId: string, target: string | null) => {
@@ -146,7 +160,7 @@ export default function FillBlankBody({
   );
   const fileClip = useReplayClip('question-file', fileSource);
 
-  const sentenceSize = wide ? 24 : 18;
+  const sentenceSize = px(wide ? 24 : 18);
   const sentenceStyle = {
     fontFamily: sentenceFont,
     fontSize: sentenceSize,
@@ -174,8 +188,9 @@ export default function FillBlankBody({
           ? id.slice(5)
           : (view.filled[Number(id.slice(6))] ?? '');
         const tile = tileById.get(tileId);
+        const blankWidth = id.startsWith('blank:') ? blankWidths.get(Number(id.slice(6))) : undefined;
         return tile ? (
-          <View style={{ transform: [{ rotate: '-3deg' }] }}>
+          <View style={{ ...LIFTED_WIDTH, maxWidth: liftedWidth(tileSizes.get(tileId), blankWidth), transform: [{ rotate: '-3deg' }] }}>
             <MovableTile label={tile.questionoptiontext} state="dragging" />
           </View>
         ) : null;
@@ -221,7 +236,7 @@ export default function FillBlankBody({
               justifyContent: 'center',
               alignItems: 'center',
               maxWidth: '100%',
-              minHeight: wide ? 60 : 52,
+              minHeight: px(wide ? 60 : 52),
             }}>
             {groupUnit(unit).map((group, g) => (
               <View
@@ -229,7 +244,8 @@ export default function FillBlankBody({
                 style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}>
                 {group.map((piece, p) =>
                   piece.kind === 'text' ? (
-                    <Text key={p} style={[sentenceStyle, { flexShrink: 1 }]}>
+                    // Punctuation glued to a blank never gives way to it.
+                    <Text key={p} style={[sentenceStyle, { flexShrink: group.length > 1 ? 0 : 1 }]}>
                       {piece.text}
                     </Text>
                   ) : (
@@ -248,6 +264,7 @@ export default function FillBlankBody({
                       lifted={dragging?.id === `blank:${piece.index}`}
                       draggable={canDrag && view.filled[piece.index] !== null}
                       locked={locked}
+                      onWidth={width => blankWidths.set(piece.index, width)}
                       onPress={dnd.guardPress(() => setState(s => tapBlank(s, piece.index)))}
                     />
                   ),
@@ -294,6 +311,8 @@ export default function FillBlankBody({
                 draggable={canDrag && !used}
                 locked={locked}
                 ghost={ghost}
+                size={tileSizes.get(tile.questionoptionid)}
+                onSize={size => tileSizes.set(tile.questionoptionid, size)}
                 onPress={dnd.guardPress(() => setState(s => fillActive(s, tile.questionoptionid)))}
               />
             );
@@ -302,6 +321,20 @@ export default function FillBlankBody({
       )}
     </DragStage>
   );
+}
+
+interface TileSize {
+  width: number;
+  height: number;
+}
+
+/**
+ * The widest the copy under the finger may be: its bank tile, plus the
+ * thicker border's rounding. A copy out of a blank may also be as wide as
+ * the blank, as it was before there was a limit.
+ */
+function liftedWidth(size: TileSize | undefined, blankWidth = 0): number | undefined {
+  return size ? Math.max(size.width + 2, blankWidth) : undefined;
 }
 
 function parseTarget(target: string | null): BlankDropTo {
@@ -319,6 +352,7 @@ function BlankSlot({
   lifted,
   draggable,
   locked,
+  onWidth,
   onPress,
 }: {
   index: number;
@@ -330,6 +364,7 @@ function BlankSlot({
   lifted: boolean;
   draggable: boolean;
   locked: boolean;
+  onWidth: (width: number) => void;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -338,11 +373,13 @@ function BlankSlot({
   // under the pointer mid-drag would lose the pointer on the web.
   const ghost = slotFrame(theme.colors, hover ? 'hover' : 'empty');
   return (
-    <DropTarget id={`blank:${index}`}>
+    <DropTarget id={`blank:${index}`} style={styles.shrink}>
       {/* A placed word can be dragged out. Draggable adds no element a
           screen reader or the keyboard reaches: the Slot stays the control. */}
       <Draggable id={`blank:${index}`} enabled={draggable}>
-        <View style={lifted ? styles.hidden : undefined}>
+        <View
+          style={lifted ? styles.hidden : undefined}
+          onLayout={e => onWidth(e.nativeEvent.layout.width)}>
           <Slot
             testID={`fill-blank-${index}`}
             variant="blank"
@@ -378,6 +415,8 @@ function BankTile({
   draggable,
   locked,
   ghost,
+  size,
+  onSize,
   onPress,
 }: {
   tile: QuestionOption;
@@ -387,15 +426,19 @@ function BankTile({
   draggable: boolean;
   locked: boolean;
   ghost: ReturnType<typeof slotFrame>;
+  size: TileSize | undefined;
+  onSize: (size: TileSize) => void;
   onPress: () => void;
 }) {
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const audio = useResource(
     { name: _.get(tile, 'questionoptionfile.filename', '') },
     [tile.questionoptionid],
   );
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 4, maxWidth: '100%' }}>
       {used ? (
         // A word in a blank leaves a dashed ghost, so the bank does not jump.
         <View
@@ -403,8 +446,10 @@ function BankTile({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={{
-            minHeight: 48,
-            minWidth: 48,
+            flexShrink: 1,
+            // As tall as the word was, when it took more than one line.
+            minHeight: size && size.height > px(48) + 1 ? size.height : px(48),
+            minWidth: px(48),
             borderRadius: 12,
             borderWidth: ghost.borderWidth,
             borderStyle: 'dashed',
@@ -413,13 +458,15 @@ function BankTile({
             paddingHorizontal: 14,
             justifyContent: 'center',
           }}>
-          <Text style={{ fontSize: 17, lineHeight: small.km ? 30 : 22, opacity: 0 }}>
+          <Text style={{ fontSize: px(17), lineHeight: px(small.km ? 30 : 22), opacity: 0 }}>
             {tile.questionoptiontext}
           </Text>
         </View>
       ) : (
-        <Draggable id={`bank:${tile.questionoptionid}`} enabled={draggable}>
-          <View style={lifted ? { opacity: 0 } : undefined}>
+        <Draggable id={`bank:${tile.questionoptionid}`} enabled={draggable} style={styles.shrink}>
+          <View
+            style={lifted ? { opacity: 0 } : undefined}
+            onLayout={e => onSize(e.nativeEvent.layout)}>
             <MovableTile
               testID={`fill-tile-${tile.questionoptionid}`}
               label={tile.questionoptiontext}
@@ -459,6 +506,7 @@ function BankTile({
 
 const styles = StyleSheet.create({
   hidden: { opacity: 0 },
+  shrink: { flexShrink: 1 },
   bank: {
     flexDirection: 'row',
     flexWrap: 'wrap',

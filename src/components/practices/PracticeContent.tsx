@@ -1,7 +1,6 @@
 import { PracticeHandler } from '@/models';
 import { PracticeProps } from '@/screens/Practice/PracticeScreen';
 import { resolveQuestionModule } from '@/screens/Practice/Corporate/registry';
-import { useDesign } from '@/services';
 import _ from 'lodash';
 import { forwardRef, useEffect, useMemo } from 'react';
 import SizedBox from '../layouts/SizedBox';
@@ -22,17 +21,15 @@ export default forwardRef<PracticeHandler, PracticeProps>(
     },
     ref,
   ) {
-    const { isCorporate } = useDesign();
-
     useEffect(() => {
       console.log('Current Question Index: ', currentQuestionIndex);
     }, [question, currentQuestionIndex]);
 
-    // Corporate schools get the corporate module for templates 1 to 8, and
-    // everyone else today's renderer: see screens/Practice/Corporate.
+    // Templates 1 to 8 get the rebuilt module, the rest their legacy
+    // renderer: see screens/Practice/Corporate.
     const Module = useMemo(
-      () => resolveQuestionModule(question.templatetypeid, isCorporate),
-      [question.templatetypeid, isCorporate],
+      () => resolveQuestionModule(question.templatetypeid),
+      [question.templatetypeid],
     );
 
     // Keyed on the question's position, so every question gets a fresh

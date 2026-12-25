@@ -16,7 +16,13 @@ import assert from 'node:assert/strict';
 import React from 'react';
 
 const h = React.createElement;
-const drag: { opts: any; draggables: Record<string, boolean> } = { opts: null, draggables: {} };
+const drag: {
+  opts: any;
+  draggables: Record<string, boolean>;
+  /** The style each drag primitive was last given, by its id. */
+  styles: Record<string, any>;
+  renderLifted: (id: string) => any;
+} = { opts: null, draggables: {}, styles: {}, renderLifted: () => null };
 const fileProps: any[] = [];
 const t = (key: string, o?: Record<string, unknown>) => (o ? `${key}${JSON.stringify(o)}` : key);
 const extra: Record<string, unknown> = {
@@ -30,10 +36,17 @@ const extra: Record<string, unknown> = {
       drag.opts = opts;
       return { active: null, guardPress: (fn: any) => fn, _: {} };
     },
-    DragStage: (p: any) => h('div', null, p.children),
-    DropTarget: (p: any) => h('div', null, p.children),
+    DragStage: (p: any) => {
+      drag.renderLifted = p.renderLifted;
+      return h('div', null, p.children);
+    },
+    DropTarget: (p: any) => {
+      drag.styles[`target ${p.id}`] = p.style;
+      return h('div', null, p.children);
+    },
     Draggable: (p: any) => {
       drag.draggables[p.id] = !!(p.enabled ?? true);
+      drag.styles[`drag ${p.id}`] = p.style;
       return h('div', null, p.children);
     },
   },
@@ -180,6 +193,92 @@ function main() {
     assert.ok(fileProps.length > 0, 'PracticeFile is drawn for a question with an audio file');
     assert.equal(fileProps[fileProps.length - 1].accessibilityLabel, 'kit.audio.listenAttachmentA11y');
     act(() => r.unmount());
+  });
+
+  check('a long word in the bank: the row is no wider than it, the used word\'s ghost may shrink, punctuation does not', () => {
+    const r = render();
+    const RNW = require('react-native-web');
+    const flat = RNW.StyleSheet.flatten;
+    const views = () => r.root.findAll(n => n.type === RNW.View);
+    // The row that holds a word (and its sound button) in the bank.
+    const row = views().filter(n => flat(n.props.style)?.columnGap === 4 && n.findAll(c => c.props?.testID === 'fill-tile-in').length > 0);
+    assert.equal(row.length, 1);
+    assert.equal(flat(row[0].props.style).maxWidth, '100%');
+    const textStyle = (text: string) => flat(r.root.findAll(n => n.type === RNW.Text && n.props.children === text)[0].props.style);
+    assert.equal(textStyle('.').flexShrink, 0, 'punctuation glued to a blank keeps its width');
+    assert.equal(textStyle('minus').flexShrink, 1, 'a word on its own may shrink');
+    tap(r, 'fill-tile-in');
+    const [ghost] = views().filter(n => n.props.testID === 'fill-tile-in');
+    assert.equal(flat(ghost.props.style).flexShrink, 1);
+    act(() => r.unmount());
+  });
+
+  check('a long word: its tile and blank may shrink; its ghost and lifted copy keep the shape the tile had', () => {
+    const r = render();
+    const flat = require('react-native-web').StyleSheet.flatten;
+    const View = require('react-native-web').View;
+    const laidOut = (width: number, height: number) => {
+      const wrapper = r.root
+        .findAll(n => n.type === View && typeof n.props.onLayout === 'function' && n.findAll(c => c.props?.testID === 'fill-tile-in').length > 0)
+        .pop()!;
+      act(() => wrapper.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }));
+    };
+    const ghostHeight = () => {
+      const [ghost] = r.root.findAll(n => n.type === View && n.props.testID === 'fill-tile-in');
+      return flat(ghost.props.style).minHeight;
+    };
+    assert.equal(flat(drag.styles['drag bank:in']).flexShrink, 1);
+    assert.equal(flat(drag.styles['target blank:0']).flexShrink, 1);
+    assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, undefined, 'not laid out yet');
+    // One line: the ghost is the 48 it always was.
+    laidOut(120, 48);
+    assert.equal(drag.renderLifted('bank:in').props.style.maxWidth, 122);
+    // On the web it takes its natural width inside that limit, at any edge.
+    assert.equal(drag.renderLifted('bank:in').props.style.width, 'max-content');
+    // And fills the frame it is carried in, which is as wide as a blank.
+    assert.equal(drag.renderLifted('bank:in').props.style.minWidth, '100%');
+    tap(r, 'fill-tile-in');
+    assert.equal(ghostHeight(), 48);
+    assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 122, 'from the blank, the same tile');
+    assert.equal(drag.renderLifted('blank:0').props.style.width, 'max-content', 'and its natural width on the web');
+    // A short word in a wider blank: the copy may still be as wide as the blank.
+    const blankLaidOut = (width: number) => {
+      const wrapper = r.root
+        .findAll(n => n.type === View && typeof n.props.onLayout === 'function' && n.findAll(c => c.props?.testID === 'fill-blank-0').length > 0)
+        .pop()!;
+      act(() => wrapper.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } }));
+    };
+    blankLaidOut(150);
+    assert.equal(drag.renderLifted('blank:0').props.style.maxWidth, 150);
+    blankLaidOut(96);
+    // Wrapped onto three lines: the ghost is that tall.
+    tap(r, 'fill-blank-0');
+    laidOut(320, 112);
+    tap(r, 'fill-tile-in');
+    assert.equal(ghostHeight(), 112);
+    act(() => r.unmount());
+  });
+
+  check('on a phone the lifted word has no natural width: its layout does not need it', () => {
+    const { Platform } = require('react-native-web');
+    const web = Platform.OS;
+    Platform.OS = 'android';
+    // Loaded again, so the constant is read as a phone reads it.
+    for (const k of Object.keys(require.cache)) if (/naturalWidth|FillBlankBody/.test(k)) delete require.cache[k];
+    try {
+      const PhoneBody = require('../FillBlank/FillBlankBody').default;
+      let r!: ReactTestRenderer;
+      act(() => {
+        r = TestRenderer.create(h(PhoneBody, props()));
+      });
+      const style = drag.renderLifted('bank:in').props.style;
+      assert.equal(style.width, undefined);
+      assert.equal(style.minWidth, undefined);
+      assert.equal(style.transform.length, 1, 'still the copy');
+      act(() => r.unmount());
+    } finally {
+      Platform.OS = web;
+    }
   });
 
   console.log(`fillBlankRender: ${passed} checks passed`);

@@ -1,19 +1,30 @@
+import { createContext, useContext } from 'react';
 import { useTheme } from 'styled-components/native';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useFont } from '@/services';
 import { typographyLanguage } from '@/i18n/typographyLanguage';
 import useKidsTabletType from '../../services/hooks/useKidsTabletType';
+import { scaled } from './kitScale';
 
 /**
- * What the theme multiplies the kit's text by on this form factor. The two
+ * A scale set by the surrounding screen, which wins over the theme's: the
+ * question shell provides 1 while its layout is compact (a short screen).
+ */
+export const KitScaleContext = createContext<number | null>(null);
+
+/**
+ * What the kit's sizes are multiplied by: the surrounding KitScaleContext if
+ * there is one, else what the theme says for this form factor. The two
  * factors differ only in the kids design, so the kids rule for tablet type
  * decides which one applies.
  */
 export function useKitScale(): number {
+  const provided = useContext(KitScaleContext);
   const theme = useTheme();
   const kidsTabletType = useKidsTabletType();
   const { phone, tablet } = theme.kitScale;
+  if (provided !== null) return provided;
   if (phone === tablet) return phone;
   return kidsTabletType() ? tablet : phone;
 }
@@ -31,8 +42,8 @@ export function useTileText(textLanguage?: string | null) {
   const scale = useKitScale();
   return {
     fontFamily,
-    fontSize: Math.round(17 * scale),
-    lineHeight: Math.round((km ? 30 : 22) * scale),
+    fontSize: scaled(17, scale),
+    lineHeight: scaled(km ? 30 : 22, scale),
     km,
   } as const;
 }
@@ -45,8 +56,8 @@ export function useSmallText(textLanguage?: string | null) {
   const scale = useKitScale();
   return {
     fontFamily,
-    fontSize: Math.round(13 * scale),
-    lineHeight: Math.round((km ? 22 : 17) * scale),
+    fontSize: scaled(13, scale),
+    lineHeight: scaled(km ? 22 : 17, scale),
     km,
   } as const;
 }

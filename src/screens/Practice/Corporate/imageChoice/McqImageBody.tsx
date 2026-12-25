@@ -4,6 +4,7 @@ import _ from 'lodash';
 
 import { QuestionOption } from '@/models';
 import { useMCQImageBreakpointSize } from '@/components/practices/MCQImageItem';
+import { useKitScale } from '@/components/kit/kitText';
 import type { QuestionBodyProps } from '../types';
 import { useReportAnswer } from '../useReportAnswer';
 import ImageChoiceCard from './ImageChoiceCard';
@@ -72,7 +73,8 @@ export default function McqImageBody({
   useReportAnswer(report, true, () => evaluateMcqImage(questionOptions, selections));
 
   const breakpointSize = useMCQImageBreakpointSize();
-  const plan = planImageGrid({ count: options.length, breakpointSize, layout });
+  const scale = useKitScale();
+  const plan = planImageGrid({ count: options.length, breakpointSize, layout, scale });
 
   return (
     <View style={{ opacity: layout === null ? 0 : 1 }}>
@@ -97,6 +99,7 @@ export default function McqImageBody({
               index={index}
               count={options.length}
               side={plan.side}
+              width={plan.cardWidth}
               frame={plan.frame}
               compact={plan.compact}
               indicator={indicatorKind(mode)}

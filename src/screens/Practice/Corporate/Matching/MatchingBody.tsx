@@ -12,7 +12,8 @@ import Slot from '@/components/kit/Slot';
 import ResultMark from '@/components/kit/ResultMark';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import { CrossGlyph } from '@/components/kit/glyphs';
-import { useSmallText, useTileText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import { useKitScale, useSmallText, useTileText } from '@/components/kit/kitText';
 import { slotFrame, CORRECT_TINT_ALPHA, INCORRECT_TINT_ALPHA } from '@/components/kit/tileStyle';
 import OptionImage, { useOptionImageSlot } from '@/components/practices/OptionImage';
 import hexAlpha from '@/utils/hexAlpha';
@@ -21,6 +22,7 @@ import {
   answerName,
   answerParts,
   bankOrder,
+  bankPictureWidth,
   chipState,
   correctPlacement,
   dropChip,
@@ -38,12 +40,14 @@ import {
   promptVisual,
   slotA11yLabel,
   slotState,
+  stackPlacedPicture,
   Tr,
 } from '../matchingLogic';
 import type { QuestionBodyProps } from '../types';
 import { useReportAnswer } from '../useReportAnswer';
 
 const PICTURE = 44; // thumbnail beside a picture answer inside a slot
+const BANK_PICTURE_HEIGHT = 72;
 
 /**
  * Matching (template 7), for CorporateQuestionShell. Each option is a prompt
@@ -66,10 +70,14 @@ export default function MatchingBody({
   marks,
   showAnswer,
   report,
+  layout,
 }: QuestionBodyProps) {
   const theme = useTheme();
   const { t } = useTranslation();
   const small = useSmallText();
+  const scale = useKitScale();
+  const chipWidth = bankPictureWidth(scale, layout?.availableWidth);
+  const stacked = stackPlacedPicture(scale, layout?.availableWidth);
 
   const questionOptions = useMemo(
     () => _.get(question, 'questionobject.questionoptions', []) as QuestionOption[],
@@ -148,7 +156,9 @@ export default function MatchingBody({
       renderLifted={id => {
         const chipId = id.startsWith('bank:') ? id.slice(5) : tap.placed[id.slice(5)];
         const entry = chipId ? optionById.get(chipId) : undefined;
-        return entry ? <LiftedChip option={entry.option} letter={letters[chipId]} /> : null;
+        return entry ? (
+          <LiftedChip option={entry.option} letter={letters[chipId]} width={chipWidth} />
+        ) : null;
       }}>
       {showBank ? (
         <View
@@ -193,6 +203,7 @@ export default function MatchingBody({
                 drawn={drawn}
                 lifted={lifted}
                 locked={locked}
+                stacked={stacked}
                 onPress={dnd.guardPress(() => setTap(s => pressSlot(s, slotId)))}
               />
             </DropTarget>
@@ -205,8 +216,8 @@ export default function MatchingBody({
           <Text
             style={{
               fontFamily: small.fontFamily,
-              fontSize: 11,
-              lineHeight: small.km ? 18 : 14,
+              fontSize: scaled(11, scale),
+              lineHeight: scaled(small.km ? 18 : 14, scale),
               letterSpacing: small.km ? 0 : 1.2,
               textAlign: 'center',
               textTransform: 'uppercase',
@@ -231,6 +242,7 @@ export default function MatchingBody({
               return (
                 <BankChip
                   key={chipId}
+                  pictureWidth={chipWidth}
                   option={option}
                   index={entry.n - 1}
                   letter={letters[chipId]}
@@ -273,8 +285,9 @@ function parseTarget(target: string | null): MatchDropTo {
 type SlotLook = MatchSlotState | 'hover';
 
 /** The copy of a chip that follows the pointer: drawn only, never a control. */
-function LiftedChip({ option, letter }: { option: QuestionOption; letter: string }) {
+function LiftedChip({ option, letter, width }: { option: QuestionOption; letter: string; width: number }) {
   const { t } = useTranslation();
+  const scale = useKitScale();
   const a = answerParts(option);
   const src = useResource(
     { name: _.get(option, 'questionassociate.questionassociatefile.filename', '') },
@@ -282,13 +295,13 @@ function LiftedChip({ option, letter }: { option: QuestionOption; letter: string
   );
   const isImage = a.kind === 'image';
   return (
-    <View style={[isImage ? { width: 150 } : null, { transform: [{ rotate: '-2deg' }] }]}>
+    <View style={[isImage ? { width } : null, { transform: [{ rotate: '-2deg' }] }]}>
       <MovableTile
         state="dragging"
         variant={isImage ? 'image' : 'text'}
         label={answerName(option, letter, t as Tr)}
         imageSource={isImage ? src : undefined}
-        imageHeight={72}
+        imageHeight={scaled(BANK_PICTURE_HEIGHT, scale)}
         reserveAudio={false}
       />
     </View>
@@ -310,6 +323,7 @@ function MatchRow({
   drawn,
   lifted,
   locked,
+  stacked,
   onPress,
 }: {
   option: QuestionOption;
@@ -325,11 +339,15 @@ function MatchRow({
   /** Its chip is the one being dragged. */
   lifted: boolean;
   locked: boolean;
+  /** A picture answer's words go under the picture. */
+  stacked: boolean;
   onPress: () => void;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const tile = useTileText();
+  const scale = useKitScale();
+  const px = (v: number) => scaled(v, scale);
   const n = index + 1;
   const p = promptParts(option);
   const promptSrc = useResource(
@@ -361,7 +379,7 @@ function MatchRow({
       style={[
         styles.row,
         tint,
-        { borderWidth: result ? 2 : 1, minHeight: 60 },
+        { borderWidth: result ? 2 : 1, minHeight: px(60) },
       ]}>
       <View
         style={[
@@ -391,7 +409,7 @@ function MatchRow({
               source={promptSrc}
               label={option.questionoptiontext}
               slot={imageSlot}
-              style={{ width: 56, height: 56, borderRadius: theme.radii.imageWell }}
+              style={{ width: px(56), height: px(56), borderRadius: theme.radii.imageWell }}
               contentFit="cover"
             />
           ) : null}
@@ -401,8 +419,8 @@ function MatchRow({
               style={{
                 flexShrink: 1,
                 fontFamily: tile.fontFamily,
-                fontSize: 16,
-                lineHeight: tile.km ? 28 : 21,
+                fontSize: px(16),
+                lineHeight: px(tile.km ? 28 : 21),
                 fontWeight: '700',
                 color: theme.colors.onBackground,
               }}>
@@ -441,6 +459,7 @@ function MatchRow({
                 label={answerLabelText}
                 source={answerSrc}
                 showTakeBack={!locked}
+                stacked={stacked}
               />
             ) : (
               <Slot
@@ -492,58 +511,93 @@ function PlacedPicture({
   label,
   source,
   showTakeBack,
+  stacked,
 }: {
   state: MatchSlotState;
   label: string;
   source: string;
   /** Draw the ✕ cue (the parent Pressable is what takes the touch). */
   showTakeBack?: boolean;
+  /** The words under the picture and its mark, not beside them. */
+  stacked: boolean;
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
   const tile = useTileText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   const frame = slotFrame(theme.colors, state as 'filled');
   const slot = useOptionImageSlot(source, label);
   const result = state === 'correct' || state === 'incorrect';
+  const picture = (
+    <OptionImage
+      source={source}
+      label={label}
+      slot={slot}
+      style={{ width: px(PICTURE), height: px(PICTURE), borderRadius: theme.radii.imageWell }}
+      contentFit="cover"
+    />
+  );
+  const words = (
+    <Text
+      style={{
+        flexShrink: 1,
+        flexGrow: stacked ? 0 : 1,
+        textAlign: stacked ? 'center' : undefined,
+        fontFamily: tile.fontFamily,
+        fontSize: px(15),
+        lineHeight: px(tile.km ? 26 : 22),
+        color: frame.textColor,
+      }}>
+      {slot.showPlaceholder ? '' : label}
+    </Text>
+  );
+  const mark = result ? (
+    <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={px(18)} />
+  ) : showTakeBack ? (
+    <View
+      style={[
+        styles.cue,
+        {
+          width: px(24),
+          height: px(24),
+          borderRadius: px(24) / 2,
+          backgroundColor: theme.colors.surfaceVariant,
+        },
+      ]}>
+      <CrossGlyph color={theme.colors.onSurfaceVariant} size={px(12)} />
+    </View>
+  ) : null;
   const body = (
     <View
       style={{
         flex: 1,
-        flexDirection: 'row',
+        flexDirection: stacked ? 'column' : 'row',
+        justifyContent: stacked ? 'center' : undefined,
         alignItems: 'center',
         columnGap: 8,
-        minHeight: 48,
+        minHeight: px(48),
         padding: 4,
         borderRadius: 12,
         borderWidth: frame.borderWidth,
         borderColor: frame.borderColor,
         backgroundColor: frame.backgroundColor,
       }}>
-      <OptionImage
-        source={source}
-        label={label}
-        slot={slot}
-        style={{ width: PICTURE, height: PICTURE, borderRadius: theme.radii.imageWell }}
-        contentFit="cover"
-      />
-      <Text
-        style={{
-          flexShrink: 1,
-          flexGrow: 1,
-          fontFamily: tile.fontFamily,
-          fontSize: 15,
-          lineHeight: tile.km ? 26 : 22,
-          color: frame.textColor,
-        }}>
-        {slot.showPlaceholder ? '' : label}
-      </Text>
-      {result ? (
-        <ResultMark kind={state === 'correct' ? 'correct' : 'incorrect'} size={18} />
-      ) : showTakeBack ? (
-        <View style={[styles.cue, { backgroundColor: theme.colors.surfaceVariant }]}>
-          <CrossGlyph color={theme.colors.onSurfaceVariant} />
-        </View>
-      ) : null}
+      {stacked ? (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 8 }}>
+            {picture}
+            {mark}
+          </View>
+          {words}
+        </>
+      ) : (
+        <>
+          {picture}
+          {words}
+          {mark}
+        </>
+      )}
     </View>
   );
   // Drawn only: the parent Pressable is the one stop, so this is neither
@@ -569,7 +623,9 @@ function BankChip({
   ghost,
   draggable,
   onPress,
+  pictureWidth,
 }: {
+  pictureWidth: number;
   option: QuestionOption;
   index: number;
   letter: string;
@@ -581,6 +637,7 @@ function BankChip({
 }) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const scale = useKitScale();
   const a = answerParts(option);
   const src = useResource(
     { name: _.get(option, 'questionassociate.questionassociatefile.filename', '') },
@@ -597,7 +654,7 @@ function BankChip({
       variant={isImage ? 'image' : 'text'}
       label={label}
       imageSource={isImage ? src : undefined}
-      imageHeight={72}
+      imageHeight={scaled(BANK_PICTURE_HEIGHT, scale)}
       reserveAudio={false}
       onPress={used ? undefined : onPress}
     />
@@ -610,7 +667,7 @@ function BankChip({
       <Draggable
         id={`bank:${option.questionoptionid}`}
         enabled={draggable}
-        style={isImage ? { width: 150 } : { flexShrink: 1 }}>
+        style={isImage ? { width: pictureWidth } : { flexShrink: 1 }}>
         <View style={dashed ? { opacity: 0 } : undefined}>{tile}</View>
         {dashed ? (
           <View
@@ -655,7 +712,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
   },
   slotCell: { width: '50%', flexDirection: 'row', alignItems: 'stretch', columnGap: 4, padding: 5 },
-  cue: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  cue: { alignItems: 'center', justifyContent: 'center' },
   slotDrag: { flex: 1, flexDirection: 'row' },
   bank: {
     flexDirection: 'row',

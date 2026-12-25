@@ -1,15 +1,14 @@
-// Single or multiple selection for corporate multiple choice (templates 1
-// to 4). No react-native imports (tested in plain node).
+// Single or multiple selection for multiple choice (templates 1 to 4). No react-native imports (tested in plain node).
 //
-// Templates 1 and 2 are the single-answer ones (text and pictures). In
-// corporate schools they are single-select: tapping an option replaces the
-// one chosen before, and the options are radios. Templates 3 and 4 keep
-// multiple selection (checkboxes). Kids renderers are unchanged: they let
-// several options be chosen on every template.
+// Templates 1 and 2 are the single-answer ones (text and pictures). They are
+// single-select: tapping an option replaces the one chosen before, and the
+// options are radios. Templates 3 and 4 keep multiple selection
+// (checkboxes). The legacy MCQ renderers let several options be chosen on
+// every template.
 //
 // Grading does not change. A single selection is a selections object with
 // one key, graded by the same gradeMcqText, so for the same final choice
-// `iscorrect` and the answer are exactly what the kids path sends.
+// `iscorrect` and the answer are exactly what the legacy path sends.
 import _ from 'lodash';
 
 import { TemplateTypeId } from '../../../constants/QuestionTemplate';

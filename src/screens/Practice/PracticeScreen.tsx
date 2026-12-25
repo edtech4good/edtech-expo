@@ -1,6 +1,5 @@
 import {
   BackButton,
-  DefaultBackgroundImage,
   LayoutScrollView,
   PracticeContent,
 } from '@/components';
@@ -22,6 +21,7 @@ import {
   useFont,
   useNavShell,
   usePractice,
+  useTypeRole,
   notifyResultQueued,
 } from '@/services';
 import { NAV_RAIL_WIDTH } from '@/components/ui/NavRail';
@@ -50,14 +50,14 @@ import type { QuestionMode, SubmitOptions } from './Corporate/types';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { AnnouncerProvider } from '@/components/kit/Announcer';
 
-// Corporate header side slots (handoff §4, v2.1): the title must never
+// Header side slots (handoff §4, v2.1): the title must never
 // reach the back button on the left or the "N OF total" counter on the
 // right. Reserve the larger of the two on both sides so the centred title
 // stays centred instead of drifting toward whichever slot is smaller.
 // LEFT_SLOT ~ BackButton's 36px icon + 16px left margin + a few px of
 // native-stack left padding, rounded up. RIGHT_SLOT ~ the longest counter
-// label, "1 ក្នុងចំណោម 10" at the Khmer eyebrow's fixed 13px (~110dp),
-// plus its own right margin (pageHorizontalPadding).
+// label, "1 ក្នុងចំណោម 10" at the Khmer eyebrow's 13px, 14px on a kids tablet
+// (~110-120dp), plus its own right margin (pageHorizontalPadding).
 const LEFT_SLOT = 64;
 const RIGHT_SLOT = 130;
 const HEADER_SIDE_SLOT = Math.max(LEFT_SLOT, RIGHT_SLOT);
@@ -74,21 +74,21 @@ export interface PracticeProps {
     // The learner's response, sent so the server can grade it.
     answer?: AnswerV1 | null,
     // { inlineResult: true } from renderers that show the result inline
-    // (the corporate question shell): record it, but don't open the popup.
+    // (the question shell): record it, but don't open the popup.
     options?: SubmitOptions,
   ) => void;
   // Quiz has no Retry equivalent (answers are scored, not retried), so the
-  // corporate footer hides the Retry pill and shows only Submit there.
+  // footer hides the Retry pill and shows only Submit there.
   // Practice (unscored) keeps Retry — this defaults to false/undefined.
   hideRetry?: boolean;
-  // Which screen hosts the question. Today's renderers ignore it; the
-  // corporate question shell picks its footer from it.
+  // Which screen hosts the question. Legacy renderers ignore it; the
+  // question shell picks its footer from it.
   mode?: QuestionMode;
   // What the ResultPopUp's button does, for renderers that show the result
   // inline instead: the next question, or finishing the practice or quiz.
   // Called after a correct practice answer, and after any quiz answer.
   onContinue?: () => void;
-  // Quiz only: no per-question result. The corporate question shell records
+  // Quiz only: no per-question result. The question shell records
   // the answer and moves on at once, showing nothing; the score comes at the
   // end. Set by the module quiz; the lesson quiz does not set it.
   scoreAtEnd?: boolean;
@@ -99,6 +99,9 @@ export default function PracticeScreen() {
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
   const displayBold = useFont('bold', 'display');
+  // The kids counter is in the type scale's eyebrow size: larger than
+  // corporate's, and larger again on a tablet.
+  const kidsCounter = useTypeRole('eyebrow');
   const navigation = useNavigation();
   const { width: windowWidth } = useWindowDimensions();
   const { isRail, isSidebar } = useNavShell();
@@ -152,62 +155,63 @@ export default function PracticeScreen() {
       // applies whether or not isCorporate, so it's set unconditionally.
       headerBackVisible: false,
       headerTitleAlign: 'center',
-      // Corporate child app bar (handoff §4, v2.1): centred title wraps to
-      // up to two lines instead of truncating (kids keeps the stock
-      // single-line header, untouched, via the stack's default options),
-      // and a mono "N OF total" eyebrow sits on the right — the
-      // current/total question count. The title is wrapped in a max-width
-      // View so it can never grow into the back button or the counter —
-      // see HEADER_SIDE_SLOT above.
-      ...(isCorporate
+      // Child app bar (handoff §4, v2.1): centred title wraps to up to two
+      // lines instead of truncating, and a mono "N OF total" eyebrow sits on
+      // the right — the current/total question count. The title is wrapped in
+      // a max-width View so it can never grow into the back button or the
+      // counter — see HEADER_SIDE_SLOT above.
+      headerTitle: () => (
+        // On the tablet nav rail (or desktop sidebar), the header is
+        // narrower than the window by that nav's fixed width, so subtract it too or the
+        // title's max-width overshoots the header's actual space.
+        <View
+          style={{
+            maxWidth:
+              windowWidth -
+              (isSidebar ? NAV_SIDEBAR_WIDTH : isRail ? NAV_RAIL_WIDTH : 0) -
+              2 * HEADER_SIDE_SLOT,
+          }}>
+          <Text
+            numberOfLines={isKhmer ? 1 : 2}
+            ellipsizeMode="tail"
+            style={{
+              fontFamily: displayBold,
+              fontSize: theme.fontSizes.subtitle,
+              // Khmer combining marks need more vertical room than
+              // Latin script (v2.1: 1.6-1.7x); we cap Khmer to a
+              // single line (with an end ellipsis) rather than
+              // stretching it to two, because the native Android
+              // header height is fixed and two Khmer lines at that
+              // line-height risk being clipped top/bottom — English
+              // keeps its normal line-height and two-line wrap.
+              lineHeight: isKhmer
+                ? theme.fontSizes.subtitle * 1.65
+                : undefined,
+              color: theme.colors.onBackground,
+              textAlign: 'center',
+            }}>
+            {practiceName}
+          </Text>
+        </View>
+      ),
+      // The counter takes the menu button's place (kids) while a question is
+      // open. With no questions (loading, offline with nothing kept, or none
+      // to ask) there is no "N OF 0": corporate draws nothing there, and kids
+      // keeps the menu button.
+      ...(questions.length > 0
         ? {
-            headerTitle: () => (
-              // On the tablet nav rail (or desktop sidebar), the header is
-              // narrower than the window by that nav's fixed width, so subtract it too or the
-              // title's max-width overshoots the header's actual space.
-              <View
-                style={{
-                  maxWidth:
-                    windowWidth -
-                    (isSidebar
-                      ? NAV_SIDEBAR_WIDTH
-                      : isRail
-                      ? NAV_RAIL_WIDTH
-                      : 0) -
-                    2 * HEADER_SIDE_SLOT,
-                }}>
-                <Text
-                  numberOfLines={isKhmer ? 1 : 2}
-                  ellipsizeMode="tail"
-                  style={{
-                    fontFamily: displayBold,
-                    fontSize: theme.fontSizes.subtitle,
-                    // Khmer combining marks need more vertical room than
-                    // Latin script (v2.1: 1.6-1.7x); we cap Khmer to a
-                    // single line (with an end ellipsis) rather than
-                    // stretching it to two, because the native Android
-                    // header height is fixed and two Khmer lines at that
-                    // line-height risk being clipped top/bottom — English
-                    // keeps its normal line-height and two-line wrap.
-                    lineHeight: isKhmer
-                      ? theme.fontSizes.subtitle * 1.65
-                      : undefined,
-                    color: theme.colors.onBackground,
-                    textAlign: 'center',
-                  }}>
-                  {practiceName}
-                </Text>
-              </View>
-            ),
-            // No "N OF 0" while there are no questions (loading, offline
-            // with nothing kept, or none to ask).
-            headerRight: () =>
-              questions.length === 0 ? null : (
+            headerRight: () => (
               <EyebrowText
                 testID="practice-progress-label"
-                size={theme.fontSizes.eyebrow}
+                size={isCorporate ? theme.fontSizes.eyebrow : kidsCounter.fontSize}
                 color={theme.colors.primary}
-                style={{ marginRight: theme.layouts.pageHorizontalPadding }}>
+                style={{
+                  marginRight: theme.layouts.pageHorizontalPadding,
+                  // Stated here too: the Khmer eyebrow is otherwise a fixed size.
+                  ...(isCorporate
+                    ? null
+                    : { fontSize: kidsCounter.fontSize, lineHeight: kidsCounter.lineHeight }),
+                }}>
                 {t('screen.practice.progressLabel', {
                   i: question + 1,
                   n: questions.length,
@@ -215,6 +219,8 @@ export default function PracticeScreen() {
               </EyebrowText>
             ),
           }
+        : isCorporate
+        ? { headerRight: () => null }
         : {}),
     });
   }, [
@@ -226,16 +232,14 @@ export default function PracticeScreen() {
     isRail,
     isSidebar,
     isKhmer,
+    kidsCounter.fontSize,
+    kidsCounter.lineHeight,
   ]);
 
   useEffect(() => {
     if (!selectedModule) return;
     fetch();
   }, [selectedModule]);
-
-  useEffect(() => {
-    console.log('===== Current Question =====', currentQuestion);
-  }, [currentQuestion]);
 
   // Optimistic local status write, done whether the submit below lands
   // online or gets queued for later. The result array only contains
@@ -323,17 +327,15 @@ export default function PracticeScreen() {
         : undefined;
     setModal(val => ({
       isCorrect,
-      // An inline result (corporate question shell) replaces the popup; the
+      // An inline result (the question shell) replaces the popup; the
       // renderer calls onContinue for the popup's button instead.
       isVisible: !options?.inlineResult,
       tries,
       customMessages,
     }));
-    console.log('Cur Result: ', methods.getValues('result'));
   };
 
   const handleRetryPress = () => {
-    console.log('RETRY', practiceRef.current);
     if (!practiceRef.current) return;
     practiceRef.current.retry();
   };
@@ -386,35 +388,30 @@ export default function PracticeScreen() {
         />
       );
     }
-    if (isCorporate) {
-      return (
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: theme.colors.background,
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-        </View>
-      );
-    }
-    return <DefaultBackgroundImage />;
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: theme.colors.background,
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}>
+        <ActivityIndicator size="large" color={theme.colors.primary} />
+      </View>
+    );
   }
 
   return (
-    // One announcer per screen: the corporate result strip speaks through it.
+    // One announcer per screen: the result strip speaks through it.
     <AnnouncerProvider>
       <LayoutScrollView backgroundColor={theme.colors.background}>
-        {isCorporate && (
-          <ProgressBar
-            testID="practice-progress-track"
-            variant="quiz"
-            progress={
-              questions.length > 0 ? (question + 1) / questions.length : 0
-            }
-          />
-        )}
+        <ProgressBar
+          testID="practice-progress-track"
+          variant="quiz"
+          progress={
+            questions.length > 0 ? (question + 1) / questions.length : 0
+          }
+        />
         <PracticeContent
           ref={practiceRef}
           question={currentQuestion.question}

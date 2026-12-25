@@ -1,12 +1,14 @@
 import AppButton from '@/components/ui/AppButton';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import hexAlpha from '@/utils/hexAlpha';
 import { AnnouncerProvider, useAnnouncer } from './Announcer';
-import { useSmallText, useTileText } from './kitText';
+import { scaled } from './kitScale';
+import { useKitScale, useSmallText, useTileText } from './kitText';
 import ResultMark from './ResultMark';
 import {
   CORRECT_TINT_ALPHA,
@@ -48,11 +50,16 @@ export interface ResultStripProps {
   /** Quiz has no Try again; the answer may already be showing. */
   canShowAnswer?: boolean;
   canRetry?: boolean;
+  /**
+   * A mascot at the start of the strip, 56 high. Decoration: the words and the
+   * mark beside it carry the result. Leave it out for no picture.
+   */
+  picture?: ImageSourcePropType;
   testID?: string;
 }
 
 /**
- * The inline result that replaces ResultPopUp for corporate schools. It sits
+ * The inline result that replaces the ResultPopUp. It sits
  * in the footer above the buttons: a mint (correct) or orange (not quite)
  * tint with the ✓ / ✕ disc, a title, a summary line and, when correct, an
  * optional read-back. It never shows the correct answer: that stays behind
@@ -88,6 +95,7 @@ function ResultStripBody({
   onTryAgain,
   canShowAnswer = true,
   canRetry = true,
+  picture,
   testID,
 }: ResultStripProps) {
   const theme = useTheme();
@@ -95,6 +103,8 @@ function ResultStripBody({
   const t = i18nT as unknown as Translate;
   const tile = useTileText();
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
   // The author's own message may be in another language than the interface.
   const messageText = useSmallText(messageLanguage);
   const correct = kind === 'correct';
@@ -134,13 +144,22 @@ function ResultStripBody({
           styles.strip,
           { backgroundColor: tint, borderColor: edge, borderRadius: theme.radii.card },
         ]}>
-        <ResultMark kind={kind} size={28} />
+        {picture ? (
+          <Image
+            testID={testID ? `${testID}-picture` : undefined}
+            source={picture}
+            resizeMode="contain"
+            style={styles.picture}
+            {...HIDE_FROM_SCREEN_READERS}
+          />
+        ) : null}
+        <ResultMark kind={kind} size={px(28)} />
         <View style={styles.text}>
           <Text
             style={{
               fontFamily: tile.fontFamily,
-              fontSize: 15,
-              lineHeight: tile.km ? 24 : 20,
+              fontSize: px(15),
+              lineHeight: px(tile.km ? 24 : 20),
               // successText on the mint tint 5.0:1, errorText on the orange tint 5.05:1.
               color: correct ? theme.colors.successText : theme.colors.errorText,
             }}>
@@ -149,8 +168,8 @@ function ResultStripBody({
           <Text
             style={{
               fontFamily: message ? messageText.fontFamily : small.fontFamily,
-              fontSize: 13,
-              lineHeight: (message ? messageText.km : small.km) ? 22 : 18,
+              fontSize: px(13),
+              lineHeight: px((message ? messageText.km : small.km) ? 22 : 18),
               color: theme.colors.onSurface,
             }}>
             {summary}
@@ -159,8 +178,8 @@ function ResultStripBody({
             <Text
               style={{
                 fontFamily: small.fontFamily,
-                fontSize: 13,
-                lineHeight: small.km ? 22 : 18,
+                fontSize: px(13),
+                lineHeight: px(small.km ? 22 : 18),
                 color: theme.colors.onBackground,
                 marginTop: 2,
               }}>
@@ -198,5 +217,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: { flex: 1, rowGap: 1 },
+  // The mascots are 169 x 127.
+  picture: { width: 75, height: 56 },
   actions: { flexDirection: 'row', columnGap: 12, alignItems: 'center' },
 });

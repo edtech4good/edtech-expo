@@ -1,4 +1,4 @@
-// The space the corporate shell gives its body, from measured boxes. No
+// The space the question shell gives its body, from measured boxes. No
 // react-native imports (tested in plain node: `yarn test:shell`).
 //
 // The shell measures two things with onLayout: its ScrollView (the viewport
@@ -68,6 +68,14 @@ export function recordCardLayout(
 export function cardPaddingVertical(compact: boolean, clamped: boolean): number {
   if (!compact) return 20;
   return clamped ? 6 : 12;
+}
+
+/**
+ * The scale the kit draws at inside the shell: 1 on a short screen, where the
+ * question, the options and the buttons have to fit, else the theme's.
+ */
+export function kitScaleFor(compact: boolean, themeScale: number): number {
+  return compact ? 1 : themeScale;
 }
 
 /** The shell's own spacing, regular and compact (points). */

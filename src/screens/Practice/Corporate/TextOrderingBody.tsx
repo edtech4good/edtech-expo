@@ -7,7 +7,8 @@ import _ from 'lodash';
 import { QuestionOption } from '@/models';
 import { useResource } from '@/services';
 import { ReorderableList, ReorderItem } from '@/components/drag';
-import { useSmallText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import { useKitScale, useSmallText } from '@/components/kit/kitText';
 import MovableTile from '@/components/kit/MovableTile';
 import OptionAudioCircle from '@/components/kit/OptionAudioCircle';
 import { tileFrameStyle } from '@/components/kit/tileStyle';
@@ -71,6 +72,7 @@ export default function TextOrderingBody({
   const items = showAnswer ? solution : shuffled;
   const tileMinHeight = wordTileMinHeight(solution.map(w => hasAudio(w.option)));
   const small = useSmallText();
+  const scale = useKitScale();
   const [status, setStatus] = useState<ListStatus>({ kind: 'idle' });
   // A new list (attempt, or the revealed answer) starts idle.
   useEffect(() => setStatus({ kind: 'idle' }), [items, resetKey, disabled]);
@@ -103,7 +105,7 @@ export default function TextOrderingBody({
         <View
           style={[
             {
-              minHeight: 60,
+              minHeight: scaled(60, scale),
               justifyContent: 'center',
               borderRadius: 12,
               paddingHorizontal: 12,
@@ -158,12 +160,14 @@ export default function TextOrderingBody({
             // so the circle sits inside the border).
             // Every tile gets the audio tile's height when any word has audio,
             // so the words on a row share a baseline.
+            // It shrinks, so a long word wraps beside the grip.
             <View
-              style={
+              style={[
+                { flexShrink: 1 },
                 tileMinHeight != null
                   ? { minHeight: tileMinHeight, justifyContent: 'center' }
-                  : null
-              }>
+                  : null,
+              ]}>
               <MovableTile
                 inList
                 reserveAudio={hasAudio(item.option)}

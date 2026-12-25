@@ -7,7 +7,8 @@ import { useResource } from '@/services';
 import OptionImage, { useOptionImageSlot } from '@/components/practices/OptionImage';
 import OptionAudioCircle, { OPTION_AUDIO_SIZE } from '@/components/kit/OptionAudioCircle';
 import ResultMark from '@/components/kit/ResultMark';
-import { useSmallText } from '@/components/kit/kitText';
+import { scaled } from '@/components/kit/kitScale';
+import { useKitScale, useSmallText } from '@/components/kit/kitText';
 import hexAlpha from '@/utils/hexAlpha';
 import SelectionIndicator from './SelectionIndicator';
 import {
@@ -33,6 +34,8 @@ export interface ImageChoiceCardProps {
   side: number;
   /** Border plus padding, each side (constant across states). */
   frame: number;
+  /** The card's width, when it is wider than the picture and its frame. */
+  width?: number;
   /** A phone on its side: the caption sits on the picture. */
   compact: boolean;
   state: ImageOptionState;
@@ -64,6 +67,7 @@ export default function ImageChoiceCard({
   count,
   side,
   frame,
+  width,
   compact,
   state,
   selected,
@@ -76,6 +80,8 @@ export default function ImageChoiceCard({
   const theme = useTheme();
   const { t } = useTranslation();
   const small = useSmallText();
+  const scale = useKitScale();
+  const px = (n: number) => scaled(n, scale);
 
   const names = optionMediaNames(option);
   const image = useResource({ name: names.image }, [option.questionoptionid]);
@@ -87,7 +93,7 @@ export default function ImageChoiceCard({
   let borderColor = theme.colors.divider;
   let borderWidth = 1;
   if (state === 'selected') {
-    borderColor = theme.colors.success;
+    borderColor = theme.colors.selectionBorder;
     borderWidth = 2;
   } else if (state === 'correct') {
     backgroundColor = hexAlpha(theme.colors.success, 0.1);
@@ -117,19 +123,20 @@ export default function ImageChoiceCard({
         ? t('corporate.mcqImage.incorrect', { label: name })
         : name;
 
-  const captionSize = compact ? 12 : 14;
-  const captionLine = small.km ? (compact ? 20 : 24) : undefined;
+  // Compact numbers are not scaled: compact only happens where the scale is 1.
+  const captionSize = compact ? 12 : px(14);
+  const captionLine = small.km ? (compact ? 20 : px(24)) : undefined;
   const chosenText = state === 'selected' ? theme.colors.selectionText : theme.colors.onSurface;
   // Tiny tiles (the result strip on a short screen) get smaller controls and
   // no caption (see mcqCompactRects in components/kit/compactTile.ts).
   const tiny = compact && !compactCaptionShown(side);
-  const markSize = compact ? mcqCompactMarkSize(side) : 28;
+  const markSize = compact ? mcqCompactMarkSize(side) : px(28);
   const controlSize = compact ? mcqCompactControlSize(side) : 20;
 
   return (
     <View
       style={{
-        width: side + 2 * frame,
+        width: width ?? side + 2 * frame,
         borderRadius: compact ? 12 : theme.radii.card,
         borderWidth,
         borderColor,
@@ -212,13 +219,13 @@ export default function ImageChoiceCard({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: 48,
+              minHeight: px(48),
               marginTop: 6,
               paddingLeft: 6,
               // Room for the audio circle, which sits over this corner.
               paddingRight: audio ? OPTION_AUDIO_SIZE + 6 : 6,
             }}>
-            <SelectionIndicator kind={indicator} checked={selected} />
+            <SelectionIndicator kind={indicator} checked={selected} size={px(22)} />
             <Text
               // Beside the audio circle there is little room: one line with an
               // ellipsis, never a word broken across lines under the circle.

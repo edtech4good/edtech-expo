@@ -1,36 +1,32 @@
 import { Images } from '@/assets';
-import {
-  AppButton,
-  Container,
-  DefaultBackgroundImage,
-  Expanded,
-  EyebrowText,
-  FilledButton,
-  H3,
-  H5,
-  H6,
-  LayoutScrollView,
-  Row,
-  ScoreStamp,
-  SizedBox,
-  StudentProfileCard,
-} from '@/components';
+import { DefaultBackgroundImage } from '@/components';
+import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 import { DashboardCardColors } from '@/constants';
 import { useDesign, useResult, useSelection } from '@/services';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import _ from 'lodash';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, View } from 'react-native';
+import { Image, useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import CorporateResult from './CorporateResult';
 import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
 
+/**
+ * Height of the kids picture: full size, except in the small side-by-side
+ * layout, and stacked in a window too low for the full size and Finish.
+ */
+const PICTURE_SIZE = 160;
+const PICTURE_SIZE_COMPACT = 112;
+const PICTURE_SIZE_LOW = 96;
+const LOW_HEIGHT = 800;
+
 export default function ResultScreen() {
-  const theme = useTheme();
   const { isCorporate } = useDesign();
+  const theme = useTheme();
+  const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const navigation = useNavigation();
   const { course, unit, lesson } = useSelection();
@@ -41,22 +37,10 @@ export default function ResultScreen() {
   const { result } = useResult();
   const { hasPassed, maxScore, percentage, score } = result;
 
-  const randomizeIndex = useMemo(
-    () => _.random(0, DashboardCardColors.length - 1),
-    [],
-  );
-
-  const image = useMemo(
-    () => (hasPassed ? Images.CorrectExpression : Images.IncorrectExpression),
-    [hasPassed],
-  );
-
-  const title = useMemo(
-    () =>
-      hasPassed
-        ? t('screen.result.passedTitle')
-        : t('screen.result.failedTitle'),
-    [hasPassed],
+  // Kids: one animal per mount for a result that did not pass. Never a sad
+  // face: the words under it are encouraging.
+  const [animal] = useState(
+    () => DashboardCardColors[_.random(0, DashboardCardColors.length - 1)].image,
   );
 
   useEffect(() => {
@@ -80,101 +64,58 @@ export default function ResultScreen() {
       });
   };
 
-  if (isCorporate) {
-    const metaLine = resultMetaLine(
-      {
-        gradeName: course?.gradename,
-        levelName: unit?.levelname,
-        lessonName: lesson?.lessonname,
-      },
-      isLevelQuiz,
-    );
+  const metaLine = resultMetaLine(
+    {
+      gradeName: course?.gradename,
+      levelName: unit?.levelname,
+      lessonName: lesson?.lessonname,
+    },
+    isLevelQuiz,
+  );
+  const shared = {
+    band: resultBand(hasPassed, percentage),
+    score,
+    maxScore,
+    percentage,
+    metaLine,
+    onFinish: handleFinishPress,
+  };
 
-    return (
-      <CorporateResult
-        band={resultBand(hasPassed, percentage)}
-        score={score}
-        maxScore={maxScore}
-        percentage={percentage}
-        metaLine={metaLine}
-        onFinish={handleFinishPress}
-      />
-    );
-  }
+  if (isCorporate) return <CorporateResult {...shared} />;
+
+  // The line joins content names, which need not be in the interface's
+  // language. If any shown name is Khmer, the line is set as Khmer (its font
+  // also draws Latin; letter spacing would break Khmer shaping).
+  const hasKhmerName = [
+    course?.textLanguage?.gradename,
+    unit?.textLanguage?.levelname,
+    isLevelQuiz ? undefined : lesson?.textLanguage?.lessonname,
+  ].includes('km');
 
   return (
-    <LayoutScrollView backgroundColor={theme.colors.surface}>
-      <DefaultBackgroundImage />
-      <Container
-        backgroundColor="transparent"
-        removeHeaderSize
-        paddingLeft={theme.fontSizes.h5}
-        paddingBottom={theme.fontSizes.h5}
-        paddingRight={theme.fontSizes.h5}
-        paddingTop={theme.fontSizes.h5}>
-        <Expanded flexDirection="row">
-          <StudentProfileCard />
-          <SizedBox width={theme.fontSizes.h5} />
-
-          <Expanded
-            paddingLeft={theme.layouts.large}
-            paddingRight={theme.layouts.large}>
-            <SizedBox.Large height />
-            {/* {image()} */}
-            <Image
-              source={image}
-              style={{ width: 160, maxHeight: 160, resizeMode: 'contain' }}
-            />
-            <SizedBox.Large height />
-            <H3 fontWeight="bold">{title}</H3>
-            <SizedBox.Large height />
-            {/* <SizedBox.Large height /> */}
-            <Row justifyContent="space-around">
-              <Expanded>
-                <H6 fontWeight="semi" color={theme.colors.onSurfaceVariant}>
-                  {course?.gradename}
-                </H6>
-                <SizedBox.Large height />
-                {/* <SizedBox.Large height /> */}
-                <Image
-                  style={{ height: 120 }}
-                  resizeMethod="resize"
-                  resizeMode="contain"
-                  source={DashboardCardColors[randomizeIndex].image}
-                />
-              </Expanded>
-              <Expanded>
-                <H6 fontWeight="semi" color={theme.colors.onSurfaceVariant}>
-                  {unit?.levelname}
-                </H6>
-                <SizedBox.Large height />
-                <ScoreStamp score={`${percentage.toFixed(2)}%`} />
-              </Expanded>
-              <Expanded>
-                <H6 fontWeight="semi" color={theme.colors.onSurfaceVariant}>
-                  {lesson?.lessonname}
-                </H6>
-                <SizedBox.Large height />
-                {/* <SizedBox.Large height /> */}
-                <H5 fontWeight="semi">{t('screen.result.scoreLabel')}</H5>
-                <SizedBox.Small height />
-                <H3
-                  fontWeight="semi"
-                  color={theme.colors.secondary}>{`${score}/${maxScore}`}</H3>
-              </Expanded>
-            </Row>
-          </Expanded>
-        </Expanded>
-
-        <Row>
-          <Expanded flex={3} />
-          <Expanded justifyContent="flex-end">
-            <FilledButton onPress={handleFinishPress}>
-              {t('screen.result.finishButton')}
-            </FilledButton>
-          </Expanded>
-        </Row>
-      </Container>
-    </LayoutScrollView>
+    <CorporateResult
+      {...shared}
+      metaLanguage={hasKhmerName ? 'km' : undefined}
+      scenery={<DefaultBackgroundImage />}
+      // cards[1] is lavender here; cards[4] is the pale aqua.
+      passFill={theme.colors.cards[4].primary}
+      illustration={layout => {
+        const size =
+          layout === 'compact'
+            ? PICTURE_SIZE_COMPACT
+            : layout === 'stacked' && height < LOW_HEIGHT
+              ? PICTURE_SIZE_LOW
+              : PICTURE_SIZE;
+        return (
+          <Image
+            {...DECORATIVE_IMAGE}
+            testID="result-picture"
+            source={hasPassed ? Images.CorrectExpression : animal}
+            resizeMode="contain"
+            style={{ width: size, height: size }}
+          />
+        );
+      }}
+    />
   );
 }

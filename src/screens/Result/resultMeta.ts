@@ -1,5 +1,5 @@
 /**
- * The small line under the corporate result's headline: where the result
+ * The small line under the result screen's headline: where the result
  * belongs. A lesson quiz or practice names its curriculum grade, level and
  * lesson; a module quiz belongs to no lesson, so it stops at the level (the
  * selected lesson, still held from earlier, must not be named).

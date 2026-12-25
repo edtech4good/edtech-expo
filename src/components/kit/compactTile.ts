@@ -7,6 +7,11 @@
 // padding). On a tiny picture the caption is dropped altogether, and the
 // option audio circle is the small one, placed so it never covers the
 // result mark.
+//
+// Compact tiles exist only on a short screen, where the kit's scale is 1 (the
+// question shell provides it), so their numbers are not scaled.
+
+import { scaled } from './kitScale';
 
 /** Below this picture height (points) a compact tile is "tiny": no caption on it. */
 export const TINY_TILE_BELOW = 64;
@@ -14,6 +19,14 @@ export const TINY_TILE_BELOW = 64;
 /** The option audio circle: regular (OptionAudioCircle's OPTION_AUDIO_SIZE), and compact. */
 export const REGULAR_AUDIO_SIZE = 44;
 export const COMPACT_AUDIO_SIZE = 28;
+
+/**
+ * The caption and audio row under a regular picture tile, at the kit's scale:
+ * 44, scaled, and never less than two lines of Khmer caption (13/22 scaled).
+ */
+export function captionRowHeight(scale: number): number {
+  return Math.max(scaled(44, scale), 2 * scaled(22, scale));
+}
 
 /** A box relative to the picture's top-left corner. */
 export interface Rect {

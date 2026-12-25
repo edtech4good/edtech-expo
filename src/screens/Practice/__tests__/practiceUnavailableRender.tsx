@@ -24,15 +24,18 @@ import {
   state,
 } from '../../../components/ui/__tests__/a11yHarness';
 import { choiceQuestion } from '../../../transforms/__tests__/contentFixtures';
+import kidsTokens from '../../../themes/tokens/kids';
 
 const world: {
+  language: string;
   back: number;
   replaced: unknown[];
   canGoBack: boolean;
   navOptions: any;
   fetches: number;
   mode: 'ready' | 'loading' | 'needsConnection' | 'unavailable';
-} = { back: 0, replaced: [], canGoBack: true, navOptions: null, fetches: 0, mode: 'ready' };
+} = {
+  language: 'en', back: 0, replaced: [], canGoBack: true, navOptions: null, fetches: 0, mode: 'ready' };
 
 const ROWS = [1, 2].map(n => ({
   lessonpracticeid: 'p1',
@@ -42,6 +45,7 @@ const ROWS = [1, 2].map(n => ({
   question: choiceQuestion(),
 }));
 const NONE: any[] = [];
+const PRACTICE_NAME = 'ការអនុវត្តការរាប់លេខពីមួយដល់ម្ភៃ';
 
 const Pass = (p: any) => h(require('react-native-web').View, null, p.children);
 const base = extra['expo-router'] as any;
@@ -89,9 +93,9 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
-  getSelectedLanguage: () => 'en',
+  getSelectedLanguage: () => world.language,
   getSelectedLesson: () => ({ lessonid: 'ls1' }),
-  getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: 'Practice name' }),
+  getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: PRACTICE_NAME }),
 };
 extra['@/utils'] = { ...(extra['@/utils'] as object), createTimeStamp: () => 1700000000000 };
 extra['@/components/ui/NavRail'] = { __esModule: true, NAV_RAIL_WIDTH: 72, default: Pass };
@@ -152,6 +156,20 @@ async function check2(name: string, fn: () => Promise<void>) {
     throw e;
   }
 }
+// The kids type scale's tablet eyebrow, so a counter that reads that role shows it.
+const EYEBROW = kidsTokens.typeScale.km.tablet.eyebrow;
+services.useTypeRole = (role: string) => ({
+  fontFamily: 'NotoSansKhmer',
+  ...(role === 'eyebrow' ? EYEBROW : { fontSize: 20, lineHeight: 26 }),
+});
+/** The size, line height, right margin and letter spacing the header's counter is drawn with. */
+function counterStyle() {
+  const r = render(world.navOptions.headerRight());
+  const node = r.root.findAll((n: any) => n.type === require('react-native-web').Text)[0];
+  const style = require('react-native-web').StyleSheet.flatten(node.props.style);
+  r.unmount();
+  return [style.fontSize, style.lineHeight, style.marginRight, Math.round(style.letterSpacing * 10) / 10];
+}
 const Screen = () => h(require('../PracticeScreen').default);
 
 async function main() {
@@ -165,6 +183,8 @@ async function main() {
         const msg = byId(r, 'practice-unavailable-message')[0];
         assert.equal(textOf(msg), `screen.offline.${reason}`);
         assert.equal(header(), null, 'no "1 OF 0"');
+        // Kids has a menu button in that corner: it must be left alone.
+        assert.equal('headerRight' in world.navOptions, corporate);
         assert.equal(byId(r, 'practice-progress-label').length, 0);
         const back = byId(r, 'practice-unavailable-back').find((n: any) => typeof n.props.onPress === 'function');
         act(() => back.props.onPress());
@@ -178,6 +198,25 @@ async function main() {
       });
     }
   }
+
+  await check2('the counter: kids take the eyebrow role\'s size, corporate keeps its own', async () => {
+    // [size, line height, margin, spacing]; Latin spacing follows the size.
+    for (const [language, corporate, kidsSpacing] of [['en', [12, undefined, 20, 1.2], 1.4], ['km', [13, 20, 20, 0], 0]] as const) {
+      reset('ready');
+      world.language = language;
+      const r = render(h(Screen));
+      assert.deepEqual(counterStyle(), [...corporate], `corporate ${language}`);
+      r.unmount();
+      reset('ready');
+      world.language = language;
+      state.isCorporate = false;
+      const kids = render(h(Screen));
+      assert.deepEqual(counterStyle(), [14, 24, 20, kidsSpacing], `kids ${language}`);
+      kids.unmount();
+      state.isCorporate = true;
+    }
+    world.language = 'en';
+  });
 
   await check2('nothing to go back to: Back goes to the lesson', async () => {
     reset('needsConnection');
@@ -201,6 +240,18 @@ async function main() {
     assert.equal(header().props.testID, 'practice-progress-label');
     assert.equal(header().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
     r2.unmount();
+  });
+
+  await check2('kids with questions: the counter, the progress bar and the Khmer name as a wrapped title', async () => {
+    reset('ready');
+    state.isCorporate = false;
+    const r = render(h(Screen));
+    assert.equal(header().props.testID, 'practice-progress-label');
+    assert.equal(header().props.children, 'screen.practice.progressLabel{"i":1,"n":2}');
+    assert.ok(byId(r, 'practice-progress-track').length > 0, 'the progress bar');
+    assert.ok(JSON.stringify(world.navOptions.headerTitle()).includes(PRACTICE_NAME), 'the wrapped title');
+    r.unmount();
+    state.isCorporate = true;
   });
 
   console.log = out;

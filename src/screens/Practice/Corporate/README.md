@@ -1,33 +1,44 @@
-# Corporate question renderers
+# Rebuilt question renderers
 
-Corporate-theme schools get these renderers for templates 1 to 8. Kids-theme
-schools keep today's renderers and the `ResultPopUp`, unchanged. The design is
-`docs/design/corporate-question-types` in the workspace repo.
+Templates 1 to 8 get these renderers in both designs, corporate and kids.
+Fractions and the prototypes keep their legacy renderers (`LEGACY_MODULES`)
+and the `ResultPopUp`. The design is `docs/design/corporate-question-types` in
+the workspace repo; the folder keeps the name `Corporate` from when only that
+design used it.
 
 ## Files
 
-| File | Templates | State |
-|---|---|---|
-| `MCQText.tsx` | 1, 3 (multiple choice, text) | **Done**: the shell's reference implementation (`McqTextBody.tsx`, `mcqTextLogic.ts`) |
-| `MCQImage.tsx` | 2, 4 (multiple choice, pictures) | Stub (step 6) |
-| `TextOrdering.tsx` | 5 (word ordering) | **Done** (`TextOrderingBody.tsx`, `textOrderingLogic.ts`) |
-| `ImageOrdering.tsx` | 6 (picture ordering) | Stub (step 3) |
-| `Matching.tsx` | 7 (matching) | Stub (step 4) |
-| `FillBlank.tsx` | 8 (fill in the blank) | Stub (step 5) |
-| `CorporateQuestionShell.tsx` | all | The shared frame. Do not edit in steps 2 to 6. |
-| `shellLogic.ts` | all | The footer and submit rules (pure). Do not edit in steps 2 to 6. |
-| `shellLayout.ts` | all | The body's measured space and the compact rule (pure). |
-| `selectionMode.ts` | 1 to 4 | Single or multiple selection for multiple choice (pure). |
-| `registry.tsx`, `templateRegistry.ts` | all | Template id and theme to renderer. Do not edit in steps 2 to 6. |
-| `types.ts`, `useReportAnswer.ts` | all | The body contract, below. |
+| File | Templates |
+|---|---|
+| `MCQText.tsx` | 1, 3 (multiple choice, text): the shell's reference implementation (`McqTextBody.tsx`, `mcqTextLogic.ts`) |
+| `MCQImage.tsx` | 2, 4 (multiple choice, pictures; `imageChoice/`) |
+| `TextOrdering.tsx` | 5 (word ordering; `TextOrderingBody.tsx`, `textOrderingLogic.ts`) |
+| `ImageOrdering.tsx` | 6 (picture ordering; `ImageOrdering/`) |
+| `Matching.tsx` | 7 (matching; `Matching/`, `matchingLogic.ts`) |
+| `FillBlank.tsx` | 8 (fill in the blank; `FillBlank/`) |
+| `CorporateQuestionShell.tsx` | all: the shared frame |
+| `shellLogic.ts` | all: the footer and submit rules (pure) |
+| `shellLayout.ts` | all: the body's measured space, the compact rule and the kit scale (pure) |
+| `selectionMode.ts` | 1 to 4: single or multiple selection (pure) |
+| `registry.tsx`, `templateRegistry.ts` | all: template id to renderer |
+| `types.ts`, `useReportAnswer.ts` | all: the body contract, below |
 
-A stub renders today's renderer unchanged, with its own footer; the screen
-shows the `ResultPopUp` for it. Step 6 is only the picture half of multiple
-choice: the text half is done here.
+## Kids design
 
-## How to build your step
+The screens are the same; three things differ.
 
-Replace **only your file** with the shell and a body:
+- **Size.** The kit draws every size at `useKitScale()`: 1 for corporate, 1.2
+  (phone) or 1.35 (tablet) for kids. The shell provides it through
+  `KitScaleContext` and sets it to 1 while the layout is compact. A body that
+  sets a size of its own passes it through `scaled(n, useKitScale())`, and a
+  layout sum that counts a caption row takes the scale too.
+- **Show answer** is offered only once the three tries are used
+  (`showAnswerFrom`).
+- **The result strip** carries a mascot, except on a short screen.
+
+## Adding a renderer
+
+A renderer is the shell and a body:
 
 ```tsx
 // TextOrdering.tsx
@@ -38,12 +49,8 @@ export default forwardRef<PracticeHandler, PracticeProps>(
 );
 ```
 
-Put the body, its pure logic and its tests in new files next to it (for
-example `WordOrderingBody.tsx`, `wordOrderingLogic.ts`,
-`__tests__/wordOrdering.ts`, and a `test:*` script with a CI step). Do not edit
-the registry, the shell, `shellLogic.ts`, `PracticeContent` or the screens: that
-is what lets steps 2 to 6 merge in any order without conflicts. If the contract
-is missing something you need, say so in your PR instead of changing it.
+Put the body, its pure logic and its tests in new files next to it, with a
+`test:*` script and a CI step.
 
 ## The body contract
 
@@ -155,8 +162,7 @@ today. `selectionRoles(mode)` gives the accessibility roles: a `radiogroup` of
 object with one key, graded by the same rule.
 
 Safety: a template 1 or 2 question with more than one correct option (bad
-data) stays `'multi'`, so it can still be answered correctly. Kids renderers
-are unchanged: several options can be chosen on every template.
+data) stays `'multi'`, so it can still be answered correctly.
 
 ### Showing the answer (`showAnswer`)
 
@@ -209,6 +215,8 @@ by `yarn test:shell`.
   - After a correct answer, Next calls `onContinue()`, which is what the popup
     button did: the next question, or saving and leaving.
   - After a wrong answer, the footer shows **Show answer** and **Try again**.
+    In the kids design it shows **Try again** alone until the third wrong
+    answer, then **Show answer** alone.
   - Try again clears the answer and adds a try. It is offered while
     `tries < 3`. Today's popup forced Show answer after the third miss, so
     the cap is the same.
@@ -221,10 +229,11 @@ by `yarn test:shell`.
 - Double taps. Next can be pressed once: after it, every button is disabled
   until the next question mounts, so a practice or quiz is never saved twice.
   Submit can be pressed once: presses read the state synchronously, not the
-  last render. A new question ignores taps for its first 500 ms (`ARM_MS`), so
-  the second tap of a double tap on Next can't submit a blank answer on the
-  question that replaced it. Bodies don't need to guard against any of this.
+  last render. New footer buttons ignore taps for their first 500 ms
+  (`ARM_MS`): those of a new question, those that appear when the result state
+  changes (after Submit, Try again or Show answer), and those of a new attempt
+  (after Retry). So the second tap of a double tap can't act on the button that
+  took the first one's place: it can't submit a blank answer on the next
+  question, press Next before the result or the answer was seen, or count a
+  second try on Retry. Bodies don't need to guard against any of this.
 - `ref` keeps today's `PracticeHandler` (`retry`, `revealAnswer`, `submit`).
-
-Corporate schools only: the registry never gives these renderers to a kids-theme
-school.
