@@ -48,6 +48,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 const useNavShell = require('../hooks/useNavShell').default;
 const useTypeRole = require('../hooks/useTypeRole').default;
 const { useKitScale, useTileText, useSmallText } = require('../../components/kit/kitText');
+const { setLessonMounted } = require('../lessonMounted');
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -136,6 +137,28 @@ check('corporate: the rail reads tablet sizes, a phone does not, and the kit is 
     assert.deepEqual(size(s.small), [13, 17]);
   }
   assert.deepEqual(size(read({ design: 'corporate', width: 390, screen: [390, 844], language: 'km' }).tile), [17, 30]);
+});
+
+check('corporate: a shell held by an open lesson keeps the phone type when the window widens', () => {
+  design = 'corporate';
+  os = 'web';
+  width = 390;
+  screen = { width: 390, height: 844 };
+  let seen: any;
+  const Probe = () => {
+    seen = useNavShell();
+    return null;
+  };
+  let r!: TestRenderer.ReactTestRenderer;
+  act(() => { r = TestRenderer.create(React.createElement(Probe)); });
+  act(() => { setLessonMounted(true); });
+  width = 900;
+  act(() => { r.update(React.createElement(Probe)); });
+  assert.equal(seen.shell, 'tabs');
+  assert.equal(seen.usesTabletType, false);
+  act(() => { setLessonMounted(false); });
+  assert.equal(seen.usesTabletType, true);
+  act(() => r.unmount());
 });
 
 console.log(`\n${passed} checks passed`);

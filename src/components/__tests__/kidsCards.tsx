@@ -127,6 +127,7 @@ check('progress card: the progress line is ink; the bar is the card colour on an
   const track = flat(byTestId(r, 'progress-card-track')[0].props.style);
   assert.equal(hex(track.backgroundColor), kidsTokens.colors.surface);
   assert.equal(hex(track.borderTopColor), kidsTokens.colors.divider);
+  assert.equal(track.borderTopWidth, '1px');
   assert.equal(hex(flat(byTestId(r, 'progress-card-bar')[0].props.style).backgroundColor), kidsTokens.colors.cards[0].highlight);
 });
 check('progress card: a minimum height, the grid\'s width, and a smaller picture on phones', () => {
