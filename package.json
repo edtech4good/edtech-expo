@@ -20,7 +20,7 @@
     "build:android:staging": "eas build -p android --profile preview --local",
     "build:android:prod": "eas build -p android --profile production --local",
     "build:web": "expo export -p web",
-    "test:themes": "tsx src/themes/__tests__/themeParity.ts",
+    "test:themes": "tsx src/themes/__tests__/themeParity.ts && tsx src/themes/__tests__/builtThemes.ts",
     "test:queue": "tsx src/services/__tests__/pendingResultsQueue.ts",
     "test:answer": "tsx src/utils/__tests__/answerV1.ts",
     "test:image": "tsx src/components/practices/__tests__/OptionImage.tsx",

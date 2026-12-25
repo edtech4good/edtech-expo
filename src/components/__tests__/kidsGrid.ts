@@ -70,6 +70,9 @@ check('dashboard: 2 under 600, 3 from 600, then as many 215-wide as fit, 5 at mo
     if (width <= 1280) assert.ok(kidsGrid('dashboard', width).columns <= 5, `${width}`);
   });
 });
+check('dashboard: five cards of 227 at 1440', () => {
+  assert.deepEqual(kidsGrid('dashboard', 1440), { columns: 5, cardWidth: 227 });
+});
 check('progress: the cards share the window, with no cap', () => {
   assert.equal(kidsGrid('progress', 360).cardWidth, 328);
   assert.equal(kidsGrid('progress', 719).cardWidth, 687);

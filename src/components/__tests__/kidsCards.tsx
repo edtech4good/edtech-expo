@@ -6,7 +6,7 @@
  * Plain script run by `tsx` (package.json `test:kidsfoundations`). Exits
  * non-zero on the first failure.
  */
-import { check, done, h, render, assert, THEME, RN, state, extra, services, Pass } from '../ui/__tests__/a11yHarness';
+import { act, check, done, h, render, assert, THEME, RN, state, extra, services, Pass } from '../ui/__tests__/a11yHarness';
 import type { ReactTestRenderer } from '../ui/__tests__/a11yHarness';
 import kidsTokens from '../../themes/tokens/kids';
 import { kidsGrid } from '../kidsGrid';
@@ -139,6 +139,35 @@ check('progress card: the progress line is ink; the bar is the card colour on an
   assert.equal(track.borderTopWidth, '1px');
   assert.equal(hex(flat(byTestId(r, 'progress-card-bar')[0].props.style).backgroundColor), kidsTokens.colors.cards[1].highlight);
 });
+check('progress card: the progress line is semi-bold', () => {
+  assert.equal(textStyle(progressCard({ progress: 40 }), 'screen.level.progressLabel 40%').fontFamily, 'PoppinsSemiBold');
+});
+check('progress card: it has no height or alignment of its own, so it stretches to its row', () => {
+  const style = flat(button(progressCard()).props.style);
+  assert.equal(style.height, undefined);
+  assert.equal(style.alignSelf, undefined);
+});
+const pictureWidth = (r: ReactTestRenderer) =>
+  flat(r.root.findAll(n => typeof n.type === 'function' && 'source' in n.props)[0].props.style).width;
+check('progress card: the picture is 110 on a card 399 wide and 145 on one 400 wide', () => {
+  for (const [w, card, picture] of [[431, 399, 110], [432, 400, 145]]) {
+    width = w;
+    const r = progressCard();
+    assert.equal(flat(button(r).props.style).width, card);
+    assert.equal(pictureWidth(r), picture);
+  }
+  width = 390;
+});
+check('progress card: padding of 12 below a 768 window and 16 from it', () => {
+  for (const [w, padding] of [[767, 12], [768, 16]]) {
+    width = w;
+    const r = progressCard();
+    assert.equal(flat(button(r).props.style).paddingLeft, padding, `the card at ${w}`);
+    const column = r.root.findAll(n => typeof n.type !== 'string' && flat(n.props.style).flex === 1 && 'padding' in flat(n.props.style));
+    assert.equal(flat(column[0].props.style).padding, padding, `the text at ${w}`);
+  }
+  width = 390;
+});
 check('progress card: a minimum height, the grid\'s width, and the large picture only on a card 400 wide', () => {
   // [window, picture]: the card is 328, 468 (one column), 360 (two), 378 and 405 (three).
   for (const [w, picture] of [[360, 110], [500, 145], [768, 110], [1200, 110], [1280, 145]]) {
@@ -223,10 +252,11 @@ check('dashboard card: a minimum height (280 on a phone, 340 from 768) that stre
   width = 390;
 });
 check('dashboard card: title and description follow the type scale, and the description keeps room for 2 lines', () => {
-  for (const [w, title, body, room] of [[390, '20px', '16px', '48px'], [1280, '24px', '18px', '56px']] as const) {
+  for (const [w, title, leading, body, room] of [[390, '20px', '28px', '16px', '48px'], [1280, '24px', '32px', '18px', '56px']] as const) {
     width = w;
     const r = dashboardCard();
     assert.equal(textStyle(r, 'Numbers').fontSize, title);
+    assert.equal(textStyle(r, 'Numbers').lineHeight, leading);
     const description = textStyle(r, 'Counting to ten.');
     assert.equal(description.fontSize, body);
     assert.equal(description.minHeight, room);
@@ -275,11 +305,11 @@ check('dashboard card: the title and description are ink, and the pictures are h
 // ------------------------------------------------------------ the grid on a turned phone
 const UPRIGHT = [390, 844] as const;
 const SIDEWAYS = [844, 390] as const;
-/** Renders under `os` on a phone's screen with the window given, then restores. */
-function onPhone<T>(os: string, size: readonly [number, number], fn: () => T): T {
+/** Renders under `os` with the window given, on a screen of that size unless one is given, then restores. */
+function onPhone<T>(os: string, size: readonly [number, number], fn: () => T, display = size): T {
   state.os = os;
   [width, height] = size;
-  screen = { width: size[0], height: size[1] };
+  screen = { width: display[0], height: display[1] };
   try {
     return fn();
   } finally {
@@ -289,16 +319,21 @@ function onPhone<T>(os: string, size: readonly [number, number], fn: () => T): T
     screen = { width: 390, height: 844 };
   }
 }
-const gridAt = (os: string, size: readonly [number, number], kind: 'progress' | 'dashboard') =>
-  onPhone(os, size, () => {
-    let seen: any;
-    const Probe = () => {
-      seen = useKidsGrid(kind);
-      return null;
-    };
-    render(h(Probe));
-    return seen;
-  });
+const gridAt = (os: string, size: readonly [number, number], kind: 'progress' | 'dashboard', display = size) =>
+  onPhone(
+    os,
+    size,
+    () => {
+      let seen: any;
+      const Probe = () => {
+        seen = useKidsGrid(kind);
+        return null;
+      };
+      render(h(Probe));
+      return seen;
+    },
+    display,
+  );
 check('the grid hook: a native phone has the same columns upright and sideways', () => {
   for (const kind of ['progress', 'dashboard'] as const) {
     const upright = gridAt('android', UPRIGHT, kind);
@@ -313,6 +348,15 @@ check('the grid hook: the web goes by the width, and so does a native tablet', (
     assert.notEqual(gridAt('web', SIDEWAYS, kind).columns, gridAt('web', UPRIGHT, kind).columns);
     assert.equal(gridAt('android', [800, 1280], kind).layoutWidth, 800);
     assert.equal(gridAt('android', [1280, 800], kind).layoutWidth, 1280);
+  }
+});
+check('the grid hook: a phone in split screen keeps its width, however short the window', () => {
+  for (const kind of ['progress', 'dashboard'] as const) {
+    // A 360x640 phone sharing its screen with another app.
+    assert.deepEqual(gridAt('android', [360, 279], kind, [360, 640]), { ...kidsGrid(kind, 360), layoutWidth: 360 });
+    // Turned: beside another app, then across the whole screen.
+    assert.equal(gridAt('android', [300, 390], kind, [844, 390]).layoutWidth, 300);
+    assert.equal(gridAt('android', [844, 200], kind, [844, 390]).layoutWidth, 390);
   }
 });
 check('the cards on a turned phone keep their upright size', () => {
@@ -340,6 +384,26 @@ check('lists on a 390 phone: subjects and courses ask for 2 columns, modules and
   assert.equal(columnsOf('../../screens/UnitSelection/UnitSelectionScreen'), 1);
   assert.equal(columnsOf('../../screens/LevelSelection/LevelSelectionScreen'), 1);
 });
+// FlatList throws if `numColumns` changes under it, so each list needs a `key`
+// that changes with the count.
+for (const [name, upright, wide] of [
+  ['SubjectSelection', 2, 5],
+  ['CourseSelection', 2, 5],
+  ['UnitSelection', 1, 3],
+  ['LevelSelection', 1, 3],
+] as const) {
+  check(`${name}: the list survives a change of column count`, () => {
+    const Screen = require(`../../screens/${name}/${name}Screen`).default;
+    const r = render(h(Screen));
+    const columns = () => r.root.findAll(n => typeof n.props.numColumns === 'number')[0].props.numColumns;
+    assert.equal(columns(), upright);
+    for (const [w, expected] of [[1280, wide], [390, upright]]) {
+      width = w;
+      act(() => r.update(h(Screen)));
+      assert.equal(columns(), expected, `at ${w}`);
+    }
+  });
+}
 check('lists on a turned native phone ask for the same columns as upright', () => {
   for (const [path, columns] of [
     ['../../screens/SubjectSelection/SubjectSelectionScreen', 2],

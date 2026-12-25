@@ -15,14 +15,16 @@ function shape(tokens: typeof corporateTokens, props: Record<string, unknown>) {
   Object.assign(THEME, tokens);
   const r = render(h(AppButton, { label: 'Go', ...props }));
   const box = r.root.findAll(n => '$height' in n.props)[0].props;
-  const label = r.root.findAll(n => '$fontSize' in n.props)[0].props;
+  // A loading button with no loading label draws none.
+  const label = r.root.findAll(n => '$fontSize' in n.props)[0]?.props;
   return {
     height: box.$height,
     radius: box.$radius,
     border: box.$borderWidth,
     shadow: box.$shadowColor,
     hitSlop: box.hitSlop,
-    fontSize: label.$fontSize,
+    fontSize: label?.$fontSize,
+    lineHeight: label?.$lineHeight,
   };
 }
 
@@ -52,6 +54,20 @@ check('kids: 3 outline on secondary, and no glow', () => {
   assert.equal(shape(kidsTokens, { variant: 'secondary' }).border, 3);
   assert.equal(shape(kidsTokens, {}).shadow, undefined);
   assert.equal(shape(kidsTokens, { variant: 'destructive' }).shadow, undefined);
+});
+
+check('the label\'s line height follows its size at the button role\'s ratio', () => {
+  // The role above is 16/24, so one and a half times the size, rounded.
+  assert.deepEqual(SIZES.map(size => shape(corporateTokens, { size }).lineHeight), [24, 21, 20]);
+  assert.deepEqual(SIZES.map(size => shape(kidsTokens, { size }).lineHeight), [27, 24, 21]);
+});
+check('no glow on a disabled or loading button, in either design', () => {
+  for (const tokens of [corporateTokens, kidsTokens]) {
+    for (const variant of ['primary', 'destructive']) {
+      assert.equal(shape(tokens, { variant, disabled: true }).shadow, undefined, `${tokens.name} ${variant} disabled`);
+      assert.equal(shape(tokens, { variant, loading: true }).shadow, undefined, `${tokens.name} ${variant} loading`);
+    }
+  }
 });
 
 done();
