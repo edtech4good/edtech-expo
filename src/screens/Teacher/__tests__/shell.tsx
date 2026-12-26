@@ -434,28 +434,34 @@ check("corporate phone: a learner's My progress stays lit on an award's and a ce
 check("corporate phone: an unlit tab's icon takes the bar's colour; every teacher header has the header look", () => {
   profile = TEACHER;
   path = '/teacher';
-  state.isCorporate = true;
-  const look = [THEME.colors.customAppBar, 'font-semi', 20, THEME.colors.customHeaderTitle];
-  const headerLook = (o: any) => [o.headerStyle?.backgroundColor, o.headerTitleStyle?.fontFamily, o.headerTitleStyle?.fontSize, o.headerTitleStyle?.color];
-  const tabs = layout(TEACHER_LAYOUT, 'tabs');
-  const icons = tabs.screens.filter(s => s.options.tabBarIcon).map(s => {
-    const icon = s.options.tabBarIcon({ color: 'from-bar', size: 7 }).props;
-    return [s.name, icon.name, icon.size, icon.color];
-  });
-  assert.deepEqual(icons, [
-    ['index', 'home', 7, 'from-bar'],
-    ['learners/index', 'people', 7, 'from-bar'],
-    ['scores/index', 'insert-chart-outlined', 7, 'from-bar'],
-    ['profile', 'account-circle', 7, 'from-bar'],
-  ]);
-  for (const s of tabs.screens.filter(s => s.options.headerShown)) assert.deepEqual(headerLook(s.options), look, s.name);
-  for (const as of ['rail', 'sidebar'] as const) {
-    const l = layout(TEACHER_LAYOUT, as);
-    for (const s of l.screens.filter(s => s.options.headerShown !== false)) {
-      const o = { ...l.navigator.props.screenOptions, ...s.options };
-      assert.deepEqual(headerLook(o), look, `${as} ${s.name}`);
+  const before = { ...THEME };
+  // Both designs' colours: some that are alike in one differ in the other.
+  for (const design of ['corporate', 'kids'] as const) {
+    Object.assign(THEME, require(`../../../themes/tokens/${design}`).default);
+    state.isCorporate = design === 'corporate';
+    const look = [THEME.colors.customAppBar, 'font-semi', (THEME.fontSizes as any).h4, THEME.colors.customHeaderTitle];
+    const headerLook = (o: any) => [o.headerStyle?.backgroundColor, o.headerTitleStyle?.fontFamily, o.headerTitleStyle?.fontSize, o.headerTitleStyle?.color];
+    const tabs = layout(TEACHER_LAYOUT, 'tabs');
+    const icons = tabs.screens.filter(s => s.options.tabBarIcon).map(s => {
+      const icon = s.options.tabBarIcon({ color: 'from-bar', size: 7 }).props;
+      return [s.name, icon.name, icon.size, icon.color];
+    });
+    assert.deepEqual(icons, [
+      ['index', 'home', 7, 'from-bar'],
+      ['learners/index', 'people', 7, 'from-bar'],
+      ['scores/index', 'insert-chart-outlined', 7, 'from-bar'],
+      ['profile', 'account-circle', 7, 'from-bar'],
+    ]);
+    for (const s of tabs.screens.filter(s => s.options.headerShown)) assert.deepEqual(headerLook(s.options), look, s.name);
+    for (const as of ['rail', 'sidebar'] as const) {
+      const l = layout(TEACHER_LAYOUT, as);
+      for (const s of l.screens.filter(s => s.options.headerShown !== false)) {
+        const o = { ...l.navigator.props.screenOptions, ...s.options };
+        assert.deepEqual(headerLook(o), look, `${design} ${as} ${s.name}`);
+      }
     }
   }
+  Object.assign(THEME, before);
 });
 
 // ------------------------------------------------------ the shell's options
