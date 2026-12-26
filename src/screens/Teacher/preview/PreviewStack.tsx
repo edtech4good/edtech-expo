@@ -1,11 +1,9 @@
 import { Stack, useGlobalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Platform } from 'react-native';
 
 import BackButton from '@/components/buttons/BackButton';
 import { useLearnerStackOptions } from '@/components/ui/useLearnerStackOptions';
-import { useAppDispatch } from '@/redux';
-import { ResultActions, SelectionActions } from '@/redux/slices';
 import { LearnerRoutesContext } from '@/screens/learnerRoutes';
 
 import { previewRoutes } from './addresses';
@@ -28,18 +26,6 @@ export default function PreviewStack() {
   const routes = useMemo(() => previewRoutes(lessonid, leave), [lessonid, leave]);
   const { screenOptions, practiceOptions, quizOptions, resultOptions } =
     useLearnerStackOptions();
-
-  // Leaving leaves nothing chosen behind.
-  const dispatch = useAppDispatch();
-  useEffect(
-    () => () => {
-      dispatch(SelectionActions.selectLesson(undefined));
-      dispatch(SelectionActions.selectModule(undefined));
-      dispatch(SelectionActions.clearModuleResource());
-      dispatch(ResultActions.clearResult());
-    },
-    [dispatch],
-  );
 
   // The lesson's page is the first: its arrow leaves.
   const arrowLeaves = () => <BackButton onPress={leave} />;

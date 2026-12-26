@@ -9,7 +9,8 @@ import { ReactNode, useEffect } from 'react';
 import OfflineBannerFrame from '@/components/ui/OfflineBannerFrame';
 import type { LessonLearning, LessonPractice, LessonQuiz } from '@/models';
 import { useAppDispatch, useAppSelector } from '@/redux';
-import { getSelectedModule, SelectionActions } from '@/redux/slices';
+import { getResult, getSelectedModule, SelectionActions } from '@/redux/slices';
+import Leave from '@/screens/Leave';
 import { useLearnerRoutes, withParams } from '@/screens/learnerRoutes';
 import LessonScreen from '@/screens/Lesson/LessonScreen';
 import LessonSelectionScreen from '@/screens/LessonSelection/LessonSelectionScreen';
@@ -93,6 +94,15 @@ export function PreviewQuiz() {
 }
 
 export function PreviewResult() {
+  // Opened by its address (a reload) there is no result to show.
+  const { maxScore } = useAppSelector(getResult);
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  const { leave } = useLearnerRoutes();
+  if (!maxScore) {
+    // A module's quiz has no lesson to go to.
+    if (kind === 'level' && leave) return <Leave leave={leave} />;
+    return <ToLesson />;
+  }
   return (
     <Frame>
       <ResultScreen />

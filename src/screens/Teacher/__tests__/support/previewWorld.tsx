@@ -60,7 +60,15 @@ export const nav = {
 export const video = { props: null as any };
 
 /** The teacher's navigator, as the preview's layout sees it: what it was told. */
-export const around = { history: 0, stacked: 0, did: [] as unknown[] };
+export const around = {
+  history: 0,
+  stacked: 0,
+  did: [] as unknown[],
+  /** The page the preview's stack draws, when a test wants one. */
+  page: undefined as undefined | React.ComponentType,
+};
+/** The space the phone keeps for its own bar at the top. */
+export const phone = { top: 0 };
 const navigation = {
   getState: () => ({
     index: 0,
@@ -80,6 +88,11 @@ const router = {
   canGoBack: () => nav.canGoBack,
 };
 
+extra['react-native-safe-area-context'] = {
+  __esModule: true,
+  useSafeAreaInsets: () => ({ top: phone.top, bottom: 0, left: 0, right: 0 }),
+};
+extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null };
 delete stubs['react-native'];
 delete stubs['expo-router'];
 delete extra['@/redux'];
@@ -92,7 +105,7 @@ extra['expo-router'] = {
   useNavigation: () => navigation,
   useLocalSearchParams: () => nav.params,
   useGlobalSearchParams: () => nav.params,
-  Stack: Object.assign((p: any) => h('stack', p, p.children), {
+  Stack: Object.assign((p: any) => h('stack', p, p.children, around.page ? h(around.page) : null), {
     Screen: (p: any) => h('stack-screen', p),
   }),
   useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
@@ -251,7 +264,8 @@ export function begin(who: keyof typeof ROLE, look: Look = 'corporate', id: stri
   server.routes.clear();
   calls.length = 0;
   Object.assign(nav, { went: [], canGoBack: true, params: {}, options: {}, notices: 0, offline: false });
-  Object.assign(around, { history: 0, stacked: 0, did: [] });
+  Object.assign(around, { history: 0, stacked: 0, did: [], page: undefined });
+  phone.top = 0;
   video.props = null;
   serveContent();
 }

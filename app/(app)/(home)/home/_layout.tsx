@@ -25,12 +25,6 @@ export default function HomeStack() {
     resultOptions,
   } = useLearnerStackOptions();
 
-  // Same shell check as (home)/_layout.tsx: only the kids drawer shell has
-  // a drawer to toggle, so only it gets the hamburger. The corporate
-  // permanent rail has no drawer, and the corporate phone tab bar has no
-  // drawer either (it's a Tabs navigator, not nested in a Drawer) — both
-  // drop the button, same as before.
-
   useEffect(() => {
     if (!_.isEmpty(resourcePath)) return;
     updateResourcePath();

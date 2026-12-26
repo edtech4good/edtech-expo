@@ -9,8 +9,8 @@ import { createContext, useContext } from 'react';
 export type Address = string | { pathname: string; params: Record<string, string> };
 
 export interface LearnerRoutes {
-  /** When there is no lesson to show. */
-  home: string;
+  /** When there is no lesson to show; where there is `leave`, that is done. */
+  home?: string;
   /** A lesson's page. */
   lessons: Address;
   /** A module's page. */

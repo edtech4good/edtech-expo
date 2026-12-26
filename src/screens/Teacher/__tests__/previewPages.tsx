@@ -35,6 +35,7 @@ const PracticeScreen = require('../../Practice/PracticeScreen').default;
 const QuizScreen = require('../../Quiz/QuizScreen').default;
 const ResultScreen = require('../../Result/ResultScreen').default;
 const PreviewStack = require('../preview/PreviewStack').default;
+const PreviewLayout = require('../../../../app/(app)/teacher/preview/_layout').default;
 const PreviewStrip = require('../preview/PreviewStrip').default;
 const { PreviewQuiz, PreviewPractice, PreviewVideo } = require('../preview/PreviewPages');
 const OfflineBannerFrame = require('../../../components/ui/OfflineBannerFrame').default;
@@ -81,7 +82,6 @@ main(async () => {
     const { leave, ...routes } = PREVIEW();
     assert.equal(typeof leave, 'function');
     assert.deepEqual(routes, {
-      home: '/teacher/scores',
       lessons: at(''),
       levels: '/teacher/scores',
       result: '/teacher/preview/result',
@@ -267,7 +267,8 @@ main(async () => {
 
   await check('leaving the preview leaves no lesson, quiz or result chosen', async () => {
     begin('teacher');
-    const { page } = await stack({ lessonid: 'ls1' });
+    nav.params = { lessonid: 'ls1' };
+    const page = await open(() => h(PreviewLayout));
     store.dispatch(slices.SelectionActions.selectLesson(LESSON));
     quiz();
     store.dispatch(slices.SelectionActions.updateModuleResource({ lessonlearningid: 'v1' }));

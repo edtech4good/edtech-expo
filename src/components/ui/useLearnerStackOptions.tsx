@@ -62,6 +62,10 @@ export function useLearnerStackOptions() {
       ...titleWidth,
     },
     headerTitleAlign: 'center',
+    // Same shell check as (home)/_layout.tsx: only the kids drawer shell has
+    // a drawer to toggle, so only it gets the hamburger. The corporate
+    // permanent rail has no drawer, and the corporate phone tab bar has no
+    // drawer either (it's a Tabs navigator, not nested in a Drawer).
     headerRight: isDrawer ? () => <DrawerButton /> : undefined,
     // F-12: on Android, react-native-screens can't relabel the stock
     // native-stack back button (setBackTitle is a no-op there), so it

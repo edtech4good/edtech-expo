@@ -771,7 +771,8 @@ main(async () => {
       .sort();
     assert.deepEqual(
       using,
-      PAGES.map(p => `(app)/teacher/${p.route}.tsx`).sort(),
+      // And the layout of the pages seen as a learner does (previewRules.tsx).
+      [...PAGES.map(p => `(app)/teacher/${p.route}.tsx`), '(app)/teacher/preview/_layout.tsx'].sort(),
     );
   });
 });

@@ -1,0 +1,282 @@
+/**
+ * The pages a teacher looks at as learners see them: what stands when one of
+ * them cannot be drawn, what is left when there is nothing to show or no
+ * history to go back through, their header bar and the phone's own.
+ *
+ * Plain script run by `tsx`. Exits non-zero on the first failure.
+ */
+import {
+  act,
+  around,
+  assert,
+  begin,
+  check,
+  h,
+  main,
+  nav,
+  ok,
+  open,
+  phone,
+  serve,
+  settle,
+  slices,
+  state,
+  store,
+  video,
+  LESSON,
+} from './support/previewWorld';
+import React from 'react';
+
+const RN = require('react-native-web');
+const { LearnerRoutesContext, LEARNER_ROUTES } = require('../../learnerRoutes');
+const { previewRoutes } = require('../preview/addresses');
+const { goBackOrHome } = require('../../goBackOrHome');
+const Leave = require('../../Leave').default;
+const LessonScreen = require('../../Lesson/LessonScreen').default;
+const LessonSelectionScreen = require('../../LessonSelection/LessonSelectionScreen').default;
+const ResultScreen = require('../../Result/ResultScreen').default;
+const PreviewStack = require('../preview/PreviewStack').default;
+const { PreviewLesson, PreviewResult, PreviewVideo } = require('../preview/PreviewPages');
+const PreviewLayout = require('../../../../app/(app)/teacher/preview/_layout').default;
+const HomeStack = require('../../../../app/(app)/(home)/home/_layout').default;
+const { TeacherPagesActions } = require('../../../redux/slices/TeacherPagesSlice');
+
+const left: string[] = [];
+const PREVIEW = () => previewRoutes('ls1', () => left.push('left'));
+const inPreview = (screen: any, routes = PREVIEW()) => () =>
+  h(LearnerRoutesContext.Provider, { value: routes }, h(screen));
+const first = (page: any, test: (n: any) => boolean) => page.r.root.findAll(test, { deep: false })[0];
+const byTestId = (page: any, id: string) =>
+  first(page, n => n.props.testID === id && typeof n.props.onPress === 'function');
+const redirects = (page: any) => page.r.root.findAll((n: any) => n.type === 'redirect').map((n: any) => n.props.href);
+/** Runs with React's printing of what a boundary caught turned off. */
+const quietly = async (run: () => Promise<void>) => {
+  const { error } = console;
+  console.error = () => undefined;
+  try {
+    await run();
+  } finally {
+    console.error = error;
+  }
+};
+
+const broken = { page: true };
+const Page = () => {
+  if (broken.page) throw new Error('the page cannot be drawn');
+  return h(RN.View, { testID: 'preview-page' });
+};
+const has = (page: any, id: string) => page.r.root.findAll((n: any) => n.props.testID === id).length > 0;
+
+/** The preview with a page that throws, opened over a lesson chosen by the teacher. */
+async function failing() {
+  begin('teacher');
+  broken.page = true;
+  nav.params = { lessonid: 'ls1' };
+  around.page = Page;
+  around.history = 2;
+  store.dispatch(TeacherPagesActions.save({ ownerId: 'teacher', key: 'lesson/s1/ls1', data: {}, savedAt: 1 }));
+  store.dispatch(slices.SelectionActions.selectLesson(LESSON));
+  store.dispatch(slices.SelectionActions.selectModule({ lessonquizid: 'z1', lessonquizname: 'Check' }));
+  return open(() => h(PreviewLayout));
+}
+const kept = () => Object.keys(store.getState().teacherPages.entries);
+
+main(async () => {
+  await check('a page that throws leaves the message with Back and Retry, and what is kept stays', () =>
+    quietly(async () => {
+      const page = await failing();
+      assert.ok(has(page, 'teacher-unavailable-message'));
+      assert.ok(has(page, 'teacher-unavailable-retry'));
+      assert.ok(has(page, 'teacher-unavailable-back'));
+      assert.deepEqual(kept(), ['lesson/s1/ls1']);
+      broken.page = false;
+      await act(async () => byTestId(page, 'teacher-unavailable-retry').props.onPress());
+      assert.ok(has(page, 'preview-page'));
+      assert.deepEqual(kept(), ['lesson/s1/ls1']);
+    }),
+  );
+
+  await check('Back from that message goes to the page before, and nothing is chosen', () =>
+    quietly(async () => {
+      const page = await failing();
+      await act(async () => byTestId(page, 'teacher-unavailable-back').props.onPress());
+      assert.deepEqual(around.did, ['goBack']);
+      // Going back takes the preview's layout down.
+      await page.close();
+      assert.equal((store.getState() as any).selection.selectedLesson, undefined);
+      assert.equal(slices.getSelectedModule(store.getState()), undefined);
+    }),
+  );
+
+  await check('that message leaves the phone\'s own bar free', () =>
+    quietly(async () => {
+      phone.top = 24;
+      begin('teacher');
+      phone.top = 24;
+      broken.page = true;
+      around.page = Page;
+      const page = await open(() => h(PreviewLayout));
+      assert.ok(page.r.root.findAll((n: any) => n.type === RN.View && n.props.style?.paddingTop === 24).length === 1);
+    }),
+  );
+
+  await check('no lesson in the address: the preview leaves; a learner is sent home', async () => {
+    begin('teacher');
+    left.length = 0;
+    let page = await open(inPreview(LessonSelectionScreen, previewRoutes(undefined, () => left.push('left'))));
+    assert.deepEqual([left, redirects(page)], [['left'], []]);
+    begin('learner');
+    left.length = 0;
+    page = await open(() => h(LessonSelectionScreen));
+    assert.deepEqual([left, redirects(page)], [[], ['/home/subjects']]);
+  });
+
+  await check('leaving an empty page waits until the pass that drew it is over', async () => {
+    begin('teacher');
+    let told = 0;
+    const leave = () => {
+      told += 1;
+    };
+    const TestRenderer = require('react-test-renderer');
+    let drawn: any;
+    act(() => {
+      drawn = TestRenderer.create(h(Leave, { leave }));
+    });
+    assert.equal(told, 0);
+    await settle();
+    assert.equal(told, 1);
+    act(() => drawn.unmount());
+  });
+
+  await check('no result to show: a lesson\'s goes to the lesson, a module quiz\'s leaves', async () => {
+    begin('teacher');
+    left.length = 0;
+    nav.params = { lessonid: 'ls1' };
+    let page = await open(inPreview(PreviewResult));
+    assert.deepEqual([left, redirects(page)], [[], [PREVIEW().lessons]]);
+    begin('teacher');
+    nav.params = { kind: 'level', levelid: 'L1' };
+    page = await open(inPreview(PreviewResult));
+    assert.deepEqual([left, redirects(page)], [['left'], []]);
+  });
+
+  await check('a module quiz\'s result without history leaves the preview', async () => {
+    begin('teacher');
+    nav.canGoBack = false;
+    left.length = 0;
+    nav.params = { kind: 'level', levelid: 'L1' };
+    const page = await open(inPreview(ResultScreen));
+    const press = page.r.root.findAll((n: any) => typeof n.props.onFinish === 'function')[0].props.onFinish;
+    act(() => press());
+    assert.deepEqual([left, nav.went], [['left'], []]);
+  });
+
+  await check('Back from a page that has nothing: history first, then where the map says, and home for a learner', async () => {
+    const go = (canGoBack: boolean, leave?: () => void) => {
+      nav.went.length = 0;
+      left.length = 0;
+      goBackOrHome({ canGoBack: () => canGoBack }, leave);
+      return [nav.went.slice(), left.slice()];
+    };
+    const leave = () => left.push('left');
+    assert.deepEqual(go(true, leave), [[['back']], []]);
+    assert.deepEqual(go(false, leave), [[], ['left']]);
+    assert.deepEqual(go(false), [[['replace', '/home/subjects']], []]);
+    // The lesson's page that cannot be shown gives its Back the map's way out.
+    begin('teacher');
+    nav.canGoBack = false;
+    left.length = 0;
+    nav.params = { lessonid: 'gone' };
+    serve('lesson/gone/learning', { status: 404 });
+    const page = await open(inPreview(LessonSelectionScreen));
+    const back = first(page, n => typeof n.props.onBack === 'function');
+    act(() => back.props.onBack());
+    assert.deepEqual(left, ['left']);
+  });
+
+  await check('the video\'s close: to the preview\'s lesson without history; a learner goes back', async () => {
+    const close = async (who: 'teacher' | 'learner', canGoBack: boolean) => {
+      begin(who);
+      nav.canGoBack = canGoBack;
+      store.dispatch(slices.SelectionActions.selectModule({ lessonlearningid: 'v1', lessonlearningname: 'A film' }));
+      const page = await open(who === 'teacher' ? inPreview(LessonScreen) : () => h(LessonScreen));
+      const press = first(page, n => typeof n.props.onClosePress === 'function').props.onClosePress;
+      nav.went.length = 0;
+      act(() => press());
+      return nav.went.slice();
+    };
+    assert.deepEqual(await close('teacher', false), [['replace', PREVIEW().lessons]]);
+    assert.deepEqual(await close('teacher', true), [['back']]);
+    assert.deepEqual(await close('learner', false), [['back']]);
+    assert.ok(video.props, 'the stand-in for the player was drawn');
+  });
+
+  await check('the phone\'s bar over the video page is left free once, online and offline', async () => {
+    for (const offline of [false, true]) {
+      begin('teacher');
+      phone.top = 24;
+      nav.offline = offline;
+      store.dispatch(slices.SelectionActions.selectModule({ lessonlearningid: 'v1', lessonlearningname: 'A film' }));
+      const page = await open(inPreview(PreviewVideo));
+      const bar = first(page, n => typeof n.props.onHeightChange === 'function').props;
+      const strip = first(page, n => n.type === RN.View && n.props.testID === 'preview-strip').props;
+      const above = (bar.visible ? bar.topInset : 0) + (strip.style.paddingTop - strip.style.paddingBottom);
+      assert.equal(above, 24, offline ? 'offline' : 'online');
+    }
+    // Under a header, nothing more is left free.
+    begin('teacher');
+    phone.top = 24;
+    nav.params = { lessonid: 'ls1' };
+    const page = await open(inPreview(PreviewLesson));
+    const strip = first(page, n => n.type === RN.View && n.props.testID === 'preview-strip').props;
+    assert.equal(strip.style.paddingTop, strip.style.paddingBottom);
+  });
+
+  await check('Android\'s arrow on the result leaves only where there is nothing to go back to', async () => {
+    const os = state.os;
+    state.os = 'android';
+    try {
+      begin('teacher');
+      around.history = 1;
+      nav.params = { lessonid: 'ls1' };
+      const page = await open(() => h(PreviewStack));
+      const { headerLeft } = first(page, n => n.type === 'stack-screen' && n.props.name === 'result').props.options;
+      assert.equal(headerLeft({ canGoBack: true }).props.onPress, undefined);
+      act(() => headerLeft({ canGoBack: false }).props.onPress());
+      assert.deepEqual(around.did, [['reset', { index: 0, routes: [{ name: 'scores/[lessonid]', params: { lessonid: 'ls1' } }] }]]);
+    } finally {
+      state.os = os;
+    }
+  });
+
+  await check('the learner\'s header: the lesson\'s and the practice\'s options, the preview\'s and the learner\'s alike', async () => {
+    const os = state.os;
+    try {
+      for (const platform of ['web', 'android']) {
+        state.os = platform;
+        begin('learner', 'corporate');
+        state.isCorporate = true;
+        const home = await open(() => h(HomeStack));
+        const options = (page: any, name: string) =>
+          first(page, n => n.type === 'stack-screen' && n.props.name === name).props.options;
+        const lesson = options(home, 'lessons/index');
+        if (platform === 'web') {
+          assert.equal(lesson.headerLeft().props.fallback, '/home/levels');
+        } else {
+          assert.equal(lesson.headerLeft({ canGoBack: false }), null);
+          assert.ok(lesson.headerLeft({ canGoBack: true }));
+        }
+        const preview = await open(() => h(PreviewStack));
+        for (const [name, ofHome] of [['practice', 'practices/[id]'], ['quiz', 'quizzes/[id]']]) {
+          const [a, b] = [options(preview, name), options(home, ofHome)];
+          assert.equal(a.headerTitleStyle.fontSize, 18, `${platform} ${name}`);
+          assert.ok(a.headerStyle.backgroundColor, `${platform} ${name}`);
+          assert.deepEqual(a.headerTitleStyle, b.headerTitleStyle);
+          assert.deepEqual(a.headerStyle, b.headerStyle);
+        }
+      }
+    } finally {
+      state.os = os;
+    }
+  });
+});

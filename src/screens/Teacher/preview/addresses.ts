@@ -31,7 +31,6 @@ export function previewRoutes(
   const params: Record<string, string> = lessonid ? { lessonid } : {};
   const page = (name: string) => ({ pathname: `${ROOT}${name}`, params });
   return {
-    home: '/teacher/scores',
     lessons: page(''),
     levels: '/teacher/scores',
     result: `${ROOT}/result`,

@@ -13,7 +13,8 @@ import {
 import { useEffect } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
-import { useLearnerRoutes } from '@/screens/learnerRoutes';
+import { LEARNER_ROUTES, useLearnerRoutes } from '@/screens/learnerRoutes';
+import Leave from '@/screens/Leave';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import LessonItem from './components/LessonItem';
@@ -111,7 +112,14 @@ export default function LessonSelectionScreen() {
     router.navigate(routes[type]);
   };
 
-  if (!lessonId) return <Redirect href={routes.home} />;
+  // Shown from elsewhere there is no home to go to, and a drawer's navigator
+  // does not do the replace a redirect asks for.
+  if (!lessonId)
+    return routes.leave ? (
+      <Leave leave={routes.leave} />
+    ) : (
+      <Redirect href={routes.home ?? LEARNER_ROUTES.home!} />
+    );
 
   if (_.isEmpty(lesson) && unavailable)
     return (
