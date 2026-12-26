@@ -162,8 +162,16 @@ export const signIn = (schooluserid: string) =>
   );
 export const signOut = () => store.dispatch(clearAllData());
 
-/** Wait for what redux-persist writes in its own time. */
-export const written = () => act(() => new Promise(r => setTimeout(r, 30)));
+/**
+ * Wait for what redux-persist writes in its own time: a moment, then whatever is
+ * still queued, and one more turn for it to land.
+ */
+export const written = () =>
+  act(async () => {
+    await new Promise(r => setTimeout(r, 30));
+    await persistor.flush();
+    await new Promise(r => setTimeout(r, 0));
+  });
 
 /**
  * The app closed and opened again: the pages go, and a new store reads what is
