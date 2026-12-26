@@ -17,6 +17,8 @@ import Api from '../api/Api';
 import {
   endSession,
   isEntryPath,
+  isTeacherPath,
+  keepsOpenedPage,
   LEARNER_HOME_ROUTE,
   LOGIN_ROUTE,
   needsLogin,
@@ -104,6 +106,23 @@ async function main() {
   });
 
   // --- the guard: nobody signed in, on a protected path -------------------
+  await check('a teacher who opened one of their own pages is left on it', () => {
+    for (const p of ['/teacher', '/teacher/learners', '/teacher/learners/abc', '/teacher/scores/module/m', '/teacher/profile']) {
+      assert.equal(isTeacherPath(p), true, p);
+      assert.equal(keepsOpenedPage(p, TEACHER_HOME_ROUTE), true, p);
+    }
+    for (const p of ['/', '/login', '', undefined, null, '/home', '/profile', '/teachers', '/teacherx/1']) {
+      assert.equal(isTeacherPath(p as any), false, String(p));
+      assert.equal(keepsOpenedPage(p as any, TEACHER_HOME_ROUTE), false, String(p));
+    }
+  });
+
+  await check('a learner or a signed-out start is not left on a teacher address', () => {
+    for (const target of [LEARNER_HOME_ROUTE, LOGIN_ROUTE, null, undefined]) {
+      assert.equal(keepsOpenedPage('/teacher/scores', target), false, String(target));
+    }
+  });
+
   await check('no token on a protected path needs login (a tab opened on /home, a late navigation after eviction)', () => {
     for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher', '/teacher/learners', '/teacher/scores/abc']) {
       assert.equal(needsLogin({ accessToken: '', pathname: p }), true, p);

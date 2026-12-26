@@ -9,6 +9,8 @@ import {
 import { clearAccessToken, getAccessToken } from '@/services/secureToken';
 import {
   isEntryPath,
+  isTeacherPath,
+  keepsOpenedPage,
   LOGIN_ROUTE,
   needsLogin,
   restoreProfile,
@@ -86,8 +88,11 @@ export default function InitialStack() {
   useEffect(() => {
     // Not before the stack has mounted: there is nothing to navigate yet.
     if (!isReady || !pendingStart) return;
-    if (isEntryPath(pathname)) {
-      if (!startRoutedRef.current) {
+    // A teacher who opened one of their own pages is left there: nothing is
+    // navigated, and the cover waits for the router to report that page.
+    const stays = keepsOpenedPage(openedOn, pendingStart);
+    if (stays ? !isTeacherPath(pathname) : isEntryPath(pathname)) {
+      if (!stays && !startRoutedRef.current) {
         startRoutedRef.current = true;
         router.replace(pendingStart);
       }
@@ -99,7 +104,7 @@ export default function InitialStack() {
     }
     // Already somewhere else (a web reload deep in the app): leave it be.
     setPendingStart(null);
-  }, [isReady, pendingStart, pathname]);
+  }, [isReady, pendingStart, pathname, openedOn]);
 
   // The guard: whenever nobody is signed in and the app sits on a protected
   // path (a tab opened onto /home, or a session that ended mid-lesson and a

@@ -46,6 +46,27 @@ export function isEntryPath(pathname: string | null | undefined): boolean {
   return !pathname || pathname === '/' || pathname === LOGIN_ROUTE;
 }
 
+/**
+ * Whether start-up should leave a signed-in teacher where the app was opened:
+ * on one of the teacher's own addresses (a web reload, a link). Moving them
+ * would lose the page, and a tab bar does jump if told to go home while the
+ * router still reports '/'. A learner's start-up is not affected.
+ */
+export function keepsOpenedPage(
+  openedOn: string | null | undefined,
+  target: string | null | undefined,
+): boolean {
+  if (target !== TEACHER_HOME_ROUTE) return false;
+  return isTeacherPath(openedOn);
+}
+
+export function isTeacherPath(pathname: string | null | undefined): boolean {
+  return (
+    pathname === TEACHER_HOME_ROUTE ||
+    !!pathname?.startsWith(`${TEACHER_HOME_ROUTE}/`)
+  );
+}
+
 // Developer tools that are reachable on purpose without signing in (the
 // long-press on the dev theme pill opens the gallery on the login screen).
 const DEV_TOOL_PATHS = ['/gallery', '/kit-gallery', '/drag-lab'];
