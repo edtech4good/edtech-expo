@@ -198,6 +198,7 @@ function open(data: TeacherLearnerAnswer | undefined, more: object = {}) {
           removeEventListener: () => undefined,
           scrollTo: () => undefined,
           focus: () => focused.push(el.props),
+          props: el.props,
         };
       },
     });
@@ -378,6 +379,42 @@ async function main() {
     assert.ok(textsOf(first).includes('Lesson name 11'), 'the first row that was not there before');
     assert.equal(byId('teacher-quiz-row').length, 11);
     assert.equal(byId('teacher-quiz-show-all').length, 0);
+  });
+
+  await check('on a phone each row is one element to a screen reader, the focused one included', () => {
+    const quizzes = Array.from({ length: 12 }, (_, i) => quiz(i + 1));
+    open(learner({ quizzes }));
+    press('teacher-quiz-show-all');
+    const rows = sentences('teacher-quiz-row');
+
+    const native = RN as any;
+    const before = { os: state.os, handle: native.findNodeHandle, focus: native.AccessibilityInfo.setAccessibilityFocus };
+    const given: any[] = [];
+    state.os = 'android';
+    native.findNodeHandle = (node: any) => given.push(node.props);
+    native.AccessibilityInfo.setAccessibilityFocus = () => undefined;
+    try {
+      open(learner({ quizzes }));
+      press('teacher-quiz-show-all');
+      /** The elements a screen reader stops at: those hidden, with all in them, are not. */
+      const stops: string[] = [];
+      const walk = (n: ReactTestInstance): void => {
+        if (n.props.importantForAccessibility === 'no-hide-descendants') return;
+        if (n.type === (RN.View as any) && n.props.accessible) stops.push(n.props.accessibilityLabel);
+        n.children.forEach(c => typeof c !== 'string' && walk(c));
+      };
+      walk(r.root.find(n => n.type === (RN.View as any) && n.props.testID === 'teacher-learner-quizzes'));
+      assert.equal(rows.length, 12);
+      assert.deepEqual(stops, rows);
+      assert.equal(given.length, 1);
+      const got = r.root.find(n => n.type === (RN.View as any) && n.props.testID === 'teacher-quiz-first-new');
+      assert.equal(given[0]['data-testid'], 'teacher-quiz-first-new');
+      assert.equal(got.props.accessibilityLabel, rows[10], 'the focused element says its row');
+    } finally {
+      state.os = before.os;
+      native.findNodeHandle = before.handle;
+      native.AccessibilityInfo.setAccessibilityFocus = before.focus;
+    }
   });
 
   await check('a result: 79.6 not passed reads 79%, 80 passed; one try, two tries; the date of the last try', () => {

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, Text, useWindowDimensions, View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import AppButton from '@/components/ui/AppButton';
 import usePageText from '@/components/ui/usePageText';
 
@@ -49,14 +50,21 @@ function Row({ row }: { row: QuizRow }) {
  */
 function FocusableRow({ row, focusRef }: { row: QuizRow; focusRef: React.RefObject<View> }) {
   const { t } = useTranslation();
-  const focusable =
-    Platform.OS === 'web'
-      ? // The card cuts off what is outside a row: the focus ring stays inside.
-        ({ tabIndex: -1, style: { outlineOffset: -2 } } as object)
-      : { accessible: true, accessibilityLabel: sentenceOf(row, t(RESULT_KEYS[row.state])) };
+  const web = Platform.OS === 'web';
+  const focusable = web
+    ? // The card cuts off what is outside a row: the focus ring stays inside.
+      ({ tabIndex: -1, style: { outlineOffset: -2 } } as object)
+    : { accessible: true, accessibilityLabel: sentenceOf(row, t(RESULT_KEYS[row.state])) };
   return (
     <View testID="teacher-quiz-first-new" ref={focusRef} {...focusable}>
-      <Row row={row} />
+      {web ? (
+        <Row row={row} />
+      ) : (
+        // A phone would read the row's own element too: only the outer one speaks.
+        <View {...HIDE_FROM_SCREEN_READERS}>
+          <Row row={row} />
+        </View>
+      )}
     </View>
   );
 }
