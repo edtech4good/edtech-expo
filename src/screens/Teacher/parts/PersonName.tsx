@@ -32,6 +32,9 @@ export default function PersonName({
   const soft = text('body', 'normal', small, theme.colors.onSurfaceVariant, 18);
   const nameLines =
     numberOfLines && username ? Math.max(1, numberOfLines - 1) : numberOfLines;
+  // A long name or username breaks instead of leaving the row: on the web a
+  // text in a row is otherwise never narrower than its longest word.
+  const within = { flexShrink: 1, maxWidth: '100%' } as const;
   // A text that is cut hides what is outside its box, low Khmer signs too.
   const room = (value: string, type: StyleProp<TextStyle>, lines?: number) => {
     const { fontSize, lineHeight } = StyleSheet.flatten(type) ?? {};
@@ -49,13 +52,13 @@ export default function PersonName({
       }>
       <Text
         numberOfLines={nameLines}
-        style={[style, { flexShrink: 1 }, room(name, style, nameLines)]}>
+        style={[style, within, room(name, style, nameLines)]}>
         {name}
       </Text>
       {username ? (
         <Text
           numberOfLines={numberOfLines ? 1 : undefined}
-          style={[soft, { flexShrink: 1 }, room(username, soft, numberOfLines ? 1 : undefined)]}>
+          style={[soft, within, room(username, soft, numberOfLines ? 1 : undefined)]}>
           {username}
         </Text>
       ) : null}

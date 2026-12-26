@@ -675,6 +675,16 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.equal(parseFloat(texts[1].style.fontSize), size);
   });
 
+  check(`${look}: neither the name nor the username is wider than its place`, () => {
+    for (const numberOfLines of [undefined, 3]) {
+      const { texts } = drawn({ name: 'Testa', username: 'testa.k', numberOfLines });
+      for (const text of texts) {
+        assert.deepEqual([text.style.flexShrink, text.style.maxWidth], [1, '100%'], `${text.text} at ${numberOfLines}`);
+      }
+      assert.equal(texts.length, 2);
+    }
+  });
+
   check(`${look}: without a line limit the username stands beside the name or below it`, () => {
     const { r, texts } = drawn({ name: 'Testa', username: 'testa.k' });
     const box = hosts(r, p => p['data-testid'] === 'person')[0].props.style;

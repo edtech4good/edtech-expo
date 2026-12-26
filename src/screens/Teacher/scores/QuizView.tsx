@@ -94,8 +94,7 @@ function LearnerRow({
       <PersonName
         name={name}
         username={username}
-        // A long name breaks instead of running into the percent.
-        style={[nameText('body', 'semi', 15, theme.colors.onBackground, 21), { minWidth: 0 }]}
+        style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}
       />
       <Words size={small} line={18} color="soft">
         {tries}
