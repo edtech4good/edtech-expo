@@ -1,7 +1,7 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { memo, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import { cardLabel } from '@/components/cardLabel';
@@ -23,6 +23,18 @@ export const role = (name: string) => ({ role: name }) as object;
 // The table's edge cuts off what is outside a cell: a browser draws the focus
 // ring inside it.
 const RING_INSIDE = { outlineOffset: -2 } as unknown as ViewStyle;
+
+/**
+ * On the web, a head that the keyboard reached is brought into view, clear of
+ * the names (the scroller's scrollPaddingLeft). Only for the keyboard: under a
+ * mouse the table would move between press and release, and lose the click.
+ */
+function showFocused(event: { target?: unknown }) {
+  if (Platform.OS !== 'web') return;
+  const node = event.target as Partial<HTMLElement> | undefined;
+  if (!node?.matches?.(':focus-visible')) return;
+  node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
 
 export interface ColumnHead {
   key: string;
@@ -112,6 +124,7 @@ export const HeadCell = memo(function HeadCell({
         accessibilityRole="button"
         accessibilityLabel={cardLabel(column.label, column.name?.text)}
         onPress={() => onPress(column.key)}
+        onFocus={showFocused}
         style={[
           {
             flex: 1,

@@ -403,6 +403,27 @@ main(async () => {
     assert.equal(parseFloat(style(p, 'glance-name-st1').paddingLeft ?? style(p, 'glance-name-st1').paddingInline), 14);
   });
 
+  await check('a head reached by keyboard is brought into view, one pressed by mouse is not', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    const head = p.r.root.findAll(
+      n => n.props.testID === 'glance-head-ls2' && typeof n.props.onFocus === 'function',
+    )[0];
+    const asked: unknown[] = [];
+    const target = (keyboard: boolean) => ({
+      matches: (selector: string) => keyboard && selector === ':focus-visible',
+      scrollIntoView: (options: unknown) => asked.push(options),
+    });
+    act(() => {
+      head.props.onFocus({ target: target(false) });
+    });
+    assert.deepEqual(asked, []);
+    act(() => {
+      head.props.onFocus({ target: target(true) });
+    });
+    assert.deepEqual(asked, [{ block: 'nearest', inline: 'nearest' }]);
+    await settle();
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');
