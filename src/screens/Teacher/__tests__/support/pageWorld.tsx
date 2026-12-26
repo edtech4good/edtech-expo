@@ -221,6 +221,17 @@ export function show(Screen: React.ComponentType) {
       hosts(p => p.role === 'button' && String(p['data-testid']).startsWith(prefix)).map(
         n => n.props['aria-label'] as string,
       ),
+    /** Every piece of text drawn inside the node with this testID, unseen
+     * texts that only give a column its width left out. */
+    shown: (id: string) => {
+      const out: string[] = [];
+      const walk = (n: any) => {
+        if (n.props?.['aria-hidden']) return;
+        n.children.forEach((c: any) => (typeof c === 'string' ? out.push(c) : walk(c)));
+      };
+      walk(hosts(p => p['data-testid'] === id)[0]);
+      return out;
+    },
     /** The host nodes drawn inside the node with this testID. */
     inside: (id: string) =>
       hosts(p => p['data-testid'] === id)[0].findAll(n => typeof n.type === 'string').length,

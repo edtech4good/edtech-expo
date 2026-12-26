@@ -4,13 +4,26 @@
  * a long list and the empty one, in both designs.
  */
 import { act, answered, assert, h, look as visit, show, start, t, world } from './support/pageWorld';
-import { check, done } from '../../../components/ui/__tests__/a11yHarness';
+import { check, done, RN } from '../../../components/ui/__tests__/a11yHarness';
 import type { TeacherOverviewLearner } from '../../../models/Teacher';
 import { showEverybody } from '../learners/showEverybody';
 import { answers, ASOF } from './support/answers';
 import { inactive, learner, notStarted, stuck } from './support/learners';
 
 const Screen = require('../LearnersScreen').default;
+const ProgressBar = require('../../../components/ui/ProgressBar').default;
+
+const flat = (style: unknown): Record<string, any> =>
+  Object.assign({}, ...[style].flat(9).filter(Boolean));
+/** The View with this testID, and the View that holds it. */
+function viewsOf(page: ReturnType<typeof show>, row: string, testID: string) {
+  const host = page.r.root
+    .findAll(n => n.type === RN.Pressable && n.props.testID === row)[0];
+  const view = host.findAll(n => n.type === RN.View && n.props.testID === testID)[0];
+  let parent = view.parent!;
+  while (parent.type !== RN.View) parent = parent.parent!;
+  return { host, view, parent };
+}
 
 const daysAgo = (days: number) => new Date(Date.parse(ASOF) - days * 86_400_000).toISOString();
 
@@ -214,6 +227,56 @@ check('a list that is not shown goes to its top when it is shown again', () => {
   assert.equal(page.hosts(p => p['data-testid'] === 'teacher-search')[0].props.value, 'an');
   page.close();
 });
+
+for (const look of ['kids', 'corporate'] as const) {
+  for (const wide of [false, true]) {
+    const shape = wide ? 'a wide row' : 'a phone\'s row';
+    check(`${look}: ${shape} shows who, when, how far and, sorted by it, why`, () => {
+      start(look);
+      world.wide = wide;
+      overview(CLASS);
+      const page = show(Screen);
+      const shown = () => page.shown(`${PREFIX}id-Bela`);
+      for (const text of ['Bela', 'bela.u', '2 of 4 lessons', t('teacher.when.daysAgo', { count: 9 })]) {
+        assert.ok(shown().includes(text), text);
+      }
+      assert.ok(!shown().includes('Nothing for 9 days'));
+      page.press('teacher-sort-look');
+      assert.ok(shown().includes('Nothing for 9 days'));
+      const { host, parent } = viewsOf(page, `${PREFIX}id-Bela`, 'teacher-learner-lessons');
+      assert.equal(host.findAll(n => n.type === ProgressBar)[0].props.progress, 0.5);
+      // One line of columns, or the bar and its text on a line of their own.
+      assert.equal(flat(parent.props.style).flexDirection, 'row');
+      assert.equal(flat(parent.props.style).flexWrap, wide ? undefined : 'wrap');
+      page.close();
+    });
+
+    check(`${look}: ${shape} has its lessons as wide as the list's widest, whatever is searched for`, () => {
+      start(look);
+      world.wide = wide;
+      overview(CLASS);
+      const page = show(Screen);
+      const widest = () =>
+        page.r.root
+          .findAll(n => n.type === RN.View && n.props.testID === 'teacher-learner-lessons')
+          .map(view => {
+            assert.equal(flat(view.props.style).flexShrink, 0);
+            assert.equal(flat(view.props.style).flex, undefined);
+            const [own, unseen] = view.findAll(n => n.type === RN.Text);
+            assert.equal(unseen.props['aria-hidden'], true);
+            const lines = String(unseen.props.children).split('\n');
+            assert.ok(lines.includes(String(own.props.children)));
+            return lines.join('|');
+          });
+      const all = `2 of 4 lessons|3 of 4 lessons|${t('teacher.noLessons')}|4 of 4 lessons|0 of 4 lessons`;
+      assert.deepEqual(new Set(widest()), new Set([all]));
+      page.type('anna');
+      page.update();
+      assert.deepEqual(widest(), [all]);
+      page.close();
+    });
+  }
+}
 
 check('a row opens that learner', () => {
   start();

@@ -20,6 +20,7 @@ import { onShowEverybody } from './learners/showEverybody';
 import useDay from './learners/useDay';
 import useStartAtTop from './learners/useStartAtTop';
 import { orderNote, searchLearners, sortLearners } from './logic/order';
+import { lessonsColumnText } from './logic/results';
 import {
   AsOfLine,
   ChoiceChips,
@@ -102,6 +103,9 @@ export default function LearnersScreen() {
     [dispatch],
   );
 
+  // The whole class's, so that a search moves no column.
+  const lessonsColumn = lessonsColumnText(learners, t);
+
   const count = found.length;
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<TeacherOverviewLearner>) => (
@@ -111,13 +115,14 @@ export default function LearnersScreen() {
             learner={item}
             showReason={sort === 'look'}
             wide={frame.wide}
+            lessonsColumn={lessonsColumn}
             now={now}
             onOpen={openLearner}
           />
         </ListRowFrame>
       </View>
     ),
-    [count, sort, frame.wide, now],
+    [count, sort, frame.wide, lessonsColumn, now],
   );
 
   const noClasses = classList.data?.classes.length === 0;

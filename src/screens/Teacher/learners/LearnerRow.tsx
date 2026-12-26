@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import ProgressBar from '@/components/ui/ProgressBar';
 import useBarHeight from '@/components/ui/useBarHeight';
 import usePageText from '@/components/ui/usePageText';
@@ -11,7 +12,7 @@ import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
 import { scriptLanguage, shownName } from '../logic/people';
-import { lessonShare, lessonsText } from '../logic/results';
+import { lessonShare, rowLessonsText } from '../logic/results';
 import { lastActiveSentence, lastActiveWord, reasonText } from '../logic/words';
 import { LearnerAvatar, ListRow, useSmallSize } from '../parts';
 
@@ -21,12 +22,24 @@ export interface LearnerRowProps {
   showReason: boolean;
   /** One line per learner. */
   wide: boolean;
+  /** The list's texts of how far (logic/results lessonsColumnText). */
+  lessonsColumn: string;
   now: Date;
   onOpen: (studentid: string) => void;
 }
 
+/** Takes its width and no room otherwise. */
+const UNSEEN = { height: 0, overflow: 'hidden', opacity: 0 } as const;
+
 /** A learner in the list: who, when last active, and how far. */
-function LearnerRow({ learner, showReason, wide, now, onOpen }: LearnerRowProps) {
+function LearnerRow({
+  learner,
+  showReason,
+  wide,
+  lessonsColumn,
+  now,
+  onOpen,
+}: LearnerRowProps) {
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const { name, username } = shownName(learner);
@@ -37,7 +50,7 @@ function LearnerRow({ learner, showReason, wide, now, onOpen }: LearnerRowProps)
   const { lessonsCompleted: done, lessonsTotal: total } = learner;
 
   const when = lastActiveWord(learner.lastactive, now, t, language);
-  const lessons = total > 0 ? lessonsText(done, total, t) : t('teacher.noLessons');
+  const lessons = rowLessonsText(done, total, t);
   const reason =
     showReason && learner.reasons.length > 0
       ? reasonText(learner.reasons[0], learner.lastactive, now, t)
@@ -59,6 +72,16 @@ function LearnerRow({ learner, showReason, wide, now, onOpen }: LearnerRowProps)
   );
   const bar = <ProgressBar progress={lessonShare(done, total).progress} height={barHeight(6)} />;
   const reasonWords = reason && <Text style={muted}>{reason}</Text>;
+  // As wide as the list's widest text, in every row: one line each, and bars
+  // that take what is left and line up.
+  const lessonsWords = (
+    <View testID="teacher-learner-lessons" style={{ flexShrink: 0, maxWidth: '100%' }}>
+      <Text style={muted}>{lessons}</Text>
+      <Text {...HIDE_FROM_SCREEN_READERS} style={[muted, UNSEEN]}>
+        {lessonsColumn}
+      </Text>
+    </View>
+  );
 
   return (
     <ListRow
@@ -81,9 +104,7 @@ function LearnerRow({ learner, showReason, wide, now, onOpen }: LearnerRowProps)
             {usernameWords}
           </View>
           <View style={{ flex: 3, minWidth: 0 }}>{bar}</View>
-          <View style={{ flex: 2, minWidth: 0 }}>
-            <Text style={muted}>{lessons}</Text>
-          </View>
+          {lessonsWords}
           <View style={{ flex: 2, minWidth: 0 }}>
             <Text style={muted}>{when}</Text>
           </View>
@@ -106,7 +127,7 @@ function LearnerRow({ learner, showReason, wide, now, onOpen }: LearnerRowProps)
               marginTop: 5,
             }}>
             <View style={{ flexGrow: 1, flexBasis: 80 }}>{bar}</View>
-            <Text style={muted}>{lessons}</Text>
+            {lessonsWords}
           </View>
           {reasonWords}
         </>
