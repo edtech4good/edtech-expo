@@ -3,6 +3,26 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
+/** The way back from a detail page, for the button and for a page that cannot be shown. */
+export function useTeacherBack(parent: '/teacher/learners' | '/teacher/scores') {
+  const navigation = useNavigation();
+
+  const cameFromSomewhere = useCallback(() => {
+    // A drawer also keeps an entry for being open: only pages count.
+    const history: Array<{ type: string }> =
+      (navigation.getState() as { history?: Array<{ type: string }> })
+        ?.history ?? [];
+    return history.filter(entry => entry.type === 'route').length > 1;
+  }, [navigation]);
+
+  const back = useCallback(() => {
+    if (cameFromSomewhere()) navigation.goBack();
+    else router.navigate(parent);
+  }, [cameFromSomewhere, navigation, parent]);
+
+  return { back, cameFromSomewhere };
+}
+
 /**
  * Back from a teacher's detail page: to the page the teacher came from, and to
  * `parent` when there is none (a reload, a link). The history asked is that of
@@ -14,15 +34,7 @@ export default function TeacherBackButton({
 }: {
   parent: '/teacher/learners' | '/teacher/scores';
 }) {
-  const navigation = useNavigation();
-
-  const cameFromSomewhere = useCallback(() => {
-    // A drawer also keeps an entry for being open: only pages count.
-    const history: Array<{ type: string }> =
-      (navigation.getState() as { history?: Array<{ type: string }> })
-        ?.history ?? [];
-    return history.filter(entry => entry.type === 'route').length > 1;
-  }, [navigation]);
+  const { back, cameFromSomewhere } = useTeacherBack(parent);
 
   // Android's Back button. With a page to go back to, the navigator does that
   // itself; without one it would leave the app.
@@ -40,12 +52,5 @@ export default function TeacherBackButton({
     }, [cameFromSomewhere, parent]),
   );
 
-  return (
-    <BackButton
-      onPress={() => {
-        if (cameFromSomewhere()) navigation.goBack();
-        else router.navigate(parent);
-      }}
-    />
-  );
+  return <BackButton onPress={back} />;
 }
