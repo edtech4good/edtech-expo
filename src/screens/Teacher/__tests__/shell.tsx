@@ -208,8 +208,8 @@ check('the rail lists the four pages, opens each, and marks exactly one; its pic
   went = [];
   names.forEach(name => press(r, name));
   assert.deepEqual(went, TARGETS);
-  // The picture button is the last one named "Profile", and has no selected state.
-  const picture = r.root.findAll(n => n.props.accessibilityLabel === 'drawer.profile' && !n.props.accessibilityState && typeof n.props.onPress === 'function')[0];
+  // The picture button is also named "Profile"; it stands apart from the entries.
+  const picture = r.root.findAll(n => n.props.accessibilityLabel === 'drawer.profile' && n.props.style?.marginTop !== undefined && typeof n.props.onPress === 'function')[0];
   went = [];
   act(() => picture.props.onPress());
   assert.deepEqual(went, ['/teacher/profile']);
