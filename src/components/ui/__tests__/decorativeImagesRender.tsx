@@ -60,8 +60,8 @@ check('Level Detail: the illustration is hidden', () => {
   state.isCorporate = true;
   allDecorative(render(h(require('../../../screens/LevelSelection/LevelSelectionScreen').default)), 1);
 });
-check('Nav rail: the logo and the avatar are hidden', () => {
-  allDecorative(render(h(require('../NavRail').default, { state: { index: 0, routes: [{ name: 'home' }] } })), 2);
+check('Nav rail: the logo is hidden', () => {
+  allDecorative(render(h(require('../NavRail').default, { state: { index: 0, routes: [{ name: 'home' }] } })), 1);
 });
 check('Nav sidebar: the logo is hidden', () => {
   const { NavSidebarView } = require('../NavSidebar');

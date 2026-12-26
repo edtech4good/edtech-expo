@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from './a11yHidden';
 import InitialsCircle, { personName } from './InitialsCircle';
+import { hasKhmer, khmerRoom } from './khmerRoom';
 import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_SIDEBAR_WIDTH = 248;
@@ -98,6 +99,13 @@ function useSidebarText() {
   };
 }
 
+/** A one-line text's style, with room for the lowest signs when it is Khmer. */
+function oneLine(content: string, style: TextStyle): TextStyle {
+  return hasKhmer(content)
+    ? { ...style, ...khmerRoom(style.fontSize!, style.lineHeight) }
+    : style;
+}
+
 function SidebarItem({ item }: { item: NavSidebarItem }) {
   const theme = useTheme();
   const text = useSidebarText();
@@ -131,7 +139,10 @@ function SidebarItem({ item }: { item: NavSidebarItem }) {
       />
       <Text
         numberOfLines={1}
-        style={[text('semi', 16, color, 22), { flexShrink: 1 }]}>
+        style={[
+          oneLine(item.label, text('semi', 16, color, 22)),
+          { flexShrink: 1 },
+        ]}>
         {item.label}
       </Text>
     </Pressable>
@@ -224,13 +235,19 @@ export function NavSidebarView({
             {!!studentName && (
               <Text
                 numberOfLines={1}
-                style={text('semi', 15, theme.colors.onBackground, 20)}>
+                style={oneLine(
+                  studentName,
+                  text('semi', 15, theme.colors.onBackground, 20),
+                )}>
                 {studentName}
               </Text>
             )}
             <Text
               numberOfLines={1}
-              style={text('normal', 13, theme.colors.onSurfaceVariant, 18)}>
+              style={oneLine(
+                t('drawer.profileAndSettings'),
+                text('normal', 13, theme.colors.onSurfaceVariant, 18),
+              )}>
               {t('drawer.profileAndSettings')}
             </Text>
           </View>

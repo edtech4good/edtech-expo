@@ -5,7 +5,9 @@
  *  - the learner's menus and layout options, which the teacher's share code with;
  *  - who may be at a teacher address, and where old addresses and sign-in go;
  *  - Back from a detail page, over the navigator's real history;
- *  - a teacher's profile page.
+ *  - a teacher's profile page;
+ *  - the whole options of the navigation shell, in both designs and languages;
+ *  - room for the lowest Khmer signs in one-line texts.
  *
  * Plain script run by `tsx`. Exits non-zero on the first failure.
  */
@@ -116,6 +118,7 @@ extra['@/components'] = {
 };
 let shell: 'tabs' | 'rail' | 'sidebar' | 'drawer' = 'tabs';
 Object.assign(services, {
+  useTypeRole: () => ({ fontFamily: 'font-role', fontSize: 16, lineHeight: 26 }),
   useAuth: () => ({ profile, logout: () => undefined }),
   useFont: (weight?: string) => `font-${weight ?? 'normal'}`,
   useNavShell: () => ({
@@ -426,6 +429,181 @@ check("corporate phone: a learner's My progress stays lit on an award's and a ce
   state.isCorporate = true;
   for (const address of ['/progress/award', '/progress/certificate']) assert.deepEqual(litTabs(LEARNER_LAYOUT, address), ['progress/index'], address);
   for (const address of ['/progress', '/profile', '/home/subjects', '/library']) assert.deepEqual(litTabs(LEARNER_LAYOUT, address), [], address);
+});
+
+check("corporate phone: an unlit tab's icon takes the bar's colour; every teacher header has the header look", () => {
+  profile = TEACHER;
+  path = '/teacher';
+  state.isCorporate = true;
+  const look = [THEME.colors.customAppBar, 'font-semi', 20, THEME.colors.customHeaderTitle];
+  const headerLook = (o: any) => [o.headerStyle?.backgroundColor, o.headerTitleStyle?.fontFamily, o.headerTitleStyle?.fontSize, o.headerTitleStyle?.color];
+  const tabs = layout(TEACHER_LAYOUT, 'tabs');
+  const icons = tabs.screens.filter(s => s.options.tabBarIcon).map(s => {
+    const icon = s.options.tabBarIcon({ color: 'from-bar', size: 7 }).props;
+    return [s.name, icon.name, icon.size, icon.color];
+  });
+  assert.deepEqual(icons, [
+    ['index', 'home', 7, 'from-bar'],
+    ['learners/index', 'people', 7, 'from-bar'],
+    ['scores/index', 'insert-chart-outlined', 7, 'from-bar'],
+    ['profile', 'account-circle', 7, 'from-bar'],
+  ]);
+  for (const s of tabs.screens.filter(s => s.options.headerShown)) assert.deepEqual(headerLook(s.options), look, s.name);
+  for (const as of ['rail', 'sidebar'] as const) {
+    const l = layout(TEACHER_LAYOUT, as);
+    for (const s of l.screens.filter(s => s.options.headerShown !== false)) {
+      const o = { ...l.navigator.props.screenOptions, ...s.options };
+      assert.deepEqual(headerLook(o), look, `${as} ${s.name}`);
+    }
+  }
+});
+
+// ------------------------------------------------------ the shell's options
+/** What useNavShellOptions() gives, less the two functions drawn elsewhere. */
+function shellOptions(as: typeof shell) {
+  shell = as;
+  let got: any;
+  const Probe = () => {
+    got = require('../../../components/ui/navShellOptions').useNavShellOptions();
+    return null;
+  };
+  render(h(Probe));
+  const { headerLeft, ...drawerScreenOptions } = got.drawerScreenOptions;
+  assert.equal(headerLeft(), null);
+  return { tabs: got.tabScreenOptions, phone: got.phoneHeaderOptions, drawer: drawerScreenOptions };
+}
+
+check("the shell's whole options, in both designs and both languages", () => {
+  const before = { ...THEME };
+  for (const design of ['corporate', 'kids'] as const) {
+    Object.assign(THEME, require(`../../../themes/tokens/${design}`).default);
+    const sizes = THEME.fontSizes as any;
+    for (const language of ['en', 'km']) {
+      state.language = language;
+      state.isCorporate = design === 'corporate';
+      const km = language === 'km';
+      const room = km ? Math.ceil(0.96 * sizes.h4 - (1.36 * sizes.h4) / 2) : 0;
+      const title = {
+        fontFamily: 'font-semi',
+        fontSize: sizes.h4,
+        color: THEME.colors.customHeaderTitle,
+        ...(km ? { paddingBottom: room, marginBottom: -room } : {}),
+      };
+      const bar = {
+        headerShown: false,
+        tabBarActiveTintColor: THEME.colors.primary,
+        tabBarInactiveTintColor: THEME.colors.onSurfaceVariant,
+        tabBarStyle: {
+          backgroundColor: THEME.colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: THEME.colors.divider,
+          ...(km ? { height: 64, paddingTop: 8, paddingBottom: 6 } : {}),
+        },
+        tabBarLabelStyle: km
+          ? { fontFamily: 'font-semi', fontSize: 13, lineHeight: 18, paddingBottom: 4, marginBottom: -4 }
+          : { fontFamily: 'font-semi', fontSize: 10 },
+      };
+      const phone = {
+        headerShown: true,
+        headerTitleAlign: 'center',
+        headerTitleStyle: title,
+        headerShadowVisible: false,
+        headerStyle: { backgroundColor: THEME.colors.customAppBar },
+      };
+      const drawer = {
+        headerTitleAlign: 'center',
+        headerTitleStyle: title,
+        overlayAccessibilityLabel: 'button.close',
+      };
+      const where = `${design} ${language}`;
+      assert.deepEqual(shellOptions('tabs'), { tabs: bar, phone, drawer: { ...drawer, drawerPosition: 'right' } }, where);
+      assert.deepEqual(shellOptions('drawer').drawer, { ...drawer, drawerPosition: 'right' }, where);
+      for (const [as, width] of [['rail', 88], ['sidebar', 248]] as const) {
+        assert.deepEqual(shellOptions(as).drawer, {
+          ...drawer,
+          drawerPosition: 'left',
+          drawerType: 'permanent',
+          drawerStyle: { width, borderRightWidth: 0, backgroundColor: THEME.colors.surface },
+        }, `${where} ${as}`);
+      }
+    }
+  }
+  Object.assign(THEME, before);
+  state.language = 'en';
+});
+
+// --------------------------------------------- room for the lowest Khmer signs
+const KHMER_NAME = 'ស្រីពៅ សុខ';
+const flatStyle = (style: any): any => Object.assign({}, ...[style].flat(5).filter(Boolean));
+/** The one-line (or counted-line) texts drawn, each with its room. */
+const roomOf = (r: ReactTestRenderer) => {
+  const seen = new Map<string, unknown>();
+  r.root
+    .findAll(n => typeof n.type !== 'string' && n.props.numberOfLines !== undefined && n.props.children !== undefined)
+    .forEach(n => {
+      const style = flatStyle(n.props.style);
+      const content = [n.props.children].flat().join('');
+      if (!seen.has(content)) seen.set(content, style.paddingBottom === undefined ? null : [style.paddingBottom, style.marginBottom]);
+    });
+  return Object.fromEntries(seen);
+};
+
+check('the room below a Khmer text: by size, line height and lines', () => {
+  const { khmerRoom, hasKhmer } = require('../../../components/ui/khmerRoom');
+  const cases: Array<[number, number | undefined, number | undefined, number]> = [
+    [28, undefined, undefined, 8], [13, 18, 1, 4], [13, 20, 1, 3], [13, 21, 1, 2], [15, 24, 1, 3],
+    [16, 26, 1, 3], [16, 28, 2, 2], [18, 30, 2, 3], [18, 32, 2, 2], [14, 22, 2, 2], [14, 40, 1, 0],
+  ];
+  for (const [size, line, lines, room] of cases) {
+    assert.deepEqual(khmerRoom(size, line, lines), room ? { paddingBottom: room, marginBottom: -room } : undefined, `${size}/${line} x${lines}`);
+  }
+  assert.equal(hasKhmer(KHMER_NAME), true);
+  assert.equal(hasKhmer('Dara Sok'), false);
+});
+
+check('the side menu gives its three kinds of one-line text room when they are Khmer', () => {
+  state.isCorporate = true;
+  profile = { ...TEACHER, studentfirstname: KHMER_NAME, studentlastname: '' };
+  state.language = 'km';
+  const khmer = roomOf(sidebar('index'));
+  assert.deepEqual(khmer[KHMER_NAME], [3, -3], 'a Khmer name');
+  // The test's translator answers with the key, so these labels are not Khmer text.
+  assert.equal(khmer['drawer.logout'], null);
+  profile = TEACHER;
+  assert.equal(roomOf(sidebar('index'))['Dara Sok'], null, 'a Latin name');
+  state.language = 'en';
+});
+
+check('the tier chip, a button and the small certificate: room for Khmer only', () => {
+  state.isCorporate = true;
+  const TierChip = require('../../../components/ui/TierChip').default;
+  const AppButton = require('../../../components/ui/AppButton').default;
+  const Mini = require('../../../screens/MyProgress/certificates/MiniCertificate').default;
+  const chip = () => roomOf(render(h(TierChip, { label: 'Tier', backgroundColor: 'b', color: 'c' })))['Tier'];
+  const label = () => {
+    const r = render(h(AppButton, { label: 'Go', size: 'md' }));
+    const node = r.root.findAll(n => '$fontSize' in n.props)[0].props;
+    return node.style ? [node.style.paddingBottom, node.style.marginBottom] : null;
+  };
+  const name = (who: string, large: boolean) => {
+    const r = render(h(Mini, { name: who, code: 'c', large }));
+    const style = flatStyle(r.root.findAll(n => n.props.numberOfLines === 2)[0].props.style);
+    return [style.fontSize, style.lineHeight, style.paddingBottom ?? 0, style.marginBottom ?? 0];
+  };
+  state.language = 'en';
+  assert.equal(chip(), null);
+  assert.equal(label(), null);
+  assert.deepEqual(name('Dara Sok', false), [18, 26, 0, 0]);
+  assert.deepEqual(name('Dara Sok', true), [24, 32, 0, 0]);
+  // The name decides for the certificate, not the interface's language.
+  assert.deepEqual(name(KHMER_NAME, false), [18, 30, 3, -3]);
+  assert.deepEqual(name(KHMER_NAME, true), [24, 40, 4, -4]);
+  state.language = 'km';
+  assert.deepEqual(chip(), [3, -3]);
+  // 14 on 14 * 26 / 16 = 23: two lines allow 2.
+  assert.deepEqual(label(), [2, -2]);
+  assert.deepEqual(name('Dara Sok', false), [18, 26, 0, 0]);
+  state.language = 'en';
 });
 
 check('the drawer shells: which pages have a header, where the title stands, the menu button', () => {

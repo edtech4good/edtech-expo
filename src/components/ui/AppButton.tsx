@@ -16,6 +16,7 @@ import styled, { useTheme } from 'styled-components/native';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useTypeRole } from '@/services';
+import { khmerRoom } from './khmerRoom';
 
 export type AppButtonVariant =
   | 'primary'
@@ -271,7 +272,8 @@ export default function AppButton({
           // especially) — allow a second line to wrap instead of
           // truncating now that the button has a min-height to grow into.
           // English keeps its single-line look.
-          numberOfLines={isKhmer ? 2 : 1}>
+          numberOfLines={isKhmer ? 2 : 1}
+          style={isKhmer ? khmerRoom(fontSize, lineHeight, 2) : undefined}>
           {loading ? loadingLabel : label}
         </Label>
       )}

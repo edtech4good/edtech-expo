@@ -4,6 +4,7 @@ import { getSelectedLanguage } from '@/redux/slices';
 import { typographyLanguage } from '@/i18n/typographyLanguage';
 import { Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
+import { khmerRoom } from './khmerRoom';
 
 export interface TierChipProps {
   /** The tier's name: content text, so it can be long (a 75-character Khmer programme name). */
@@ -63,6 +64,7 @@ export default function TierChip({
           fontSize: isKhmer ? 13 : 12,
           lineHeight: isKhmer ? 20 : undefined,
           color,
+          ...(isKhmer ? khmerRoom(13, 20) : {}),
         }}>
         {label}
       </Text>

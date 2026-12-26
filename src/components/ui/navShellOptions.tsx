@@ -19,6 +19,7 @@ import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
+import { khmerRoom } from './khmerRoom';
 
 // Khmer tab bar labels (design v2.1 Khmer type scale): 13px/lineHeight 18
 // instead of the English 10px — Khmer text is illegible at that size.
@@ -46,16 +47,27 @@ export function useNavShellOptions() {
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   const insets = useSafeAreaInsets();
 
+  // Titles and tab labels are one-line texts: in Khmer they get room below for
+  // the lowest signs.
   const headerTitleStyle = {
     fontFamily: font,
     fontSize: theme.fontSizes.h4,
     color: theme.colors.customHeaderTitle,
+    ...(isKhmer ? khmerRoom(theme.fontSizes.h4) : {}),
   };
 
   const tabBarLabelStyle = {
     fontFamily: font,
     fontSize: isKhmer ? TAB_BAR_LABEL_FONT_SIZE_KM : 10,
-    ...(isKhmer ? { lineHeight: TAB_BAR_LABEL_LINE_HEIGHT_KM } : {}),
+    ...(isKhmer
+      ? {
+          lineHeight: TAB_BAR_LABEL_LINE_HEIGHT_KM,
+          ...khmerRoom(
+            TAB_BAR_LABEL_FONT_SIZE_KM,
+            TAB_BAR_LABEL_LINE_HEIGHT_KM,
+          ),
+        }
+      : {}),
   };
 
   return {
