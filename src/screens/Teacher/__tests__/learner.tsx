@@ -117,6 +117,9 @@ function design(name: 'kids' | 'corporate') {
 const NOW = new Date(ASOF);
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(NOW.getTime() - days * DAY).toISOString();
+/** Noon on the device's own clock: the same calendar day in every time zone. */
+const noon = (year: number, month: number, day: number) =>
+  new Date(year, month - 1, day, 12).toISOString();
 
 const answered = (data: TeacherLearnerAnswer, more: object = {}) => ({
   data,
@@ -159,7 +162,7 @@ const quiz = (n: number, change: object = {}): TeacherLearnerAnswer['quizzes'][n
   tries: 2,
   best: 90,
   passed: true,
-  lasttry: '2026-12-21T05:00:00.000Z',
+  lasttry: noon(2026, 12, 21),
   ...change,
 });
 
@@ -346,15 +349,15 @@ async function main() {
 
   const level = (levelname: string | null) => ({ levelid: `a-${levelname}`, levelname, levelorder: 1 });
   const awards = [
-    { earnedat: '2026-12-15T05:00:00.000Z', approximate: false, level: level('Adding') },
-    { earnedat: '2026-11-02T05:00:00.000Z', approximate: true, level: level(null) },
+    { earnedat: noon(2026, 12, 15), approximate: false, level: level('Adding') },
+    { earnedat: noon(2026, 11, 2), approximate: true, level: level(null) },
   ];
   const certificate = (
     scope: 'level' | 'grade' | 'curriculum',
     name: string,
     km: Record<string, string>,
   ): TeacherLearnerAnswer['certificates'][number] => ({
-    issuedat: '2026-12-20T05:00:00.000Z',
+    issuedat: noon(2026, 12, 20),
     scope,
     scopeid: scope,
     name,
