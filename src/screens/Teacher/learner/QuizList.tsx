@@ -1,15 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
 import usePageText from '@/components/ui/usePageText';
 
 import { ListCard, ListRow, PageHeading, RESULT_KEYS, ResultTag, useSmallSize } from '../parts';
+import { moveFocusTo } from '../parts/focus';
 import type { QuizRow } from './rows';
 
 export const QUIZZES_SHOWN = 10;
+
+const sentenceOf = (row: QuizRow, result: string) =>
+  cardLabel(row.title.text, row.detail.text, row.percent, result);
 
 function Row({ row }: { row: QuizRow }) {
   const { t } = useTranslation();
@@ -21,7 +25,7 @@ function Row({ row }: { row: QuizRow }) {
   return (
     <ListRow
       testID="teacher-quiz-row"
-      spoken={cardLabel(row.title.text, row.detail.text, row.percent, t(RESULT_KEYS[row.state]))}
+      spoken={sentenceOf(row, t(RESULT_KEYS[row.state]))}
       trailing={
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
           <Text style={text('body', 'bold', 15, theme.colors.onBackground, 21)}>{row.percent}</Text>
@@ -39,12 +43,35 @@ function Row({ row }: { row: QuizRow }) {
   );
 }
 
+/**
+ * A row that can be given the focus, though it is no button: a browser needs a
+ * tab index for it, a phone one element with the row's sentence.
+ */
+function FocusableRow({ row, focusRef }: { row: QuizRow; focusRef: React.RefObject<View> }) {
+  const { t } = useTranslation();
+  const focusable =
+    Platform.OS === 'web'
+      ? // The card cuts off what is outside a row: the focus ring stays inside.
+        ({ tabIndex: -1, style: { outlineOffset: -2 } } as object)
+      : { accessible: true, accessibilityLabel: sentenceOf(row, t(RESULT_KEYS[row.state])) };
+  return (
+    <View testID="teacher-quiz-first-new" ref={focusRef} {...focusable}>
+      <Row row={row} />
+    </View>
+  );
+}
+
 /** The quizzes the learner tried, newest first: ten, then all of them. */
 export default function QuizList({ rows }: { rows: QuizRow[] }) {
   const { t } = useTranslation();
   const { text, theme } = usePageText();
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, QUIZZES_SHOWN);
+  // The button goes away with the press: the focus moves on to what it brought.
+  const firstNew = useRef<View>(null);
+  useEffect(() => {
+    if (all) moveFocusTo(firstNew.current);
+  }, [all]);
   return (
     <View testID="teacher-learner-quizzes" style={{ gap: 10 }}>
       <PageHeading title={t('teacher.learner.quizzes')} />
@@ -54,15 +81,19 @@ export default function QuizList({ rows }: { rows: QuizRow[] }) {
         </Text>
       )}
       <ListCard>
-        {shown.map(row => (
-          <Row key={row.key} row={row} />
-        ))}
+        {shown.map((row, index) =>
+          index === QUIZZES_SHOWN ? (
+            <FocusableRow key={row.key} row={row} focusRef={firstNew} />
+          ) : (
+            <Row key={row.key} row={row} />
+          ),
+        )}
       </ListCard>
       {shown.length < rows.length && (
         <AppButton
           testID="teacher-quiz-show-all"
           variant="secondary"
-          size="md"
+          size="lg"
           fullWidth
           label={t('teacher.showAll', { count: rows.length })}
           onPress={() => setAll(true)}

@@ -176,7 +176,12 @@ function open(data: TeacherLearnerAnswer | undefined, more: object = {}) {
     r = TestRenderer.create(h(LearnerScreen), {
       createNodeMock: (el: any) => {
         if (el.props['data-testid'] === 'teacher-learner') scrollers += 1;
-        return { addEventListener: () => undefined, removeEventListener: () => undefined, scrollTo: () => undefined };
+        return {
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          scrollTo: () => undefined,
+          focus: () => focused.push(el.props),
+        };
       },
     });
   });
@@ -202,6 +207,8 @@ const press = (testID: string) => {
   assert.ok(node, `nothing to press at ${testID}`);
   act(() => node.props.onPress({}));
 };
+/** What was given the focus. */
+const focused: any[] = [];
 /** How many times the page's scroller has been put on the screen. */
 let scrollers = 0;
 
@@ -336,7 +343,16 @@ async function main() {
     open(learner({ quizzes: many(11) }));
     assert.equal(byId('teacher-quiz-row').length, 10);
     assert.ok(shows('Show all 11'));
+    // 48 high in both designs: corporate's "md" is 44.
+    const button = r.root.findAll(n => n.props.testID === 'teacher-quiz-show-all' && n.props.size)[0];
+    assert.equal(button.props.size, 'lg');
+    focused.length = 0;
     press('teacher-quiz-show-all');
+    assert.equal(focused.length, 1);
+    assert.equal(focused[0]['data-testid'], 'teacher-quiz-first-new', 'the focus goes to a new row');
+    assert.equal(focused[0].tabindex ?? focused[0].tabIndex, -1);
+    const first = byId('teacher-quiz-first-new')[0];
+    assert.ok(textsOf(first).includes('Lesson name 11'), 'the first row that was not there before');
     assert.equal(byId('teacher-quiz-row').length, 11);
     assert.equal(byId('teacher-quiz-show-all').length, 0);
   });
