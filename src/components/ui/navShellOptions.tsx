@@ -14,6 +14,7 @@ import {
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 import { useFont, useNavShell } from '@/services';
+import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,8 +52,27 @@ export function useNavShellOptions() {
     color: theme.colors.customHeaderTitle,
   };
 
+  const tabBarLabelStyle = {
+    fontFamily: font,
+    fontSize: isKhmer ? TAB_BAR_LABEL_FONT_SIZE_KM : 10,
+    ...(isKhmer ? { lineHeight: TAB_BAR_LABEL_LINE_HEIGHT_KM } : {}),
+  };
+
   return {
     ...navShell,
+
+    /**
+     * For a tab whose page is open without being the focused tab (a detail
+     * page under it): keeps it lit. The bar takes its tint colours from the
+     * focused screen, so the lit tab's own icon and label carry the colour.
+     * Spread after the tab's own options.
+     */
+    litTabOptions: (icon: keyof typeof MaterialIcons.glyphMap) => ({
+      tabBarIcon: ({ size }: { size: number }) => (
+        <MaterialIcons name={icon} size={size} color={theme.colors.primary} />
+      ),
+      tabBarLabelStyle: [tabBarLabelStyle, { color: theme.colors.primary }],
+    }),
 
     /** The <Tabs> screenOptions. */
     tabScreenOptions: {
@@ -71,11 +91,7 @@ export function useNavShellOptions() {
             }
           : {}),
       },
-      tabBarLabelStyle: {
-        fontFamily: font,
-        fontSize: isKhmer ? TAB_BAR_LABEL_FONT_SIZE_KM : 10,
-        ...(isKhmer ? { lineHeight: TAB_BAR_LABEL_LINE_HEIGHT_KM } : {}),
-      },
+      tabBarLabelStyle,
     },
 
     /** The header of a page reached from the tab bar. */

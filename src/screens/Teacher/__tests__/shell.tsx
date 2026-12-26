@@ -377,22 +377,35 @@ check('corporate phone: four tabs in order, the detail pages without one, a head
   );
 });
 
+// What a tab item draws with: its icon, given the unlit colour, and its label style.
+const litIconAndLabel = (s: any) => ({
+  icon: s.options.tabBarIcon?.({ color: 'unlit', size: 1 }).props.color === THEME.colors.primary,
+  label: Object.assign({}, ...[s.options.tabBarLabelStyle].flat()).color === THEME.colors.primary,
+});
+/** The names of the tabs lit at `address`: icon and label, which must agree. */
+const litTabs = (file: string, address: string) => {
+  path = address;
+  const shown = layout(file, 'tabs').screens.filter(s => s.options.href !== null);
+  const icons = shown.filter(s => litIconAndLabel(s).icon).map(s => s.name);
+  assert.deepEqual(shown.filter(s => litIconAndLabel(s).label).map(s => s.name), icons, `label of the lit tab at ${address}`);
+  return icons;
+};
+
 check('corporate phone: the tab a detail page belongs to stays lit', () => {
   profile = TEACHER;
   state.isCorporate = true;
-  // What a tab item draws with: its icon, given the unlit colour, and its label style.
-  const primary = (s: any) =>
-    s.options.href !== null &&
-    s.options.tabBarIcon?.({ color: 'unlit', size: 1 }).props.color === THEME.colors.primary &&
-    Object.assign({}, ...[s.options.tabBarLabelStyle].flat()).color === THEME.colors.primary;
-  const lit = (address: string) => {
-    path = address;
-    return layout(TEACHER_LAYOUT, 'tabs').screens.filter(primary).map(s => s.name);
-  };
+  const lit = (address: string) => litTabs(TEACHER_LAYOUT, address);
   for (const [address, route] of ADDRESSES) {
     const expected = route.startsWith('learners/[') ? ['learners/index'] : route.startsWith('scores/') && route !== 'scores/index' ? ['scores/index'] : [];
     assert.deepEqual(lit(address), expected, address);
   }
+});
+
+check("corporate phone: a learner's My progress stays lit on an award's and a certificate's page", () => {
+  profile = LEARNER;
+  state.isCorporate = true;
+  for (const address of ['/progress/award', '/progress/certificate']) assert.deepEqual(litTabs(LEARNER_LAYOUT, address), ['progress/index'], address);
+  for (const address of ['/progress', '/profile', '/home/subjects', '/library']) assert.deepEqual(litTabs(LEARNER_LAYOUT, address), [], address);
 });
 
 check('the drawer shells: which pages have a header, where the title stands, the menu button', () => {

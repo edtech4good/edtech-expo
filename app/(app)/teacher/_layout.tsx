@@ -41,6 +41,7 @@ function TeacherShell() {
     isTabs,
     hasPermanentNav,
     tabScreenOptions,
+    litTabOptions,
     phoneHeaderOptions,
     drawerScreenOptions,
     drawerContent,
@@ -65,24 +66,9 @@ function TeacherShell() {
       ),
     });
     // A detail page has no tab of its own; while it is open the tab it belongs
-    // to stays lit. The bar takes its tint colours from the focused screen, so
-    // the lit tab's own icon and label carry the colour.
+    // to stays lit.
     const lit = (below: string, icon: keyof typeof MaterialIcons.glyphMap) =>
-      pathname.startsWith(below)
-        ? {
-            tabBarIcon: ({ size }: { size: number }) => (
-              <MaterialIcons
-                name={icon}
-                size={size}
-                color={theme.colors.primary}
-              />
-            ),
-            tabBarLabelStyle: [
-              tabScreenOptions.tabBarLabelStyle,
-              { color: theme.colors.primary },
-            ],
-          }
-        : {};
+      pathname.startsWith(below) ? litTabOptions(icon) : {};
     // Pushed pages: no tab of their own (href: null).
     const detail = (title: string, headerLeft: () => JSX.Element) => ({
       ...phoneHeaderOptions,

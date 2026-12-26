@@ -36,6 +36,7 @@ function HomeShell() {
     phoneHeaderOptions,
     drawerScreenOptions,
     drawerContent,
+    litTabOptions,
   } = useNavShellOptions();
   const pathname = usePathname();
   // The award detail is a pushed screen with no tab of its own; while it is
@@ -84,9 +85,6 @@ function HomeShell() {
           options={{
             ...phoneHeaderOptions,
             title: t('screen.myProgress.title'),
-            ...(onAwardDetail
-              ? { tabBarInactiveTintColor: theme.colors.primary }
-              : {}),
             tabBarTestID: 'tab-progress',
             tabBarAccessibilityLabel: t('screen.myProgress.title'),
             tabBarIcon: ({ color, size }) => (
@@ -96,6 +94,7 @@ function HomeShell() {
                 color={color}
               />
             ),
+            ...(onAwardDetail ? litTabOptions('insert-chart-outlined') : {}),
           }}
         />
         <Tabs.Screen
