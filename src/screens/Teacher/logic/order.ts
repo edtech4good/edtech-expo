@@ -82,3 +82,25 @@ export function searchLearners<T extends Pick<Learner, 'firstname' | 'username'>
     l => searchForm(l.firstname).includes(needle) || searchForm(l.username).includes(needle),
   );
 }
+
+/** What the line under the class says after the order was changed. */
+const ORDER_NOTES: Record<TeacherSort, string | null> = {
+  name: null,
+  look: 'teacher.sort.lookFirst',
+  progress: 'teacher.sort.fewestFirst',
+  active: 'teacher.sort.longestFirst',
+};
+
+/**
+ * The key of that line; null for the order by name. Sorted by who needs a look
+ * while nobody does, the list cannot be "needs a look first": it says so.
+ */
+export function orderNote(
+  sort: TeacherSort,
+  learners: readonly Pick<Learner, 'reasons'>[],
+): string | null {
+  if (sort === 'look' && learners.every(l => l.reasons.length === 0)) {
+    return 'teacher.look.none';
+  }
+  return ORDER_NOTES[sort];
+}

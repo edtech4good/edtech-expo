@@ -61,6 +61,15 @@ for (const look of ['kids', 'corporate'] as const) {
     page.close();
   });
 
+  check(`${look}: sorted by "Needs a look" while nobody does, the line says so`, () => {
+    start(look);
+    overview([learner('Anna'), learner('Bela')]);
+    world.sort = 'look';
+    const page = show(Screen);
+    assert.equal(page.text('teacher-learners-count'), `2 learners · ${t('teacher.look.none')}`);
+    page.close();
+  });
+
   check(`${look}: a row is one sentence; why is said only when sorted by it`, () => {
     start(look);
     overview(CLASS);

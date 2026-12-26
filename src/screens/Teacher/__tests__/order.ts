@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { check, main } from './support/checks';
 import { inactive, learner, names, notStarted, stuck } from './support/learners';
-import { needsLook, searchLearners, sortLearners } from '../logic/order';
+import { needsLook, searchLearners, sortLearners, orderNote } from '../logic/order';
 
 const ago = (days: number) => new Date(Date.UTC(2026, 11, 26) - days * 86_400_000).toISOString();
 
@@ -93,5 +93,14 @@ main(async () => {
     assert.deepEqual(names(searchLearners(people, 'ដារា')), ['ដា\u200Bរា']);
     assert.deepEqual(names(searchLearners(people, '\u200Bសុ\u200C')), ['សុខា']);
     assert.deepEqual(names(searchLearners(people, 'AMÉL')), ['Ame\u0301lie']);
+  });
+  await check('the line under the class names the order, or that nobody needs a look', () => {
+    const some = [{ reasons: [] }, { reasons: [{ reason: 'not_started' as const }] }];
+    const none = [{ reasons: [] }, { reasons: [] }];
+    assert.equal(orderNote('name', some), null);
+    assert.equal(orderNote('look', some), 'teacher.sort.lookFirst');
+    assert.equal(orderNote('look', none), 'teacher.look.none');
+    assert.equal(orderNote('progress', none), 'teacher.sort.fewestFirst');
+    assert.equal(orderNote('active', none), 'teacher.sort.longestFirst');
   });
 });

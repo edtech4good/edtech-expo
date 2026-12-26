@@ -19,7 +19,7 @@ import { openLearner } from './learners/openLearner';
 import { onShowEverybody } from './learners/showEverybody';
 import useDay from './learners/useDay';
 import useStartAtTop from './learners/useStartAtTop';
-import { searchLearners, sortLearners } from './logic/order';
+import { orderNote, searchLearners, sortLearners } from './logic/order';
 import {
   AsOfLine,
   ChoiceChips,
@@ -34,13 +34,6 @@ import {
 } from './parts';
 
 const SORTS: readonly TeacherSort[] = ['name', 'look', 'progress', 'active'];
-/** What the line under the class says after the order was changed. */
-const ORDER_KEYS: Record<TeacherSort, string | null> = {
-  name: null,
-  look: 'teacher.sort.lookFirst',
-  progress: 'teacher.sort.fewestFirst',
-  active: 'teacher.sort.longestFirst',
-};
 const COLUMN = { width: '100%', maxWidth: 1120, alignSelf: 'center' } as const;
 const NOBODY: TeacherOverviewLearner[] = [];
 
@@ -132,7 +125,7 @@ export default function LearnersScreen() {
   const listed = !!data && !empty;
   const searching = query.trim() !== '';
   const nothingFound = listed && searching && count === 0;
-  const orderKey = ORDER_KEYS[sort];
+  const orderKey = orderNote(sort, learners);
 
   // An element, not a component: the search field must stay the same one while
   // the list changes, or it would lose its focus and a half-typed syllable.
