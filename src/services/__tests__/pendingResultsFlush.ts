@@ -206,6 +206,21 @@ async function main() {
     assert.equal((state.activityProgress.byUser.u1 as any).LQ1.syncSeq, undefined);
   });
 
+  await check('staff who sign in while one result is being sent: the next one stays', async () => {
+    reset();
+    const down = fakeApi(() => 'offline');
+    await submitResult(down.api, { kind: 'quiz', lessonId: 'LQ1', payload: { starttime: 1, result: [] } });
+    await submitResult(down.api, { kind: 'quiz', lessonId: 'LQ2', payload: { starttime: 1, result: [] } });
+    assert.equal(queue().length, 2);
+    const { api, calls } = fakeApi(() => {
+      profile = { schooluserid: 'u1', schooluserrole: 2 };
+      return 'ok';
+    });
+    await flushPendingResults(api);
+    assert.deepEqual(calls.map(c => c[1]), ['LQ1']);
+    assert.deepEqual(queue().map(i => i.lessonId), ['LQ2']);
+  });
+
   console.log(`\npendingResultsFlush: ${passed} checks passed`);
   process.exit(0);
 }

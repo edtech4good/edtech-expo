@@ -499,6 +499,19 @@ check('corporate phone: the tab a detail page belongs to stays lit', () => {
   }
 });
 
+check('the pages seen as a learner does start anew each time, and Scores is lit while they are open', () => {
+  profile = TEACHER;
+  for (const as of ['tabs', 'drawer'] as const) {
+    state.isCorporate = as === 'tabs';
+    path = '/teacher';
+    const options = layout(TEACHER_LAYOUT, as).screens.find(s => s.name === 'preview')!.options;
+    assert.deepEqual([options.unmountOnBlur, options.headerShown], [true, false], as);
+  }
+  state.isCorporate = true;
+  for (const address of ['/teacher/preview', '/teacher/preview/quiz', '/teacher/preview/result'])
+    assert.deepEqual(litTabs(TEACHER_LAYOUT, address), ['scores/index'], address);
+});
+
 check("corporate phone: a learner's My progress stays lit on an award's and a certificate's page", () => {
   profile = LEARNER;
   state.isCorporate = true;
