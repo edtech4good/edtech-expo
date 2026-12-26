@@ -587,6 +587,7 @@ check("the shell's whole options, in both designs and both languages", () => {
 });
 
 // ------------------------------------------------- the bars with larger text
+const flatStyle = (style: any): any => Object.assign({}, ...[style].flat(5).filter(Boolean));
 const DENSITY = 2.625;
 /** A phone with a status bar and a bottom inset of 24, at a system text size. */
 function onPhone(fontScale: number, run: () => void) {
@@ -650,10 +651,49 @@ check('larger system text: titles and tab labels stop at 1.3 times, the bars gro
           const fixed = grown ? { headerTitleAllowFontScaling: false } : {};
           const phone = { headerShown: true, headerTitleAlign: 'center', headerTitleStyle: title, ...fixed, headerShadowVisible: false, headerStyle: appBar };
           const drawer = { headerTitleAlign: 'center', headerTitleStyle: title, ...fixed, drawerPosition: 'right', overlayAccessibilityLabel: 'button.close' };
-          assert.deepEqual(shellOptions('tabs'), { tabs, phone, drawer, appBar }, where);
+          const got = shellOptions('tabs');
+          const { tabBarLabel, ...rest } = got.tabs;
+          assert.equal(typeof tabBarLabel, grown ? 'function' : 'undefined', where);
+          assert.deepEqual({ ...got, tabs: rest }, { tabs, phone, drawer, appBar }, where);
+          if (!grown) return;
+          // The label it draws: one line that shrinks to fit, to the usual size at most.
+          const { props } = tabBarLabel({ color: 'from-bar', position: 'below-icon', children: 'A tab' });
+          assert.deepEqual(
+            [props.children, props.numberOfLines, props.adjustsFontSizeToFit, props.allowFontScaling],
+            ['A tab', 1, true, false],
+            where,
+          );
+          assert.equal(props.minimumFontScale, 1 / Math.min(bars.at, 1.3), where);
+          assert.deepEqual(flatStyle(props.style), { textAlign: 'center', ...tabs.tabBarLabelStyle, color: 'from-bar' }, where);
         });
       }
     }
+  }
+});
+
+check("a tab's icon and label have the same colour, lit or not, at the usual size and larger", () => {
+  state.isCorporate = true;
+  for (const [at, fontScale] of [['usual', 1], ['larger', 1.3]] as const) {
+    onPhone(fontScale, () => {
+      for (const [file, who, address, lit] of [
+        [TEACHER_LAYOUT, TEACHER, '/teacher/learners/abc', 'learners/index'],
+        [TEACHER_LAYOUT, TEACHER, '/teacher/scores/abc', 'scores/index'],
+        [LEARNER_LAYOUT, LEARNER, '/progress/award', 'progress/index'],
+      ] as const) {
+        profile = who;
+        path = address;
+        const l = layout(file, 'tabs');
+        for (const s of l.screens.filter(s => s.options.href !== null)) {
+          const o = { ...l.navigator.props.screenOptions, ...s.options };
+          const icon = o.tabBarIcon({ color: 'from-bar', size: 7 }).props.color;
+          const label = o.tabBarLabel
+            ? flatStyle(o.tabBarLabel({ color: 'from-bar', position: 'below-icon', children: s.name }).props.style).color
+            : flatStyle(o.tabBarLabelStyle).color ?? 'from-bar';
+          assert.equal(label, icon, `${at} ${address} ${s.name}`);
+          assert.equal(icon, s.name === lit ? THEME.colors.primary : 'from-bar', `${at} ${address} ${s.name}`);
+        }
+      }
+    });
   }
 });
 
@@ -793,7 +833,6 @@ check('beside the rail or side menu a title stays 80 clear of each side of the h
 
 // --------------------------------------------- room for the lowest Khmer signs
 const KHMER_NAME = 'ស្រីពៅ សុខ';
-const flatStyle = (style: any): any => Object.assign({}, ...[style].flat(5).filter(Boolean));
 /** The one-line (or counted-line) texts drawn, each with its room. */
 const roomOf = (r: ReactTestRenderer) => {
   const seen = new Map<string, unknown>();

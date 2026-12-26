@@ -18,7 +18,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { getDefaultHeaderHeight } from '@react-navigation/elements';
 import { useTranslation } from 'react-i18next';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { useBarTextScale, useHeaderTitleSize } from './barText';
@@ -112,6 +112,37 @@ export function useNavShellOptions() {
     0,
   );
 
+  // With grown text a label wider than its tab would end in "…": it is drawn
+  // here, and shrinks to fit instead, never below its usual size. The navigator
+  // hands a label function no style and no font scaling setting.
+  const fittedLabel =
+    (ownColor?: string) =>
+    ({
+      color,
+      position,
+      children,
+    }: {
+      color: string;
+      position: 'beside-icon' | 'below-icon';
+      children: string;
+    }) =>
+      (
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={1 / scale}
+          allowFontScaling={false}
+          style={[
+            { textAlign: 'center' },
+            // As the navigator places a label beside its icon.
+            position === 'beside-icon' && { marginLeft: 20, marginTop: 3 },
+            tabBarLabelStyle,
+            { color: ownColor ?? color },
+          ]}>
+          {children}
+        </Text>
+      );
+
   return {
     ...navShell,
 
@@ -129,6 +160,7 @@ export function useNavShellOptions() {
         <MaterialIcons name={icon} size={size} color={theme.colors.primary} />
       ),
       tabBarLabelStyle: [tabBarLabelStyle, { color: theme.colors.primary }],
+      ...(grown ? { tabBarLabel: fittedLabel(theme.colors.primary) } : {}),
     }),
 
     /** The <Tabs> screenOptions. */
@@ -136,7 +168,9 @@ export function useNavShellOptions() {
       headerShown: false,
       tabBarActiveTintColor: theme.colors.primary,
       tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
-      ...(grown ? { tabBarAllowFontScaling: false } : {}),
+      ...(grown
+        ? { tabBarAllowFontScaling: false, tabBarLabel: fittedLabel() }
+        : {}),
       tabBarStyle: {
         backgroundColor: theme.colors.surface,
         borderTopWidth: 1,
