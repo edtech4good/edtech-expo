@@ -81,10 +81,12 @@ export interface ModuleRowGroup {
 
 export function moduleGroups(
   modules: readonly TeacherLearnerModule[],
+  quizzes: TeacherLearnerAnswer['quizzes'],
   t: Translate,
   language: string,
 ): ModuleRowGroup[] {
   const { groups, headings } = groupModules(modules);
+  const tried = new Set(quizzes.map(quiz => quiz.level.levelid));
   return groups.map(group => ({
     key: group.key,
     heading: headings
@@ -97,7 +99,7 @@ export function moduleGroups(
       levelid: module.levelid,
       name: contentName(module, 'levelname', language),
       meta:
-        !module.completed && module.lessonsCompleted === 0
+        !module.completed && module.lessonsCompleted === 0 && !tried.has(module.levelid)
           ? t('screen.lesson.status.todo')
           : lessonsText(module.lessonsCompleted, module.lessonsTotal, t),
       done: module.completed,

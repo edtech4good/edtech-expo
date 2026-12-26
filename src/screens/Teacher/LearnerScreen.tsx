@@ -32,7 +32,7 @@ function LearnerContent({ data, now }: { data: TeacherLearnerAnswer; now: Date }
         testID="teacher-learner-columns"
         style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: 18 } : { gap: 14 }}>
         <View style={column}>
-          <ModuleList groups={moduleGroups(data.modules, t, language)} />
+          <ModuleList groups={moduleGroups(data.modules, data.quizzes, t, language)} />
         </View>
         <View style={column}>
           <QuizList rows={quizRows(data, now, t, language)} />

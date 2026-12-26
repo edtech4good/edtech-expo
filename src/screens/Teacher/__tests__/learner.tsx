@@ -269,6 +269,21 @@ async function main() {
     assert.ok(shows('No modules yet'));
   });
 
+  await check('no lesson done but a quiz of the module tried: not "Not started"', () => {
+    const level = (levelid: string) => ({ levelid, levelname: levelid, levelorder: 1 });
+    open(
+      learner({
+        modules: [mod('a', 0, 4), mod('b', 0, 4), mod('c', 0, 4)],
+        quizzes: [quiz(1, { level: level('a') }), quiz(2, { level: level('b'), lesson: null })],
+      }),
+    );
+    assert.deepEqual(sentences('teacher-module-row'), [
+      'Module a, 0 of 4 lessons',
+      'Module b, 0 of 4 lessons',
+      'Module c, Not started',
+    ]);
+  });
+
   await check('two grades and two curricula have a heading each', () => {
     const headings = () =>
       hosts(p => p.role === 'heading').map(n => textsOf(n).join('')).filter(x => x.startsWith('Curriculum'));
