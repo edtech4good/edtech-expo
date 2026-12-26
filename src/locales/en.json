@@ -432,5 +432,126 @@
     "readyLine": "{{scope}} · ready to issue",
     "labelClass": "Cohort",
     "linkCopied": "Link copied"
+  },
+  "teacher": {
+    "nav": {
+      "class": "My class",
+      "cohort": "My cohort",
+      "learners": "Learners",
+      "scores": "Scores"
+    },
+    "pick": {
+      "class": "Class",
+      "cohort": "Cohort",
+      "module": "Module",
+      "chooseClass": "Choose a class",
+      "chooseCohort": "Choose a cohort",
+      "chooseModule": "Choose a module"
+    },
+    "countLearners": "{{count}} learner",
+    "countLearners_plural": "{{count}} learners",
+    "stat": {
+      "learners": "learner",
+      "learners_plural": "learners",
+      "active": "active in the last {{days}} days",
+      "done": "of the lessons done"
+    },
+    "look": {
+      "title": "Needs a look",
+      "seeAll": "See all {{count}}",
+      "none": "Nobody needs a look right now."
+    },
+    "reason": {
+      "stuckLesson": "Tried the Lesson {{n}} quiz {{count}} times, best {{best}}%",
+      "stuckModule": "Tried the module quiz {{count}} times, best {{best}}%",
+      "inactive": "Nothing for {{count}} days",
+      "notStarted": "Has not started"
+    },
+    "recent": {
+      "title": "Last {{days}} days",
+      "lessons": "Lessons finished",
+      "quizzes": "Quizzes passed",
+      "awards": "Awards earned",
+      "certificates": "Certificates issued"
+    },
+    "newAwards": "New awards",
+    "newCertificates": "New certificates",
+    "asOfToday": "As of today, {{time}}",
+    "asOf": "As of {{date}}",
+    "saved": "Showing what was saved on {{date}}",
+    "when": {
+      "today": "today",
+      "yesterday": "yesterday",
+      "daysAgo": "{{count}} days ago",
+      "never": "never"
+    },
+    "lastActive": "last active {{when}}",
+    "neverActive": "never active",
+    "learners": {
+      "search": "Find a learner",
+      "noMatch": "No learner matches “{{text}}”.",
+      "emptyClass": "No learners in this class yet. An admin adds them.",
+      "emptyCohort": "No learners in this cohort yet. An admin adds them."
+    },
+    "noClasses": "There are no classes yet. An admin adds them.",
+    "noCohorts": "There are no cohorts yet. An admin adds them.",
+    "sort": {
+      "by": "Sort by",
+      "name": "Name",
+      "look": "Needs a look",
+      "progress": "Progress",
+      "active": "Last active",
+      "lookFirst": "those who need a look at the top",
+      "fewestFirst": "fewest lessons done at the top",
+      "longestFirst": "longest away at the top"
+    },
+    "noLessons": "No lessons yet",
+    "learner": {
+      "modules": "Modules",
+      "quizzes": "Quizzes",
+      "noModules": "No modules yet",
+      "noQuizzes": "No quiz tried yet",
+      "password": "Forgotten password? An admin can set a new one."
+    },
+    "tries": "{{count}} try",
+    "tries_plural": "{{count}} tries",
+    "passed": "Passed",
+    "notYet": "Not yet",
+    "notTried": "Not tried",
+    "showAll": "Show all {{count}}",
+    "scores": {
+      "passedOf": "{{passed}} of {{total}} passed",
+      "average": "average {{average}}%",
+      "hardClass": "Hard for this class",
+      "hardCohort": "Hard for this cohort",
+      "nobody": "Nobody has tried this quiz yet",
+      "noQuiz": "No quiz in this lesson"
+    },
+    "filter": {
+      "by": "Show",
+      "all": "All {{count}}",
+      "passed": "Passed {{count}}",
+      "notYet": "Not yet {{count}}",
+      "notTried": "Not tried {{count}}",
+      "nobody": "No learners here"
+    },
+    "noResult": "No result",
+    "questions": {
+      "title": "Hardest questions",
+      "note": "From each learner's latest try",
+      "number": "Question {{n}}",
+      "right": "{{right}} of {{tried}} right",
+      "allRight": "Everybody who tried got every question right."
+    },
+    "grid": {
+      "learner": "Learner",
+      "of": "{{passed}} of {{total}}",
+      "best": "Best try so far",
+      "cellBest": "best {{best}}%",
+      "cell": "{{name}}, {{lesson}}: {{result}}",
+      "shown": "{{shown}} of {{total}} learners shown"
+    },
+    "loading": "Loading",
+    "refresh": "Refresh"
   }
 }
