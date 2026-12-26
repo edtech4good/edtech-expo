@@ -9,12 +9,11 @@ import {
 import { clearAccessToken, getAccessToken } from '@/services/secureToken';
 import {
   isEntryPath,
-  isTeacherPath,
-  keepsOpenedPage,
   LOGIN_ROUTE,
   needsLogin,
   restoreProfile,
   startRoute,
+  startStep,
 } from '@/services/session';
 import useEndSession from '@/services/hooks/useEndSession';
 import { StartScreen } from '@/screens';
@@ -90,9 +89,9 @@ export default function InitialStack() {
     if (!isReady || !pendingStart) return;
     // A teacher who opened one of their own pages is left there: nothing is
     // navigated, and the cover waits for the router to report that page.
-    const stays = keepsOpenedPage(openedOn, pendingStart);
-    if (stays ? !isTeacherPath(pathname) : isEntryPath(pathname)) {
-      if (!stays && !startRoutedRef.current) {
+    const step = startStep(openedOn, pendingStart, pathname);
+    if (step !== 'done') {
+      if (step === 'go' && !startRoutedRef.current) {
         startRoutedRef.current = true;
         router.replace(pendingStart);
       }

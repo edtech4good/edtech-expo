@@ -67,6 +67,25 @@ export function isTeacherPath(pathname: string | null | undefined): boolean {
   );
 }
 
+/**
+ * What start-up still has to do for a restored session: `openedOn` is the
+ * address the app was opened on, `target` where the user belongs and `pathname`
+ * what the router says now.
+ * - 'go': navigate to `target`.
+ * - 'wait': navigate nowhere; the router has not reported the opened page yet.
+ * - 'done': the user is where they should be.
+ */
+export function startStep(
+  openedOn: string | null | undefined,
+  target: string,
+  pathname: string | null | undefined,
+): 'go' | 'wait' | 'done' {
+  if (keepsOpenedPage(openedOn, target)) {
+    return isTeacherPath(pathname) ? 'done' : 'wait';
+  }
+  return isEntryPath(pathname) ? 'go' : 'done';
+}
+
 // Developer tools that are reachable on purpose without signing in (the
 // long-press on the dev theme pill opens the gallery on the login screen).
 const DEV_TOOL_PATHS = ['/gallery', '/kit-gallery', '/drag-lab'];

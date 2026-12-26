@@ -26,6 +26,7 @@ import {
   restoreProfile,
   routeForProfile,
   startRoute,
+  startStep,
   TEACHER_HOME_ROUTE,
 } from '../session';
 
@@ -120,6 +121,37 @@ async function main() {
   await check('a learner or a signed-out start is not left on a teacher address', () => {
     for (const target of [LEARNER_HOME_ROUTE, LOGIN_ROUTE, null, undefined]) {
       assert.equal(keepsOpenedPage('/teacher/scores', target), false, String(target));
+    }
+  });
+
+  await check('start-up: navigate, wait for the opened page to be reported, or done', () => {
+    const T = TEACHER_HOME_ROUTE;
+    const L = LEARNER_HOME_ROUTE;
+    // Opened on, where the user belongs, what the router says, the step.
+    const cases: Array<[string | undefined, string, string | undefined, 'go' | 'wait' | 'done']> = [
+      // A teacher who opened one of their pages is never moved.
+      ['/teacher/scores/abc', T, '/', 'wait'],
+      ['/teacher/scores/abc', T, '/teacher/scores/abc', 'done'],
+      ['/teacher/nothing-here', T, '/', 'wait'],
+      ['/teacher/nothing-here', T, '/teacher/nothing-here', 'done'],
+      ['/teacher', T, '/', 'wait'],
+      ['/teacher', T, '/teacher', 'done'],
+      // A teacher who opened the sign-in or nothing is sent home.
+      ['/', T, '/', 'go'],
+      [undefined, T, undefined, 'go'],
+      ['/login', T, '/login', 'go'],
+      // A teacher on a learner's page: the router says '/' first, then the page.
+      ['/home/subjects', T, '/', 'go'],
+      ['/home/subjects', T, '/home/subjects', 'done'],
+      ['/teacher/learners', L, '/', 'go'],
+      ['/teacher/learners', L, '/teacher/learners', 'done'],
+      ['/login', L, '/login', 'go'],
+      ['/', L, '/home', 'done'],
+      // A web reload deep in the learner's pages.
+      ['/home/lessons/abc', L, '/home/lessons/abc', 'done'],
+    ];
+    for (const [openedOn, target, pathname, step] of cases) {
+      assert.equal(startStep(openedOn, target, pathname), step, `${openedOn} -> ${target} at ${pathname}`);
     }
   });
 
