@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 
 import { AnnouncerProvider, useAnnouncer } from '@/components/kit/Announcer';
@@ -8,9 +9,22 @@ const AFTER_MS = 500;
 
 function Say({ typed, result }: { typed: string; result: string }) {
   const announcer = useAnnouncer();
+  // Said only while the page is the one shown. A ref, read when the time is up:
+  // coming back to the page does not say the number again.
+  const shown = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      shown.current = true;
+      return () => {
+        shown.current = false;
+      };
+    }, []),
+  );
   useEffect(() => {
     if (!result) return;
-    const timer = setTimeout(() => announcer?.announce(result), AFTER_MS);
+    const timer = setTimeout(() => {
+      if (shown.current) announcer?.announce(result);
+    }, AFTER_MS);
     return () => clearTimeout(timer);
   }, [typed, result, announcer]);
   return null;

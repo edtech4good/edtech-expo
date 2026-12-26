@@ -2,7 +2,7 @@
  * Learners on a phone: its screen reader does not hear a text nobody sees, so
  * what a search found is announced, once the typing has stopped.
  */
-import { act, assert, show, start, t, world } from './support/pageWorld';
+import { act, assert, look, show, start, t, world } from './support/pageWorld';
 import { state } from '../../../components/ui/__tests__/a11yHarness';
 import { check, main } from './support/checks';
 import { answers } from './support/answers';
@@ -63,6 +63,50 @@ main(async () => {
     page.type('   ');
     await wait(700);
     assert.deepEqual(state.announcements, []);
+    page.close();
+  });
+
+  await check('nothing is said after the page was left, or on coming back', async () => {
+    const { page } = open();
+    page.type('ann');
+    await wait(200);
+    look.away();
+    await wait(600);
+    assert.deepEqual(state.announcements, []);
+    look.back();
+    await wait(700);
+    assert.deepEqual(state.announcements, []);
+    page.close();
+  });
+
+  await check('a page behind another says nothing of a refresh or of a new language', async () => {
+    const { page } = open();
+    page.type('ann');
+    await wait(700);
+    const said = [t('teacher.countLearners', { count: 2 })];
+    assert.deepEqual(state.announcements, said);
+    look.away();
+    // A refresh from another page finds one more.
+    const data = answers.overview();
+    data.learners = [learner('Anna'), learner('Hanna'), learner('Annabel')];
+    data.totals.learners = 3;
+    world.overview = { ...world.overview, data };
+    page.update();
+    await wait(700);
+    assert.deepEqual(state.announcements, said);
+    // The language is changed on Profile.
+    state.language = 'km';
+    page.update();
+    await wait(700);
+    assert.deepEqual(state.announcements, said);
+    look.back();
+    await wait(700);
+    assert.deepEqual(state.announcements, said);
+    // Shown again, what is searched for is said as before.
+    page.type('anna');
+    await wait(700);
+    assert.deepEqual(state.announcements, [...said, t('teacher.countLearners', { count: 3 })]);
+    state.language = 'en';
     page.close();
   });
 });
