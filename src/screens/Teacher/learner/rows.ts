@@ -121,16 +121,28 @@ export function quizRows(
 ): QuizRow[] {
   // With modules of more than one grade or curriculum, say which.
   const { headings } = groupModules(data.modules);
+  const perLesson = new Map<string, number>();
+  for (const { lesson } of data.quizzes) {
+    if (lesson) perLesson.set(lesson.lessonid, (perLesson.get(lesson.lessonid) ?? 0) + 1);
+  }
   return data.quizzes.map((quiz, index) => {
     const moduleName = contentName(quiz.level, 'levelname', language);
     const title = quiz.lesson
       ? contentName(quiz.lesson, 'lessonname', language)
       : { text: t('screen.level.moduleQuiz.chip') };
+    // Two quizzes of one lesson would read the same: each says its own name.
+    const quizName =
+      quiz.lessonquiz && quiz.lesson && perLesson.get(quiz.lesson.lessonid)! > 1
+        ? contentName(quiz.lessonquiz, 'lessonquizname', language).text
+        : '';
     return {
-      // A lesson can have several quizzes, which the answer does not tell apart.
-      key: `${quiz.level.levelid}/${quiz.lesson?.lessonid ?? 'module'}/${index}`,
+      // An older server does not say which quiz of a lesson a row is.
+      key:
+        quiz.lessonquiz?.lessonquizid ??
+        `${quiz.level.levelid}/${quiz.lesson?.lessonid ?? 'module'}/${index}`,
       title,
       detail: joined([
+        quizName,
         quiz.lesson ? t('screen.level.lessonChip', { n: quiz.lesson.lessonorder }) : '',
         !quiz.lesson || headings ? moduleName.text : '',
         t('teacher.tries', { count: quiz.tries }),

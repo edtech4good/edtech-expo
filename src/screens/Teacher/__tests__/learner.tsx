@@ -107,6 +107,7 @@ Object.assign(services, {
 });
 
 const LearnerScreen = require('../LearnerScreen').default;
+const { quizRows } = require('../learner/rows') as typeof import('../learner/rows');
 const UnitSelectionScreen = require('../../UnitSelection/UnitSelectionScreen').default;
 
 function design(name: 'kids' | 'corporate') {
@@ -337,6 +338,45 @@ async function main() {
     assert.equal(sentences('teacher-quiz-row')[0], 'Module quiz, Adding · 2 tries · 21 Dec 2026, 90%, Passed');
     open(learner({ modules: [mod('a', 0, 1), mod('b', 0, 1, false, 'g2')], quizzes: [quiz(3)] }));
     assert.equal(sentences('teacher-quiz-row')[0], 'Lesson name 3, Lesson 3 · Adding · 2 tries · 21 Dec 2026, 90%, Passed');
+  });
+
+  await check('two quizzes of one lesson say their own names, in the language of the page', () => {
+    const of = (lessonquizid: string, name: string | null, km?: string) => ({
+      lessonquizid,
+      lessonquizname: name,
+      ...(km ? { translations: { km: { lessonquizname: km } } } : {}),
+    });
+    const quizzes = [
+      quiz(1, { lessonquiz: of('q1', 'Warm up', 'ឡើងកម្ដៅ') }),
+      quiz(1, { lessonquiz: of('q2', 'Check') }),
+      quiz(2, { lessonquiz: of('q3', 'Only one') }),
+      quiz(3, { lessonquiz: of('q4', null) }),
+      quiz(3, { lessonquiz: of('q5', 'Named') }),
+      quiz(4),
+      quiz(4),
+      quiz(5, { lesson: null, lessonquiz: null }),
+    ];
+    const seconds = () => sentences('teacher-quiz-row').map(x => x.split(', ')[1]);
+    open(learner({ quizzes }));
+    assert.deepEqual(seconds(), [
+      'Warm up · Lesson 1 · 2 tries · 21 Dec 2026',
+      'Check · Lesson 1 · 2 tries · 21 Dec 2026',
+      'Lesson 2 · 2 tries · 21 Dec 2026',
+      'Lesson 3 · 2 tries · 21 Dec 2026',
+      'Named · Lesson 3 · 2 tries · 21 Dec 2026',
+      'Lesson 4 · 2 tries · 21 Dec 2026',
+      'Lesson 4 · 2 tries · 21 Dec 2026',
+      'Adding · 2 tries · 21 Dec 2026',
+    ]);
+    const data = learner({ quizzes });
+    const keys = quizRows(data, tt.en, 'en').map(row => row.key);
+    assert.deepEqual(keys.slice(0, 3), ['q1', 'q2', 'q3'], 'the row is keyed by its quiz');
+    assert.equal(new Set(keys).size, quizzes.length);
+    state.language = 'km';
+    open(data);
+    assert.ok(seconds()[0].startsWith('ឡើងកម្ដៅ · '), seconds()[0]);
+    assert.ok(seconds()[1].startsWith('Check · '), 'the base name without a translation');
+    state.language = 'en';
   });
 
   await check('no awards and no certificates: no headings', () => {
