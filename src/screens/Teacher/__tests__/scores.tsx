@@ -223,6 +223,38 @@ main(async () => {
     assert.ok(p.texts().includes('Two quizzes'));
   });
 
+  // The page's numbers are the module's: only an old answer of its own is noted.
+  const EARLY = '2026-12-26T01:15:00.000Z';
+  const LATE = '2026-12-26T05:50:00.000Z';
+  const clock = (asof: string) =>
+    [new Date(asof).getHours(), new Date(asof).getMinutes()]
+      .map(n => String(n).padStart(2, '0'))
+      .join(':');
+  const moduleAt = (asof: string) => ok(moduleAnswer(LESSONS, { asof }));
+
+  await check('old classes and an old overview over fresh lessons: no note', async () => {
+    begin();
+    serveAll();
+    const p = await page();
+    serve(paths.classes, { status: 500 });
+    serve(paths.overview(), { status: 500 });
+    serve(paths.module('lv2'), moduleAt(LATE));
+    await p.press('teacher-refresh');
+    assert.equal(p.has('teacher-saved-note'), false);
+    assert.ok(p.texts().includes('Two quizzes'));
+  });
+
+  await check("old lessons: the note names their time, not the fresh overview's", async () => {
+    begin();
+    serveAll();
+    serve(paths.module('lv2'), moduleAt(EARLY));
+    const p = await page();
+    serve(paths.overview(), ok({ ...answers.overview('s1', MODULES), asof: LATE }));
+    serve(paths.module('lv2'), { status: 500 });
+    await p.press('teacher-refresh');
+    assert.ok(p.textsIn('teacher-saved-note')[0].endsWith(clock(EARLY)), p.textsIn('teacher-saved-note')[0]);
+  });
+
   await check('no modules, and a class with nobody: "No modules yet" and no module field', async () => {
     begin();
     serveClass([]);
