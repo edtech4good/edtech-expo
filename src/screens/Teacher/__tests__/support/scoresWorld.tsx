@@ -24,6 +24,7 @@ import {
   server,
   settle,
   store,
+  stubs,
 } from './teacherWorld';
 import React from 'react';
 import { Provider } from 'react-redux';
@@ -70,6 +71,7 @@ Module._load = function (request: string, ...rest: unknown[]) {
     useNavigation: () => navigation,
   };
 };
+delete stubs['react-native'];
 delete extra['@/redux'];
 delete extra['@/redux/slices'];
 delete extra['@/screens/MyProgress/awards/awardsLogic'];
