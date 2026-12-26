@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useTheme } from 'styled-components/native';
@@ -10,6 +10,7 @@ import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
 import { listNames, scriptLanguage, type ListName } from '../logic/people';
+import { moveFocusTo } from '../parts/focus';
 import { useTextSize } from '../parts/sizes';
 import useContentName from '../scores/useContentName';
 import Words from '../scores/Words';
@@ -98,6 +99,13 @@ export default function ModuleGrid({
   const width = columnWidth(tableWidth, columns.length);
   const total = module.learners.length;
   const rows = all ? module.learners : module.learners.slice(0, SHOWN);
+  // The button goes away with the press: the focus moves on to the first name
+  // that was not there before.
+  const firstNew = useRef<View>(null);
+  useEffect(() => {
+    if (all) moveFocusTo(firstNew.current);
+  }, [all]);
+  const nameRef = (index: number) => (index === SHOWN ? firstNew : undefined);
 
   const open = useCallback(
     (key: string) => (key === 'module-quiz' ? onModuleQuiz() : onLesson(key)),
@@ -151,6 +159,7 @@ export default function ModuleGrid({
               {...role('row')}
               style={ruled(heights.row)}>
               <NameCell
+                buttonRef={nameRef(index)}
                 studentid={learner.studentid}
                 {...nameOf(learner.studentid)}
                 height={heights.row}
@@ -170,9 +179,10 @@ export default function ModuleGrid({
       <View style={{ flexDirection: 'row' }}>
         <View testID="glance-names" style={{ width: NAME_WIDTH }}>
           <LearnerHead height={heights.head} />
-          {rows.map(learner => (
+          {rows.map((learner, index) => (
             <NameCell
               key={learner.studentid}
+              buttonRef={nameRef(index)}
               studentid={learner.studentid}
               {...nameOf(learner.studentid)}
               height={heights.row}
@@ -220,7 +230,7 @@ export default function ModuleGrid({
           <AppButton
             testID="glance-show-all"
             variant="secondary"
-            size="md"
+            size="lg"
             label={t('teacher.showAll', { count: total })}
             onPress={() => setAll(true)}
           />

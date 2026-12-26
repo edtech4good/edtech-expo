@@ -26,12 +26,15 @@ import {
   server,
   settle,
   shell,
+  store,
   went,
   C1,
   h,
 } from './support/scoresWorld';
 import { state } from '../../../components/ui/__tests__/a11yHarness';
 import { main } from './support/checks';
+import { Provider } from 'react-redux';
+import TestRenderer from 'react-test-renderer';
 import { texts } from './support/i18n';
 import type {
   TeacherModuleAnswer,
@@ -264,6 +267,44 @@ main(async () => {
       assert.ok(padding('glance-head-ls1', 'ការដកលេខ') >= fontScale, 'lesson');
       assert.equal(padding('glance-head-ls2', 'Plain'), 0);
       assert.ok(padding('glance-name-st1', 'ស្រីពៅ') > 0, 'learner');
+    }
+  });
+
+  await check('after "Show all" the focus is on the first name it brought', async () => {
+    const learners = people(12);
+    await wide({ learners, module: moduleAnswer(MODULE.lessons, { learners }) });
+    // Drawn again, with nodes that say when they get the focus.
+    const focused: string[] = [];
+    let r!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      r = TestRenderer.create(h(Provider as any, { store }, h(Screen)), {
+        createNodeMock: element => ({
+          focus: () => focused.push((element.props as any)['data-testid']),
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          contains: () => false,
+        }),
+      });
+    });
+    await settle();
+    assert.deepEqual(focused, []);
+    const button = r.root.findAll(
+      n => n.props.testID === 'glance-show-all' && typeof n.props.onPress === 'function',
+    )[0];
+    act(() => {
+      button.props.onPress({});
+    });
+    await settle();
+    assert.deepEqual(focused, ['glance-name-st11']);
+    act(() => r.unmount());
+  });
+
+  await check('"Show all" is a button of at least 48', async () => {
+    const learners = people(12);
+    for (const look of ['kids', 'corporate'] as const) {
+      const p = await wide({ look, learners, module: moduleAnswer(MODULE.lessons, { learners }) });
+      const button = p.r.root.findAll(n => n.props.testID === 'glance-show-all')[0];
+      assert.equal(button.props.size, 'lg', look);
     }
   });
 

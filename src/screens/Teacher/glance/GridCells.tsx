@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { memo } from 'react';
+import { memo, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useTheme } from 'styled-components/native';
@@ -131,8 +131,11 @@ export const NameCell = memo(function NameCell({
   height,
   onOpen,
   style,
+  buttonRef,
 }: ListName & {
   studentid: string;
+  /** To move the focus to this name. */
+  buttonRef?: RefObject<View>;
   height: number;
   onOpen: (studentid: string) => void;
   style?: ViewStyle;
@@ -153,6 +156,7 @@ export const NameCell = memo(function NameCell({
         style,
       ]}>
       <Pressable
+        ref={buttonRef}
         testID={`glance-name-${studentid}`}
         accessibilityRole="button"
         accessibilityLabel={cardLabel(name, username)}
