@@ -80,7 +80,6 @@ const BESIDE_MIN_WIDTH = 768;
  */
 const NARROW_STACKED_MIN_HEIGHT = 720;
 
-/** Readable by screen readers, invisible and out of the layout. */
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // ---------------------------------------------------------------- ring

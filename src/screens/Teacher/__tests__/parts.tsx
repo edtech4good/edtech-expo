@@ -512,6 +512,13 @@ for (const look of ['kids', 'corporate'] as const) {
     refreshes = 0;
     press(r, 'teacher-saved-retry');
     assert.equal(refreshes, 1);
+    // On the note's grey the kids link takes the darker of the two blues.
+    const link = byRole(r, 'button').filter(n => n.props['data-testid'] === 'teacher-saved-retry')[0];
+    const words = link.findAll(c => typeof c.type === 'string' && !!styleOf(c).color)[0];
+    const wanted = look === 'corporate' ? THEME.colors.primary : THEME.colors.selectionText;
+    const rgb = wanted.slice(1).match(/../g)!.map((x: string) => parseInt(x, 16));
+    assert.equal(styleOf(words).color, `rgba(${rgb.join(',')},1.00)`);
+    assert.notEqual(THEME.colors.primary, look === 'corporate' ? '' : THEME.colors.selectionText);
   });
 
   check(`${look}: cannot be shown: Retry, and Back on a detail page; what is above stays`, () => {

@@ -120,7 +120,11 @@ export function useTeacherLearner(
   );
 }
 
-/** One module of the current class. No id asks nothing. */
+/**
+ * One module of the current class. No id asks nothing. With a class but no
+ * module (the overview still loads, or failed) it is neither loading nor
+ * unavailable: the page shows the overview's state then, as Scores does.
+ */
 export function useTeacherModule(
   levelid: string | null | undefined,
 ): TeacherAnswer<TeacherModuleAnswer> {

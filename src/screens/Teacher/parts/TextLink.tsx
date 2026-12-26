@@ -7,12 +7,15 @@ export default function TextLink({
   label,
   onPress,
   accessibilityLabel,
+  color,
   testID,
 }: {
   label: string;
   onPress: () => void;
   /** When the words on screen are not enough on their own. */
   accessibilityLabel?: string;
+  /** For a ground on which the primary colour is too faint. */
+  color?: string;
   testID?: string;
 }) {
   const { text, theme } = usePageText();
@@ -23,7 +26,7 @@ export default function TextLink({
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
       style={{ minHeight: 48, minWidth: 48, justifyContent: 'center', flexShrink: 1 }}>
-      <Text style={text('body', 'semi', 14, theme.colors.primary, 20)}>{label}</Text>
+      <Text style={text('body', 'semi', 14, color ?? theme.colors.primary, 20)}>{label}</Text>
     </Pressable>
   );
 }

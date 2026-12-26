@@ -9,7 +9,7 @@ import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import usePageText from '@/components/ui/usePageText';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useNavShell, type TeacherAnswer } from '@/services';
+import { useDesign, useNavShell, type TeacherAnswer } from '@/services';
 
 import { asOfText, savedText } from '../logic/words';
 import { useSmallSize } from './sizes';
@@ -58,6 +58,7 @@ export function SavedNote<T extends { asof: string }>({ answer }: { answer: Teac
   const language = useAppSelector(getSelectedLanguage);
   const { text, theme } = usePageText();
   const small = useSmallSize();
+  const { isCorporate } = useDesign();
   const asof = answer.data?.asof;
   if (!answer.stale || asof === undefined) return null;
   return (
@@ -85,6 +86,8 @@ export function SavedNote<T extends { asof: string }>({ answer }: { answer: Teac
         testID="teacher-saved-retry"
         label={t('screen.myProgress.retry')}
         onPress={answer.refresh}
+        // The kids primary is under 4.5:1 on this grey.
+        color={isCorporate ? undefined : theme.colors.selectionText}
       />
     </View>
   );
