@@ -135,7 +135,6 @@ export function answered(
     loading: false,
     refreshing: false,
     stale: false,
-    savedAt: Date.parse(ASOF),
     unavailable: null,
     gone: false,
     refresh: async () => undefined,

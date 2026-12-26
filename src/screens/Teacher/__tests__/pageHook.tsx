@@ -65,7 +65,7 @@ main(async () => {
     assert.equal(page.now.gone, false);
     assert.equal(page.now.unavailable, null);
     assert.equal(page.now.now.toISOString(), ASOF);
-    assert.equal(page.now.savedAt, Date.now());
+    assert.equal(entry('overview/s1').savedAt, Date.now());
   });
 
   await check('a second visit within 15 s shows what is kept and asks nothing', async () => {
@@ -92,7 +92,7 @@ main(async () => {
     assert.equal(page.now.data.class.standardid, 's1');
     await release();
     assert.equal(page.now.refreshing, false);
-    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000, 'saved anew');
+    assert.ok(Math.abs(entry('overview/s1').savedAt - Date.now()) < 5000, 'saved anew');
   });
 
   await check('a page that gets focus again asks only when the answer is older than 15 s', async () => {
@@ -136,7 +136,7 @@ main(async () => {
     assert.equal(server.requests.length, 0, 'only the front counts');
     await comeBack();
     assert.equal(server.requests.length, 1);
-    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000, 'saved anew');
+    assert.ok(Math.abs(entry('overview/s1').savedAt - Date.now()) < 5000, 'saved anew');
   });
 
   await check('coming back also asks when the last request failed, however new the answer', async () => {
@@ -263,7 +263,7 @@ main(async () => {
   for (const [name, served, reason] of FAILURES) {
     await check(`${name}, with an answer kept: it stays, marked stale`, async () => {
       const page = await answered();
-      const savedAt = page.now.savedAt;
+      const { savedAt } = entry('overview/s1');
       serve(PATH('s1'), served);
       clock.skew = 60_000;
       await act(async () => {
@@ -272,7 +272,7 @@ main(async () => {
       assert.equal(page.now.stale, true);
       assert.equal(page.now.data.class.standardid, 's1');
       assert.equal(page.now.data.learners.length, 1);
-      assert.equal(page.now.savedAt, savedAt);
+      assert.equal(entry('overview/s1').savedAt, savedAt);
       assert.equal(page.now.unavailable, null);
       assert.equal(page.now.loading, false);
       // The note stays while it is tried again, and goes with a good answer.

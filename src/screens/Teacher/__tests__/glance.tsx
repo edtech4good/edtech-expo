@@ -38,7 +38,6 @@ import type {
   TeacherOverviewAnswer,
   TeacherPerson,
 } from '../../../models/Teacher';
-import { keptNote } from '../logic/kept';
 import { columnWidth, gridHeights, newest } from '../glance/gridLogic';
 
 const Screen = require('../MyClassScreen').default;
@@ -117,24 +116,6 @@ const MODULE: TeacherModuleAnswer = moduleAnswer(
 const cell = (learner: string, column: string) => `glance-cell-${learner}-${column}`;
 
 main(async () => {
-  await check('the older time of the kept answers is the one noted', () => {
-    const fresh = { data: 1, stale: false, savedAt: 50 };
-    assert.deepEqual(keptNote(fresh, fresh), { stale: false, savedAt: 50 });
-    assert.deepEqual(keptNote(fresh, { data: 1, stale: true, savedAt: 20 }), {
-      stale: true,
-      savedAt: 20,
-    });
-    assert.deepEqual(
-      keptNote({ data: 1, stale: true, savedAt: 30 }, { data: 1, stale: true, savedAt: 20 }),
-      { stale: true, savedAt: 20 },
-    );
-    assert.deepEqual(
-      keptNote({ data: 1, stale: true, savedAt: 10 }, { data: 1, stale: true, savedAt: 20 }),
-      { stale: true, savedAt: 10 },
-    );
-    assert.equal(keptNote({ stale: false }, { data: 1, stale: true, savedAt: 20 }).stale, false);
-  });
-
   await check('the columns share the width, never narrower than 96', () => {
     assert.equal(columnWidth(750, 4), 150);
     assert.equal(columnWidth(400, 4), 96);

@@ -37,6 +37,7 @@ const usePageText = require('../../../components/ui/usePageText').default;
 const useBarHeight = require('../../../components/ui/useBarHeight').default;
 const PageCard = require('../../../components/ui/PageCard').default;
 const { AVATAR_TINTS } = require('../logic/people');
+const useWithModule = require('../useWithModule').default;
 
 function design(name: 'kids' | 'corporate') {
   Object.assign(THEME, name === 'kids' ? kidsTokens : corporateTokens);
@@ -491,7 +492,7 @@ for (const look of ['kids', 'corporate'] as const) {
   });
 
   check(`${look}: an answer shows the page, its age and a refresh button`, () => {
-    const r = page({ data, savedAt: 0 });
+    const r = page({ data });
     assert.ok(shows(r, 'the page') && shows(r, 'above it all'));
     assert.ok(all(r).some(t => t.startsWith('teacher.asOfToday')));
     const refresh = button(r, 'teacher-refresh')[0];
@@ -505,7 +506,7 @@ for (const look of ['kids', 'corporate'] as const) {
   check(`${look}: a stale answer stays, with when it was saved and Retry`, () => {
     // The note says when the answer was made, not when this device got it.
     const old = { ...data, asof: '2026-12-20T09:00:00.000Z' };
-    const r = page({ data: old, savedAt: Date.parse('2026-12-23T09:00:00Z'), stale: true });
+    const r = page({ data: old, stale: true });
     assert.ok(shows(r, 'the page'));
     // The page's "now" is 26 December 2026: the year goes without saying.
     assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 [^0-9]+, /.test(t)));
@@ -519,6 +520,20 @@ for (const look of ['kids', 'corporate'] as const) {
     const rgb = wanted.slice(1).match(/../g)!.map((x: string) => parseInt(x, 16));
     assert.equal(styleOf(words).color, `rgba(${rgb.join(',')},1.00)`);
     assert.notEqual(THEME.colors.primary, look === 'corporate' ? '' : THEME.colors.selectionText);
+  });
+
+  check(`${look}: a page of two answers names the time of the kept one, the older of two`, () => {
+    const made = (day: number, stale: boolean) =>
+      answer({ data: { asof: `2026-12-${day}T09:00:00.000Z` }, stale });
+    const note = (overview: object, module: object) => {
+      const Both = () => h(P.SavedNote, { answer: useWithModule(overview, overview, module) });
+      return all(render(h(Both))).find(t => t.startsWith('teacher.saved{')) ?? '';
+    };
+    assert.equal(note(made(24, false), made(22, false)), '');
+    assert.match(note(made(24, false), made(22, true)), /"date":"22 /);
+    assert.match(note(made(21, true), made(22, false)), /"date":"21 /);
+    assert.match(note(made(23, true), made(19, true)), /"date":"19 /);
+    assert.match(note(made(18, true), made(20, true)), /"date":"18 /);
   });
 
   check(`${look}: cannot be shown: Retry, and Back on a detail page; what is above stays`, () => {

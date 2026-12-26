@@ -37,10 +37,13 @@ export interface TeacherAnswer<T> {
   loading: boolean;
   /** Something is shown, and it is being asked for again. */
   refreshing: boolean;
-  /** The last request failed; `data` is from `savedAt`. */
+  /** The last request failed; `data` is kept from before. */
   stale: boolean;
-  /** When `data` arrived, on this device's clock. */
-  savedAt?: number;
+  /**
+   * Of a page made of two answers (screens/Teacher/useWithModule): the server's
+   * time (`asof`) of the oldest of them that is stale. Absent: `data.asof`.
+   */
+  keptAsof?: string;
   /** Nothing to show, and why. */
   unavailable: ListUnavailableReason | null;
   /** The server answered 404: there is no such thing any more. */
@@ -139,7 +142,6 @@ export default function useTeacherPage<T extends { asof: string }>(
     loading: !!key && !data && !unavailable,
     refreshing: !!data && status.asking,
     stale: !!data && !!status.failure,
-    savedAt: entry?.savedAt,
     unavailable,
     gone: !data && status.gone,
     refresh,

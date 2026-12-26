@@ -190,8 +190,8 @@ const answerOf = (extra: Partial<TeacherAnswer<{ asof: string }>>): TeacherAnswe
 const DATA = { asof: '2026-12-26T03:42:00.000Z' };
 const STATES: Array<[string, TeacherAnswer<{ asof: string }>, boolean]> = [
   ['loading', answerOf({ loading: true }), false],
-  ['answer', answerOf({ data: DATA, savedAt: NOW.getTime() }), false],
-  ['stale', answerOf({ data: DATA, savedAt: Date.parse('2026-12-20T03:42:00Z'), stale: true }), false],
+  ['answer', answerOf({ data: DATA }), false],
+  ['stale', answerOf({ data: DATA, stale: true }), false],
   ['no connection', answerOf({ unavailable: 'needsConnection' }), false],
   ['cannot be shown (detail page)', answerOf({ unavailable: 'unavailable' }), true],
   ['gone (detail page)', answerOf({ unavailable: 'unavailable', gone: true }), true],
