@@ -597,16 +597,23 @@ function onPhone(fontScale: number, run: () => void) {
     Object.assign(state, { os: 'web', density: undefined, fontScale: undefined, window: undefined, insets: undefined, language: 'en' });
   }
 }
-/** The room that is `pixels` screen pixels, as a style. */
-const room = (pixels: number) => ({ paddingBottom: (pixels + 0.001) / DENSITY, marginBottom: -(pixels + 0.001) / DENSITY });
+/** The label's room of `pixels` screen pixels under a line of `line`, as a style. */
+const room = (pixels: number, line: number) => ({
+  paddingBottom: (pixels + 0.001) / DENSITY,
+  marginBottom: -(pixels + 0.001) / DENSITY,
+  minHeight: (Math.ceil(line * DENSITY - 1e-6) + pixels + 0.001) / DENSITY,
+});
+/** A Khmer title's line on Android, `pixels` screen pixels tall. */
+const titleLine = (pixels: number) => ({ lineHeight: pixels / DENSITY });
 
-// Text size; the title's and the Khmer label's size, line and room in pixels;
+// Text size; the title's size and its Khmer line in pixels; the Khmer label's
+// size, line and room in pixels;
 // the header's height and the tab bar's in each language (none: the navigator's).
 const BARS = [
-  { at: 0.85, title: 28, titlePx: 19, header: undefined, km: { size: 13, line: 18, px: 8, bar: 88 }, en: { size: 10, bar: undefined } },
-  { at: 1, title: 28, titlePx: 21, header: undefined, km: { size: 13, line: 18, px: 11, bar: 88 }, en: { size: 10, bar: undefined } },
-  { at: 1.3, title: 28 * 1.3, titlePx: 29, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
-  { at: 2, title: 28 * 1.3, titlePx: 29, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
+  { at: 0.85, title: 28, titlePx: 144, header: undefined, km: { size: 13, line: 18, px: 8, bar: 88 }, en: { size: 10, bar: undefined } },
+  { at: 1, title: 28, titlePx: 144, header: undefined, km: { size: 13, line: 18, px: 11, bar: 88 }, en: { size: 10, bar: undefined } },
+  { at: 1.3, title: 28 * 1.3, titlePx: 187, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
+  { at: 2, title: 28 * 1.3, titlePx: 187, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
 ];
 
 check('larger system text: titles and tab labels stop at 1.3 times, the bars grow, and at 1 nothing changes', () => {
@@ -620,7 +627,7 @@ check('larger system text: titles and tab labels stop at 1.3 times, the bars gro
           const km = language === 'km';
           const grown = bars.at > 1;
           const where = `${design} ${language} at ${bars.at}`;
-          const title = { fontFamily: 'font-semi', fontSize: bars.title, color: THEME.colors.customHeaderTitle, ...(km ? room(bars.titlePx) : {}) };
+          const title = { fontFamily: 'font-semi', fontSize: bars.title, color: THEME.colors.customHeaderTitle, ...(km ? titleLine(bars.titlePx) : {}) };
           const appBar = { backgroundColor: THEME.colors.customAppBar, ...(bars.header ? { height: bars.header } : {}) };
           const height = km ? bars.km.bar : bars.en.bar;
           const tabs = {
@@ -635,7 +642,7 @@ check('larger system text: titles and tab labels stop at 1.3 times, the bars gro
               ...(km ? { height, paddingTop: 8, paddingBottom: 30 } : height ? { height } : {}),
             },
             tabBarLabelStyle: km
-              ? { fontFamily: 'font-semi', fontSize: bars.km.size, lineHeight: bars.km.line, ...room(bars.km.px) }
+              ? { fontFamily: 'font-semi', fontSize: bars.km.size, lineHeight: bars.km.line, ...room(bars.km.px, bars.at < 1 ? bars.km.line * bars.at : bars.km.line) }
               : { fontFamily: 'font-semi', fontSize: bars.en.size },
           };
           const fixed = grown ? { headerTitleAllowFontScaling: false } : {};
@@ -677,13 +684,70 @@ check('a page with a title of its own: the same size, room by the title and not 
     render(h(Probe));
     return got;
   };
-  for (const [at, fontSize, pixels] of [[1, 28, 21], [2, 28 * 1.3, 29]] as const) {
+  for (const [at, fontSize, pixels] of [[1, 28, 144], [2, 28 * 1.3, 187]] as const) {
     onPhone(at, () => {
       (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
       assert.deepEqual(sizeOf(false), { fontSize }, `Latin at ${at}`);
-      assert.deepEqual(sizeOf(true), { fontSize, ...room(pixels) }, `Khmer at ${at}`);
+      assert.deepEqual(sizeOf(true), { fontSize, ...titleLine(pixels) }, `Khmer at ${at}`);
     });
   }
+});
+
+/** Every pair of sizes the app asks room for: size, line height, lines. */
+const SIZES: Array<[number, number | undefined, number]> = [
+  // Header titles and the tab label.
+  [28, undefined, 1], [18, undefined, 1], [13, 18, 1],
+  // The side menu and the tier chip.
+  [16, 26, 1], [15, 24, 1], [13, 21, 1], [13, 20, 1],
+  // Buttons (two lines) and the small certificate's name.
+  [15, 22, 2], [16, 24, 2], [18, 26, 2], [16, 28, 2], [18, 30, 2], [24, 40, 2],
+];
+
+check('on Android a one-line text with room is as tall as its line and the room, in whole pixels', () => {
+  const { khmerRoom } = require('../../../components/ui/khmerRoom');
+  const { useHeaderTitleSize } = require('../../../components/ui/barText');
+  let given = 0;
+  for (const density of [1.5, 2.625, 3]) {
+    for (const fontScale of [1, 1.3, 2]) {
+      for (const [size, line, lines] of SIZES) {
+        for (const os of ['android', 'ios', 'web']) {
+          const where = `${os} ${size}/${line} x${lines} at density ${density}, text ${fontScale}`;
+          Object.assign(state, { os, density, fontScale });
+          const got = khmerRoom(size, line, lines);
+          if (os !== 'android' || lines > 1 || line === undefined) {
+            assert.equal(got?.minHeight, undefined, where);
+            if (got) assert.deepEqual(Object.keys(got), ['paddingBottom', 'marginBottom'], where);
+            continue;
+          }
+          if (!got) continue;
+          given += 1;
+          const units = Math.floor(got.paddingBottom * density);
+          const pixels = got.minHeight * density;
+          assert.equal(Math.floor(pixels), Math.ceil(line * fontScale * density - 1e-6) + units, where);
+          assert.ok(pixels - Math.floor(pixels) > 1e-4 && pixels - Math.floor(pixels) < 0.01, `${where}: not just above a pixel`);
+        }
+      }
+      // A title has no line height: on Android it is given one, and no room.
+      for (const size of [28, 18]) {
+        Object.assign(state, { os: 'android', density, fontScale, window: { width: 390, height: 800, fontScale } });
+        const before = THEME.fontSizes;
+        (THEME as any).fontSizes = { ...(before as object), h4: size };
+        let got: any;
+        const Probe = () => {
+          got = useHeaderTitleSize(true);
+          return null;
+        };
+        render(h(Probe));
+        (THEME as any).fontSizes = before;
+        const pixels = got.lineHeight * density;
+        assert.ok(Math.abs(pixels - Math.round(pixels)) < 1e-6, `title line of ${pixels} pixels`);
+        assert.ok(got.lineHeight >= 1.95 * got.fontSize - 1e-9, 'title line tall enough');
+        assert.deepEqual(Object.keys(got), ['fontSize', 'lineHeight']);
+      }
+    }
+  }
+  assert.ok(given > 20, 'sizes with room were checked');
+  Object.assign(state, { os: 'web', density: undefined, fontScale: undefined, window: undefined });
 });
 
 // --------------------------------------------- room for the lowest Khmer signs
@@ -714,16 +778,6 @@ check('the room below a Khmer text: by size, line height and lines', () => {
   assert.equal(hasKhmer(KHMER_NAME), true);
   assert.equal(hasKhmer('Dara Sok'), false);
 });
-
-/** Every pair of sizes the app asks room for: size, line height, lines. */
-const SIZES: Array<[number, number | undefined, number]> = [
-  // Header titles and the tab label.
-  [28, undefined, 1], [18, undefined, 1], [13, 18, 1],
-  // The side menu and the tier chip.
-  [16, 26, 1], [15, 24, 1], [13, 21, 1], [13, 20, 1],
-  // Buttons (two lines) and the small certificate's name.
-  [15, 22, 2], [16, 24, 2], [18, 26, 2], [16, 28, 2], [18, 30, 2], [24, 40, 2],
-];
 
 check('on a phone the room is whole pixels, enough for the text at the system size, and no line below shows', () => {
   const { khmerRoom } = require('../../../components/ui/khmerRoom');

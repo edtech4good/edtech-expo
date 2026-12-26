@@ -23,14 +23,16 @@ const FLOAT_SLACK = 1e-6;
  */
 export function khmerRoom(
   fontSize: number,
-  lineHeight: number = NORMAL_LINE * fontSize,
+  lineHeight?: number,
   lines = 1,
   followsSystemSize = true,
-): { paddingBottom: number; marginBottom: number } | undefined {
+):
+  | { paddingBottom: number; marginBottom: number; minHeight?: number }
+  | undefined {
   const phone = Platform.OS !== 'web';
   const scale = phone && followsSystemSize ? PixelRatio.getFontScale() : 1;
   const size = fontSize * scale;
-  const line = lineHeight * scale;
+  const line = (lineHeight ?? NORMAL_LINE * fontSize) * scale;
   // Room is counted in units of which there are `density` to one point: the
   // screen's pixels on a phone, whole points on the web.
   const density = phone ? PixelRatio.get() : 1;
@@ -48,8 +50,17 @@ export function khmerRoom(
   if (units <= 0) return undefined;
   // React Native rounds a text's padding down to whole pixels: stay just above
   // the pixel so that it lands on it.
-  const room = phone ? (units + 0.001) / density : units;
-  return { paddingBottom: room, marginBottom: -room };
+  const above = (n: number) => (phone ? (n + 0.001) / density : n);
+  const room = above(units);
+  const padding = { paddingBottom: room, marginBottom: -room };
+  // Android measures a line that will be shortened to "…" as less tall than it
+  // draws it, and then cuts into the room. A least height of the line and the
+  // room is what a text that is not shortened has anyway.
+  if (Platform.OS !== 'android' || lines > 1 || lineHeight === undefined) {
+    return padding;
+  }
+  const linePixels = Math.ceil(line * density - FLOAT_SLACK);
+  return { ...padding, minHeight: above(linePixels + units) };
 }
 
 export function hasKhmer(text: string): boolean {
