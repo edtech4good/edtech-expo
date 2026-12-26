@@ -442,9 +442,12 @@ check('each address draws its page inside the offline frame', () => {
   }
 });
 
-check('an old or unknown address below /teacher goes to /teacher', () => {
-  const r = render(h(require('../../../../app/(app)/teacher/[...old]').default));
-  assert.deepEqual(redirect(r), ['/teacher']);
+check('an old or unknown address below /teacher goes to /teacher, leaving no history', () => {
+  let reset: unknown;
+  navigation = { reset: (next: unknown) => (reset = next) };
+  render(h(require('../../../../app/(app)/teacher/[...old]').default));
+  assert.deepEqual(reset, { index: 0, routes: [{ name: 'index' }] });
+  navigation = undefined;
 });
 
 check('sign-in and a restored session take a teacher to /teacher', () => {
