@@ -21,7 +21,6 @@ import {
   useAuth,
   useDesign,
   useFont,
-  useSyncContent,
   useTypeRole,
 } from '@/services';
 import { useTranslation } from 'react-i18next';
@@ -34,9 +33,10 @@ import useConfirmedLogout from './ui/LogoutConfirm';
 import { cardLabel } from './cardLabel';
 import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
 
-// Learners reach this drawer in the kids design only; teachers in both
-// designs. It returns an element because teacher/_layout.tsx calls it as a
-// plain function, and the menu's hooks need a component of their own.
+// Learners and teachers reach this drawer in the kids design only (the
+// corporate design has a tab bar, a rail or a side menu). It returns an element
+// so that it can be called as a plain function (a drawerContent) while the
+// menu's hooks have a component of their own.
 export default function CustomDrawer(props: DrawerContentComponentProps) {
   return <KidsDrawer {...props} />;
 }
@@ -130,7 +130,6 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const { profile } = useAuth();
   const { isCorporate } = useDesign();
-  const { downloadContentFromRpi } = useSyncContent();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
   const pathname = usePathname();
   const closed = useDrawerStatus() === 'closed';
@@ -139,7 +138,7 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
   const nameFont = useFont('bold');
   const idFont = useFont('semi');
 
-  const items = drawerNavItems(profile?.schooluserrole);
+  const items = drawerNavItems(profile?.schooluserrole, isCorporate);
   const isLearner = profile?.schooluserrole === 4;
   const idLabel = isLearner
     ? 'screen.profile.studentIdLabel'
@@ -211,10 +210,7 @@ function KidsDrawer(_props: DrawerContentComponentProps) {
               item={item}
               label={t(item.title)}
               current={isNavItemCurrent(item, pathname)}
-              onPress={() => {
-                if (item.route.includes('downloadRpi')) downloadContentFromRpi();
-                else router.navigate(item.route);
-              }}
+              onPress={() => router.navigate(item.route)}
             />
           ))}
           <KidsDrawerRow

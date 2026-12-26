@@ -37,6 +37,9 @@ extra['@react-navigation/drawer/lib/module/views/modern/Overlay'] = {
   default: (p: any) => h('overlay', p),
 };
 
+// The layouts ask it for the header's height; its index also loads pictures.
+extra['@react-navigation/elements'] = { __esModule: true, getDefaultHeaderHeight: () => 64 };
+
 const Drawer = require('../DrawerWeb').default;
 const drawer = (props: Record<string, unknown>, width = 390) =>
   render(
@@ -105,6 +108,8 @@ extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null };
 extra['@/components'] = { __esModule: true, CustomDrawer: () => null, DrawerButton: () => null };
 extra['@/screens/MyProgress/awards/AwardEarnedSheet'] = { __esModule: true, default: () => null };
 extra['@/components/ui/OfflineAnnouncerRegion'] = { __esModule: true, default: () => null };
+// The teacher's layout asks who is signed in; with nobody it draws its navigator.
+extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getProfile: () => undefined };
 services.useNavShell = () => ({ isRail: false, isSidebar: false, isTabs: false, hasPermanentNav: false });
 Object.assign(THEME, { fontSizes: { ...THEME.fontSizes, h4: 20 } });
 state.isCorporate = false;

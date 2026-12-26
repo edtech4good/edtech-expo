@@ -1,4 +1,3 @@
-import { Images as EdtechImages } from '@/assets_edtech';
 import { Images } from '@/assets';
 import {
   activeNavRouteName,
@@ -7,7 +6,7 @@ import {
   teacherNavItems,
   NavItem,
 } from '@/constants';
-import { useAuth, useSyncContent } from '@/services';
+import { useAuth, useDesign } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { router } from 'expo-router';
@@ -16,14 +15,14 @@ import { useTranslation } from 'react-i18next';
 import { GestureResponderEvent, Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import styled, { useTheme } from 'styled-components/native';
-import { DECORATIVE_IMAGE } from './a11yHidden';
+import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './a11yHidden';
+import InitialsCircle, { personName } from './InitialsCircle';
 import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_RAIL_WIDTH = 88;
 const ITEM_WIDTH = 56;
 const ITEM_HEIGHT = 48;
 const LOGO_SIZE = 40;
-const AVATAR_SIZE = 40;
 const ICON_SIZE = 24;
 
 /**
@@ -47,13 +46,10 @@ const ROUTE_NAME_BY_ITEM_ROUTE: Record<string, string> = {
   '/library': 'library/index',
   '/progress': 'progress/index',
   '/profile': 'profile/index',
-  'teacher/dashboard': 'teacher/dashboard',
-  // 'teacher/score' has no backing route in this navigator today — it never
-  // matches props.state's route names, so this item never highlights. Kept
-  // here anyway for parity with teacherNavItems.
-  'teacher/score': 'teacher/score',
-  // 'downloadRpi' intentionally omitted — it triggers a download, not a
-  // navigation, so it can never be the active route.
+  '/teacher': 'index',
+  '/teacher/learners': 'learners/index',
+  '/teacher/scores': 'scores/index',
+  '/teacher/profile': 'profile',
 };
 
 const Rail = styled(View)`
@@ -98,7 +94,9 @@ function RailItem({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected: !!active }}>
+      accessibilityState={{ selected: !!active }}
+      // What a web screen reader is told.
+      {...(active ? ({ 'aria-current': 'page' } as object) : null)}>
       <MaterialIcons
         name={iconName}
         size={ICON_SIZE}
@@ -113,7 +111,7 @@ export default function NavRail(props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const { downloadContentFromRpi } = useSyncContent();
+  const { isCorporate } = useDesign();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
@@ -131,20 +129,18 @@ export default function NavRail(props: DrawerContentComponentProps) {
             progressNavItem,
             ...corporateStudentNavItems.filter(item => item.route === '/profile'),
           ]
-        : teacherNavItems,
-    [profile],
+        : teacherNavItems(isCorporate),
+    [profile, isCorporate],
   );
 
   const handleItemPress = (item: NavItem) => {
-    if (item.route.includes('downloadRpi')) {
-      downloadContentFromRpi();
-    } else {
-      router.navigate(item.route);
-    }
+    router.navigate(item.route);
   };
 
   const handleAvatarPress = () => {
-    router.navigate('/profile');
+    router.navigate(
+      profile?.schooluserrole === 4 ? '/profile' : '/teacher/profile',
+    );
   };
 
   return (
@@ -184,15 +180,10 @@ export default function NavRail(props: DrawerContentComponentProps) {
         accessibilityRole="button"
         accessibilityLabel={t('drawer.profile')}
         style={{ marginTop: theme.layouts.small }}>
-        {/* The button around it is labelled; the picture adds nothing to say. */}
-        <Image
-          {...DECORATIVE_IMAGE}
-          source={EdtechImages.SampleProfile}
-          style={{
-            width: AVATAR_SIZE,
-            height: AVATAR_SIZE,
-            borderRadius: theme.radii.pill,
-          }}
+        {/* The button around it is labelled; the initials add nothing to say. */}
+        <InitialsCircle
+          name={personName(profile)}
+          {...HIDE_FROM_SCREEN_READERS}
         />
       </Pressable>
       {logoutDialog}

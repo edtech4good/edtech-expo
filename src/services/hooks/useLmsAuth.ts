@@ -9,6 +9,7 @@ import _ from 'lodash';
 import { router } from 'expo-router';
 import { toAuthPayload } from '@/transforms';
 import { setAccessToken } from '../secureToken';
+import { TEACHER_HOME_ROUTE } from '../session';
 
 export default function useLmsAuth() {
   const dispatch = useDispatch();
@@ -48,7 +49,7 @@ export default function useLmsAuth() {
           // secureToken.ts already logged this; login proceeds regardless.
         }
       }
-      router.replace('/teacher/dashboard');
+      router.replace(TEACHER_HOME_ROUTE);
     } catch (e) {
     } finally {
     }

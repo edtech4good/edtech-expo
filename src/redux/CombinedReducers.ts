@@ -7,7 +7,6 @@ import {
   librarySlice,
   selectionSlice,
   settingSlice,
-  standardSlice,
   subjectSlice,
   unitSlice,
 } from './slices';
@@ -22,6 +21,8 @@ import { progressSlice } from './slices/ProgressSlice';
 import { awardsSlice } from './slices/AwardsSlice';
 import { awardSheetSlice } from './slices/AwardSheetSlice';
 import { certificatesSlice } from './slices/CertificatesSlice';
+import { teacherPagesSlice } from './slices/TeacherPagesSlice';
+import { teacherChoiceSlice } from './slices/TeacherChoiceSlice';
 
 /**
  * The root reducer. `quizCacheReducer`, `listCacheReducer` and `practiceCacheReducer` are the plain
@@ -50,7 +51,6 @@ export const buildReducers = (
     [unitSlice.name]: unitSlice.reducer,
     [resultSlice.name]: resultSlice.reducer,
     [selectionSlice.name]: selectionSlice.reducer,
-    [standardSlice.name]: standardSlice.reducer,
     [pendingResultSlice.name]: pendingResultSlice.reducer,
     [activityProgressSlice.name]: activityProgressSlice.reducer,
     [levelStepsSlice.name]: levelStepsSlice.reducer,
@@ -60,6 +60,9 @@ export const buildReducers = (
     [certificatesSlice.name]: certificatesSlice.reducer,
     // Not persisted (see AwardSheetSlice and persistWhitelist.ts).
     [awardSheetSlice.name]: awardSheetSlice.reducer,
+    // Not persisted: it holds learners' names (see TeacherPagesSlice).
+    [teacherPagesSlice.name]: teacherPagesSlice.reducer,
+    [teacherChoiceSlice.name]: teacherChoiceSlice.reducer,
   });
 
 export const combinedReducers = buildReducers();

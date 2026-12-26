@@ -2,6 +2,7 @@ import { useTheme } from 'styled-components/native';
 import Column from './layouts/Column';
 import { Image } from 'react-native';
 import { Images } from '@/assets';
+import { Images as EdtechImages } from '@/assets_edtech';
 import Divider from './layouts/Divider';
 import SH3 from './texts/SH3';
 import SizedBox from './layouts/SizedBox';
@@ -28,6 +29,14 @@ export default function StudentProfileCard({
   const greeting = name ? `${hi} ${name}!` : `${hi}!`;
   const studentId = profile?.schoolusername ?? '';
   const memberSince = profile?.dateofjoin || t('screen.profile.n/a');
+  // A teacher has the grown deer and no "Member since".
+  const isTeacher =
+    typeof profile?.schooluserrole === 'number' && profile.schooluserrole !== 4;
+  const idLabel = t(
+    isTeacher
+      ? 'screen.profile.teacherIdLabel'
+      : 'screen.profile.studentIdLabel',
+  );
 
   return (
     <Column
@@ -36,8 +45,10 @@ export default function StudentProfileCard({
       accessible
       accessibilityLabel={cardLabel(
         greeting,
-        studentId && `${t('screen.profile.studentIdLabel')}: ${studentId}`,
-        `${t('screen.profile.memberSinceLabel')}: ${memberSince}`,
+        studentId && `${idLabel}: ${studentId}`,
+        isTeacher
+          ? undefined
+          : `${t('screen.profile.memberSinceLabel')}: ${memberSince}`,
       )}
       style={{
         // 280 wide, or less where the parent is narrower.
@@ -49,21 +60,25 @@ export default function StudentProfileCard({
       }}>
       <Image
         {...DECORATIVE_IMAGE}
-        source={Images.Profile}
+        source={isTeacher ? EdtechImages.SampleProfile : Images.Profile}
         style={{ width: 180, height: 180 }}
       />
       <SizedBox.Large height />
       <H4>{greeting}</H4>
       <Divider color={theme.colors.divider} height={theme.layouts.large} />
       <SH3 color={theme.colors.onSurfaceVariant}>
-        {t('screen.profile.studentIdLabel')}
+        {idLabel}
       </SH3>
       <H6 fontWeight="bold">{studentId}</H6>
-      <Divider color={theme.colors.divider} height={theme.layouts.large} />
-      <SH3 color={theme.colors.onSurfaceVariant}>
-        {t('screen.profile.memberSinceLabel')}
-      </SH3>
-      <H6 fontWeight="bold">{memberSince}</H6>
+      {isTeacher ? null : (
+        <>
+          <Divider color={theme.colors.divider} height={theme.layouts.large} />
+          <SH3 color={theme.colors.onSurfaceVariant}>
+            {t('screen.profile.memberSinceLabel')}
+          </SH3>
+          <H6 fontWeight="bold">{memberSince}</H6>
+        </>
+      )}
     </Column>
   );
 }

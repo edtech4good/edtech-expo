@@ -23,7 +23,16 @@ import { dateOfBirthText } from './dateOfBirth';
 // A standalone component (not inline JSX) so its own useTheme/useFont calls
 // stay outside the parent's hook-order constraints — same extracted-component
 // pattern as LevelSelectionScreen's LessonRowSpacer.
-function ProfileDetailRow({ label, value }: { label: string; value: string }) {
+function ProfileDetailRow({
+  label,
+  value,
+  wraps = false,
+}: {
+  label: string;
+  value: string;
+  /** For a value that can be longer than the row: it wraps beside the label. */
+  wraps?: boolean;
+}) {
   const theme = useTheme();
   const bodyFont = useFont('normal', 'body');
 
@@ -33,6 +42,7 @@ function ProfileDetailRow({ label, value }: { label: string; value: string }) {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
+        ...(wraps ? { gap: 12 } : {}),
       }}>
       <EyebrowText color={theme.colors.onSurfaceVariant}>{label}</EyebrowText>
       <Text
@@ -40,6 +50,7 @@ function ProfileDetailRow({ label, value }: { label: string; value: string }) {
           fontFamily: bodyFont,
           fontSize: 16,
           color: theme.colors.onSurface,
+          ...(wraps ? { flexShrink: 1, textAlign: 'right' as const } : {}),
         }}>
         {value}
       </Text>
@@ -128,6 +139,10 @@ export default function StudentProfileScreen() {
   const { width } = useWindowDimensions();
 
   const { profile } = useAuth();
+  // A teacher's account has no date of birth and no "Member since", and its
+  // page names the school.
+  const isTeacher =
+    typeof profile?.schooluserrole === 'number' && profile.schooluserrole !== 4;
 
   useEffect(() => {
     navigation.setOptions({ title: t('screen.profile.header') });
@@ -187,12 +202,17 @@ export default function StudentProfileScreen() {
           </View>
           <SizedBox.Large height />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {isTeacher ? (
+              <EyebrowText>{t('screen.profile.teacherIdLabel')}</EyebrowText>
+            ) : null}
             <Chip label={profile?.schoolusername ?? ''} />
-            <EyebrowText>
-              {`${t('screen.profile.memberSinceLabel')} · ${
-                profile?.dateofjoin ?? ''
-              }`}
-            </EyebrowText>
+            {isTeacher ? null : (
+              <EyebrowText>
+                {`${t('screen.profile.memberSinceLabel')} · ${
+                  profile?.dateofjoin ?? ''
+                }`}
+              </EyebrowText>
+            )}
           </View>
           <SizedBox.Large height />
           <View
@@ -217,13 +237,21 @@ export default function StudentProfileScreen() {
               value={profile?.studentlastname ?? ''}
             />
             <SizedBox.Small height />
-            <ProfileDetailRow
-              label={t('screen.profile.dateOfBirthLabel')}
-              value={dateOfBirthText(
-                profile?.dateofbirth,
-                t('screen.profile.n/a'),
-              )}
-            />
+            {isTeacher ? (
+              <ProfileDetailRow
+                wraps
+                label={t('screen.profile.schooNameLabel')}
+                value={profile?.schoolname || t('screen.profile.n/a')}
+              />
+            ) : (
+              <ProfileDetailRow
+                label={t('screen.profile.dateOfBirthLabel')}
+                value={dateOfBirthText(
+                  profile?.dateofbirth,
+                  t('screen.profile.n/a'),
+                )}
+              />
+            )}
             <SizedBox.Large height />
             <EyebrowText size={10}>
               {t('screen.profile.contactDetailTitle')}
@@ -276,10 +304,15 @@ export default function StudentProfileScreen() {
                 t('screen.profile.lastNameLabel'),
                 profile?.studentlastname || missing,
               ],
-              [
-                t('screen.profile.dateOfBirthLabel'),
-                dateOfBirthText(profile?.dateofbirth, missing),
-              ],
+              isTeacher
+                ? [
+                    t('screen.profile.schooNameLabel'),
+                    profile?.schoolname || missing,
+                  ]
+                : [
+                    t('screen.profile.dateOfBirthLabel'),
+                    dateOfBirthText(profile?.dateofbirth, missing),
+                  ],
             ]}
           />
           <KidsDetailGroup

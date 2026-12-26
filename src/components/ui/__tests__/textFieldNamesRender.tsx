@@ -9,6 +9,7 @@
  *  3. The Home search field is named (it has a placeholder and no label).
  *  4. The question's attached-audio button has its own name, distinct from the
  *     Listen pill's.
+ *  5. In Khmer with larger system text the input is tall enough for the font.
  *
  * Renders the REAL AppTextField and screens (see a11yHarness.ts). react-native-web
  * draws accessibilityLabel as aria-label.
@@ -89,6 +90,32 @@ for (const language of ['en', 'km']) {
     assert.equal(named(showPassword).length, 0);
   });
 }
+
+check('with larger system text a Khmer input is at least the font\'s line tall; otherwise it is as it was', () => {
+  state.os = 'android';
+  /** The input's own style, taken through one change of the text size after another. */
+  const heights = (language: string, variant: string) => {
+    state.language = language;
+    state.window = { width: 390, height: 800, fontScale: 1 };
+    const field = () => h(AppTextField(), { variant, value: '', onChangeText: () => undefined });
+    const r = render(field());
+    return [1, 1.15, 1.3, 2, 0.85, 1].map(fontScale => {
+      state.window = { width: 390, height: 800, fontScale };
+      act(() => r.update(field()));
+      const style = r.root.findAll(n => n.props.$color !== undefined && typeof n.type !== 'string')[0].props.style;
+      return style === undefined ? undefined : Object.assign({}, ...[style].flat().filter(Boolean)).minHeight;
+    });
+  };
+  try {
+    for (const variant of ['default', 'search']) {
+      // 1.75 times 15, at 1.15, 1.3 and 2.
+      assert.deepEqual(heights('km', variant), [undefined, 31, 35, 53, undefined, undefined], variant);
+      assert.deepEqual(heights('en', variant), [undefined, undefined, undefined, undefined, undefined, undefined], variant);
+    }
+  } finally {
+    Object.assign(state, { os: 'web', window: undefined, language: 'en' });
+  }
+});
 
 check('an explicit accessibilityLabel names a field that has no visible label (the search pill)', () => {
   state.language = 'en';

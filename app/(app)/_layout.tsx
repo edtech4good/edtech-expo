@@ -14,6 +14,9 @@ import {
   restoreProfile,
   startRoute,
 } from '@/services/session';
+import useStartRoute, {
+  START_ROUTE_COVER_MAX_MS,
+} from '@/services/hooks/useStartRoute';
 import useEndSession from '@/services/hooks/useEndSession';
 import { StartScreen } from '@/screens';
 import { useApi, flushPendingResults } from '@/services';
@@ -21,16 +24,15 @@ import { reconnectFlushAction } from '@/services/pendingResultsQueue';
 import NetInfo from '@react-native-community/netinfo';
 import { router, Stack, usePathname } from 'expo-router';
 import i18next from 'i18next';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 // Wait for a reconnect to settle before flushing: links flap (captive
 // portals, a Wi-Fi hand-off); going offline again cancels the wait.
 const RECONNECT_FLUSH_DELAY_MS = 2000;
 
-// Last resort: if the redirect for a signed-in user never takes effect, drop
-// the cover rather than hold the user behind the start screen for good.
-const START_ROUTE_COVER_MAX_MS = 4000;
+// One function for good, as useStartRoute needs.
+const replaceRoute = (to: string) => router.replace(to);
 
 export default function InitialStack() {
   const api = useApi();
@@ -44,6 +46,7 @@ export default function InitialStack() {
   // they are there. While it is set and the app still sits on an entry route
   // the start screen covers the stack, so the sign-in form never shows.
   const [pendingStart, setPendingStart] = useState<string | null>(null);
+  const finishStart = useCallback(() => setPendingStart(null), []);
   const pathname = usePathname();
   const accessToken = useAppSelector(selectAccessToken);
   // No token on a protected path: see needsLogin. Only after start-up, which
@@ -57,7 +60,6 @@ export default function InitialStack() {
     (needsLogin({ accessToken, pathname }) ||
       needsLogin({ accessToken, pathname: openedOn }));
   const [guardCoverExpired, setGuardCoverExpired] = useState(false);
-  const startRoutedRef = useRef(false);
   const endSession = useEndSession();
   const endSessionRef = useRef(endSession);
   endSessionRef.current = endSession;
@@ -81,25 +83,15 @@ export default function InitialStack() {
     return () => api.setUnauthorizedHandler(undefined);
   }, [api]);
 
-  // Start-up restored a session: move a cold start (or a web reload that is
-  // still on the login screen) on to where that user belongs.
-  useEffect(() => {
-    // Not before the stack has mounted: there is nothing to navigate yet.
-    if (!isReady || !pendingStart) return;
-    if (isEntryPath(pathname)) {
-      if (!startRoutedRef.current) {
-        startRoutedRef.current = true;
-        router.replace(pendingStart);
-      }
-      const failsafe = setTimeout(
-        () => setPendingStart(null),
-        START_ROUTE_COVER_MAX_MS,
-      );
-      return () => clearTimeout(failsafe);
-    }
-    // Already somewhere else (a web reload deep in the app): leave it be.
-    setPendingStart(null);
-  }, [isReady, pendingStart, pathname]);
+  // Start-up restored a session: on to where that user belongs.
+  useStartRoute({
+    isReady,
+    pendingStart,
+    openedOn,
+    pathname,
+    replace: replaceRoute,
+    finish: finishStart,
+  });
 
   // The guard: whenever nobody is signed in and the app sits on a protected
   // path (a tab opened onto /home, or a session that ended mid-lesson and a

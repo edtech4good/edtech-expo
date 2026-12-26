@@ -3,7 +3,6 @@ import {
   BaselineCurriculumPayload,
   CourseIndexResponse,
   CourseResponse,
-  CurriculumResponse,
   ProgressSummaryResponse,
   AwardsOverviewResponse,
   CertificatesOverviewResponse,
@@ -12,7 +11,6 @@ import {
   EdtechLoginResponse,
   LessonActivityProgressResponse,
   LessonLearningResponse,
-  LessonListResponse,
   LessonPracticeResponse,
   LessonQuizResponse,
   LessonResponse,
@@ -25,13 +23,17 @@ import {
   LmsLoginPayload,
   PracticeResult,
   QuizResult,
-  StandardResponse,
   SubjectResponse,
-  TeacherProfileResponse,
-  TeacherStudentProgressPayload,
-  TeacherStudentProgressResponse,
   UnitResponse,
   VideoProgressPayload,
+} from '@/models';
+import type {
+  TeacherClassesAnswer,
+  TeacherLearnerAnswer,
+  TeacherModuleAnswer,
+  TeacherOverviewAnswer,
+  TeacherQuizAnswer,
+  TeacherResponse,
 } from '@/models';
 import apisauce, {
   ApiResponse,
@@ -432,6 +434,54 @@ export default class Api {
     );
   }
 
+  // The teacher's pages. Small answers that a teacher is waiting on, with at
+  // best a kept copy on screen, so they give up as soon as the lists do. The
+  // content-translations header is a default header of this client, so their
+  // names come and are stamped as for the learner's lists.
+  private fetchTeacher<T>(
+    path: string,
+  ): Promise<ApiResponse<TeacherResponse<T>, TeacherResponse<T>>> {
+    return this.apiSauceInstance.get<TeacherResponse<T>>(
+      path,
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
+    );
+  }
+
+  async fetchTeacherClasses() {
+    return this.fetchTeacher<TeacherClassesAnswer>('teacher/classes');
+  }
+
+  async fetchTeacherOverview(standardid: string) {
+    return this.fetchTeacher<TeacherOverviewAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/overview`,
+    );
+  }
+
+  async fetchTeacherLearner(studentid: string) {
+    return this.fetchTeacher<TeacherLearnerAnswer>(
+      `teacher/learners/${encodeURIComponent(studentid)}`,
+    );
+  }
+
+  async fetchTeacherModule(standardid: string, levelid: string) {
+    return this.fetchTeacher<TeacherModuleAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/modules/${encodeURIComponent(levelid)}`,
+    );
+  }
+
+  async fetchTeacherLesson(standardid: string, lessonid: string) {
+    return this.fetchTeacher<TeacherQuizAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/lessons/${encodeURIComponent(lessonid)}`,
+    );
+  }
+
+  async fetchTeacherModuleQuiz(standardid: string, levelid: string) {
+    return this.fetchTeacher<TeacherQuizAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/modules/${encodeURIComponent(levelid)}/quiz`,
+    );
+  }
+
   // Third fetch Unit using CourseId
   async fetchUnits(
     courseId: string,
@@ -606,94 +656,6 @@ export default class Api {
 
   async trashStudentProgress(): Promise<any> {
     return this.apiSauceInstance.get('student/progress');
-  }
-
-  // LMS Related
-
-  async fetchStandard(
-    schoolName: string,
-  ): Promise<ApiResponse<StandardResponse, StandardResponse>> {
-    return this.apiSauceInstance.get<StandardResponse>('teacher/standard/all', {
-      schoolname: schoolName,
-    });
-  }
-
-  async fetchCurriculum(
-    schoolName: string,
-  ): Promise<ApiResponse<CurriculumResponse, CurriculumResponse>> {
-    return this.apiSauceInstance.get<CurriculumResponse>('curriculum/all', {
-      schoolname: schoolName,
-    });
-  }
-
-  async fetchCourse(
-    curId: string,
-  ): Promise<ApiResponse<CourseResponse, CourseResponse>> {
-    return this.apiSauceInstance.get<CourseResponse>('grade/all', {
-      curid: curId,
-    });
-  }
-
-  async fetchLevel(
-    courseId: string,
-  ): Promise<ApiResponse<UnitResponse, UnitResponse>> {
-    return this.apiSauceInstance.get<UnitResponse>('level/all', {
-      gradeid: courseId,
-    });
-  }
-
-  async fetchLesson(
-    levelId: string,
-  ): Promise<ApiResponse<LessonListResponse, LessonListResponse>> {
-    return this.apiSauceInstance.get<LessonListResponse>('lesson/all', {
-      levelid: levelId,
-    });
-  }
-
-  async fetchStudentProgress(
-    payload: TeacherStudentProgressPayload,
-  ): Promise<
-    ApiResponse<TeacherStudentProgressResponse, TeacherStudentProgressResponse>
-  > {
-    return this.apiSauceInstance.post<TeacherStudentProgressResponse>(
-      'teacher/studentprogress',
-      payload,
-    );
-  }
-
-  async fetchTeacherProfile(
-    standardId: string,
-  ): Promise<ApiResponse<TeacherProfileResponse, TeacherProfileResponse>> {
-    return this.apiSauceInstance.get<TeacherProfileResponse>(
-      'teacher/profile',
-      {
-        standard: standardId,
-      },
-    );
-  }
-
-  async fetchStudentList(standardId: string) {
-    return this.apiSauceInstance.get('teacher/customstudents');
-  }
-
-  async fetchCountries() {}
-
-  async fetchSchools() {}
-
-  async fetchCurriculums() {}
-
-  async fetchGrades() {}
-
-  async downloadDataFromRpi() {
-    return this.apiSauceInstance.get('export/log');
-  }
-
-  async uploadToCloud(payload) {
-    return this.lmsApiInstance.put('log/import', payload);
-  }
-
-  async uploadToRpi(payload) {
-    return this.apiSauceInstance.put('import/master', payload);
   }
 
   async Ping() {

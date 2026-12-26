@@ -8,7 +8,7 @@ import {
 } from '@/constants';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useAuth, useFont, useSyncContent } from '@/services';
+import { useAuth, useDesign, useFont } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { router } from 'expo-router';
@@ -18,6 +18,8 @@ import { Image, Pressable, Text, TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from './a11yHidden';
+import InitialsCircle, { personName } from './InitialsCircle';
+import { hasKhmer, khmerRoom } from './khmerRoom';
 import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_SIDEBAR_WIDTH = 248;
@@ -27,7 +29,6 @@ const LOGO_WIDTH = 140;
 const LOGO_HEIGHT = 32;
 const ITEM_HEIGHT = 48;
 const ICON_SIZE = 24;
-const AVATAR_SIZE = 40;
 
 /**
  * Permanent labelled left sidebar for the corporate theme at desktop width
@@ -39,21 +40,23 @@ const AVATAR_SIZE = 40;
  * The mock also shows Awards and a bell; those features don't exist yet, so
  * they are omitted. Students get Home, Library (the /library route) and My
  * progress (the /progress route); Profile is reached from the profile block pinned to the
- * bottom rather than a list item. Teachers get teacherNavItems. Logout,
+ * bottom rather than a list item. Teachers get teacherNavItems, with Profile
+ * in that block too. Logout,
  * which the rail offers as an icon, is kept as a labelled item above the
  * profile block so nothing the rail offers is lost.
  */
 
 // Maps a nav item's `route` to the react-navigation route name reported by
-// props.state (same table as NavRail; 'downloadRpi' is an action, never
-// active).
+// props.state (same table as NavRail, less the teacher's Profile, which is the
+// block at the bottom).
 const ROUTE_NAME_BY_ITEM_ROUTE: Record<string, string> = {
   '/home/subjects': 'home',
   '/library': 'library/index',
   '/progress': 'progress/index',
   '/profile': 'profile/index',
-  'teacher/dashboard': 'teacher/dashboard',
-  'teacher/score': 'teacher/score',
+  '/teacher': 'index',
+  '/teacher/learners': 'learners/index',
+  '/teacher/scores': 'scores/index',
 };
 
 export interface NavSidebarItem {
@@ -74,38 +77,33 @@ export interface NavSidebarViewProps {
   insetBottom?: number;
 }
 
-// Code-point safe initials from a full name (first + last word).
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '';
-  const first = Array.from(parts[0])[0] ?? '';
-  const last =
-    parts.length > 1 ? Array.from(parts[parts.length - 1])[0] ?? '' : '';
-  return `${first}${last}`;
-}
-
 // Latin gets the given sizes; Khmer gets a 13px floor and 1.6x line height.
 function useSidebarText() {
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   const semi = useFont('semi', 'body');
   const normal = useFont('normal', 'body');
-  const displayBold = useFont('bold', 'display');
   return (
-    weight: 'semi' | 'normal' | 'display',
+    weight: 'semi' | 'normal',
     size: number,
     color: string,
     latinLineHeight: number,
   ): TextStyle => {
     const fontSize = isKhmer ? Math.max(13, size) : size;
     return {
-      fontFamily:
-        weight === 'semi' ? semi : weight === 'display' ? displayBold : normal,
+      fontFamily: weight === 'semi' ? semi : normal,
       fontSize,
       lineHeight: isKhmer ? Math.round(fontSize * 1.6) : latinLineHeight,
       letterSpacing: 0,
       color,
     };
   };
+}
+
+/** A one-line text's style, with room for the lowest signs when it is Khmer. */
+function oneLine(content: string, style: TextStyle): TextStyle {
+  return hasKhmer(content)
+    ? { ...style, ...khmerRoom(style.fontSize!, style.lineHeight) }
+    : style;
 }
 
 function SidebarItem({ item }: { item: NavSidebarItem }) {
@@ -119,6 +117,8 @@ function SidebarItem({ item }: { item: NavSidebarItem }) {
       accessibilityRole="button"
       accessibilityLabel={item.label}
       accessibilityState={{ selected: item.active }}
+      // What a web screen reader is told.
+      {...(item.active ? ({ 'aria-current': 'page' } as object) : null)}
       style={({ pressed }) => ({
         minHeight: ITEM_HEIGHT,
         borderRadius: theme.radii.media,
@@ -139,7 +139,10 @@ function SidebarItem({ item }: { item: NavSidebarItem }) {
       />
       <Text
         numberOfLines={1}
-        style={[text('semi', 16, color, 22), { flexShrink: 1 }]}>
+        style={[
+          oneLine(item.label, text('semi', 16, color, 22)),
+          { flexShrink: 1 },
+        ]}>
         {item.label}
       </Text>
     </Pressable>
@@ -227,30 +230,24 @@ export function NavSidebarView({
               ? theme.colors.primaryLight
               : 'transparent',
           })}>
-          <View
-            style={{
-              width: AVATAR_SIZE,
-              height: AVATAR_SIZE,
-              borderRadius: theme.radii.pill,
-              backgroundColor: theme.colors.primary,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}>
-            <Text style={text('display', 16, theme.colors.onPrimary, 20)}>
-              {initialsOf(studentName)}
-            </Text>
-          </View>
+          <InitialsCircle name={studentName} />
           <View style={{ flex: 1, minWidth: 0 }}>
             {!!studentName && (
               <Text
                 numberOfLines={1}
-                style={text('semi', 15, theme.colors.onBackground, 20)}>
+                style={oneLine(
+                  studentName,
+                  text('semi', 15, theme.colors.onBackground, 20),
+                )}>
                 {studentName}
               </Text>
             )}
             <Text
               numberOfLines={1}
-              style={text('normal', 13, theme.colors.onSurfaceVariant, 18)}>
+              style={oneLine(
+                t('drawer.profileAndSettings'),
+                text('normal', 13, theme.colors.onSurfaceVariant, 18),
+              )}>
               {t('drawer.profileAndSettings')}
             </Text>
           </View>
@@ -264,7 +261,7 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const { downloadContentFromRpi } = useSyncContent();
+  const { isCorporate } = useDesign();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
@@ -281,16 +278,14 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
             ),
             progressNavItem,
           ]
-        : teacherNavItems,
-    [isStudent],
+        : teacherNavItems(isCorporate).filter(
+            item => item.route !== '/teacher/profile',
+          ),
+    [isStudent, isCorporate],
   );
 
   const handleItemPress = (item: NavItem) => {
-    if (item.route.includes('downloadRpi')) {
-      downloadContentFromRpi();
-    } else {
-      router.navigate(item.route);
-    }
+    router.navigate(item.route);
   };
 
   const items: NavSidebarItem[] = navItems.map(item => ({
@@ -301,17 +296,16 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
     onPress: () => handleItemPress(item),
   }));
 
-  const fullName = `${profile?.studentfirstname ?? ''} ${
-    profile?.studentlastname ?? ''
-  }`.trim();
-  const displayName = fullName || profile?.schoolusername || '';
+  const displayName = personName(profile);
 
   return (
     <>
       <NavSidebarView
         items={items}
         studentName={displayName}
-        onProfilePress={() => router.navigate('/profile')}
+        onProfilePress={() =>
+          router.navigate(isStudent ? '/profile' : '/teacher/profile')
+        }
         onLogout={requestLogout}
         insetTop={insets.top}
         insetBottom={insets.bottom}

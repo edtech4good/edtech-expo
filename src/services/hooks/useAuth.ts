@@ -3,7 +3,6 @@ import { useApi } from '../api/ApiContext';
 import { useState } from 'react';
 import {
   EdtechLoginPayload,
-  LmsLoginPayload,
   LoginPayload,
   Profile,
 } from '@/models';
@@ -16,7 +15,6 @@ import { router } from 'expo-router';
 import { Decoder } from '@/utils';
 import _ from 'lodash';
 import { toAuthPayload } from '@/transforms';
-import useSyncContent from './useSyncContent';
 import { isDevPillTouched } from '@/services/devThemeOverride';
 // Relative, not the '@/services' barrel: this file is itself re-exported by
 // that barrel, and a barrel self-import is a module cycle (benign under
@@ -88,24 +86,8 @@ export default function useAuth() {
     problem: errorProblem,
   } = loginError;
 
-  const { uploadContentToCloud, uploadContentToRpi } = useSyncContent();
-
   const login = async (payload: LoginPayload) => {
     try {
-      // router.replace('/teacher/dashboard');
-
-      // Test LMS
-
-      // await api.Ping();
-
-      // const lmsPayload = toAuthPayload(payload, true) as LmsLoginPayload;
-      // const lmsResponse = await api.lmsLogin(lmsPayload);
-      // await api.setHeaders({
-      //   authorization: `Bearer ${_.get(lmsResponse.data, 'data.accessToken')}`,
-      // });
-
-      // await uploadContentToCloud();
-      // return;
       setIsLogginIn(true);
       setLoginError(EMPTY_LOGIN_ERROR);
       const authPayload = toAuthPayload(payload, false) as EdtechLoginPayload;
@@ -155,9 +137,6 @@ export default function useAuth() {
         dispatch(SettingActions.changeThemeAction(uithemeClaim));
       }
 
-      // await uploadContentToRpi();
-      // return;
-      // router.replace('/home');
       router.replace(routeForProfile(profile));
     } catch (e) {
       // Set as one object, in one setState call — see LoginError above.

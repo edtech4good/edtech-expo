@@ -35,12 +35,10 @@ export { default as BackButton } from './buttons/BackButton';
 export { default as LearnerBackButton } from './buttons/LearnerBackButton';
 
 export { default as CustomInput } from './CustomInput';
-export { default as CustomPicker } from './CustomPicker';
 export { default as PasswordInput } from './PasswordInput';
 export { default as CustomDrawer } from './CustomDrawer';
 export { default as DefaultBackgroundImage } from './DefaultBackgroundImage';
 export { default as StudentProfileCard } from './StudentProfileCard';
-export { default as TeacherProfileCard } from './TeacherProfileCard';
 
 export { default as FormWrapper } from './forms/FormWrapper';
 export { default as FormInput } from './forms/FormInput';

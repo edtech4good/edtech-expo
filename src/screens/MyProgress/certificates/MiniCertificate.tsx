@@ -1,3 +1,4 @@
+import { hasKhmer, khmerRoom } from '@/components/ui/khmerRoom';
 import { useFont, useTypeRole } from '@/services';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -22,6 +23,11 @@ export default function MiniCertificate({
   const caption = useTypeRole('caption');
   const display = useFont('semi', 'display');
   const body = useFont('semi', 'body');
+  // A Khmer name needs taller lines: two of the Latin height leave no room
+  // under the last one for the lowest signs.
+  const khmer = hasKhmer(name);
+  const nameSize = large ? 24 : 18;
+  const nameLine = khmer ? (large ? 40 : 30) : large ? 32 : 26;
   return (
     <View
       accessible={false}
@@ -53,10 +59,11 @@ export default function MiniCertificate({
           numberOfLines={2}
           style={{
             fontFamily: display,
-            fontSize: large ? 24 : 18,
-            lineHeight: large ? 32 : 26,
+            fontSize: nameSize,
+            lineHeight: nameLine,
             color: theme.colors.onBackground,
             textAlign: 'center',
+            ...(khmer ? khmerRoom(nameSize, nameLine, 2) : {}),
           }}>
           {name}
         </Text>

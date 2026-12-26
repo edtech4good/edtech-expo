@@ -107,7 +107,7 @@ export default function App() {
         <PersistGate persistor={persistor}>
           <ApiContext.Provider value={apiInstance}>
             <AppThemeProvider>
-              {isLoading ? <StartScreen /> : <Slot />}
+              {isLoading ? <StartScreen fontsLoaded={fontsLoaded} /> : <Slot />}
             </AppThemeProvider>
           </ApiContext.Provider>
         </PersistGate>

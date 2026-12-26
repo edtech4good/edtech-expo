@@ -187,6 +187,9 @@ jobs:
       - name: Kids pictures (lists, files and sizes, which card shows which, award rosette)
         run: yarn test:kidspictures
 
+      - name: Teacher pages (requests, kept answers, rules, parts)
+        run: yarn test:teacher
+
       - name: Web export (build check)
         run: npx expo export -p web --output-dir /tmp/expo-web-export
 

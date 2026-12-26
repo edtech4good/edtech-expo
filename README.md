@@ -1,6 +1,6 @@
 # EdTech Expo app
 
-The student app for the LMS, built with Expo and React Native. One codebase runs on Android, iOS and the web. It is used two ways: as a kiosk on classroom tablets that read content from a Raspberry Pi on the school network, and as a phone app that talks to cloud APIs only.
+The learner app for the LMS, built with Expo and React Native. Teachers sign in to the same app and get pages of their own. One codebase runs on Android, iOS and the web. It is used two ways: as a kiosk on classroom tablets that read content from a Raspberry Pi on the school network, and as a phone app that talks to cloud APIs only.
 
 For where this project came from, see [HISTORY.md](HISTORY.md).
 
@@ -10,10 +10,10 @@ The app talks to two APIs, and the split matters. In `src/services/api/Api.ts` t
 
 | Variable | Points at | Used for |
 |---|---|---|
-| `EXPO_PUBLIC_BASE_URL` | The classroom API, [edtech-lms-rpi-api](https://github.com/edtech4good/edtech-lms-rpi-api) | Student login (`/auth/login`), lessons, quizzes, progress, `GET /export/log`; `PUT /import/master` is wired up in the API client but not called by the current app |
-| `EXPO_PUBLIC_SYNC_URL` | The central API, [edtech-lms-api](https://github.com/edtech4good/edtech-lms-api) | `GET /sync/content`, `PUT /log/import` and school login (`/auth/school/login`) are wired up but not called by the current app; central's upload route is also off by default |
+| `EXPO_PUBLIC_BASE_URL` | The classroom API, [edtech-lms-rpi-api](https://github.com/edtech4good/edtech-lms-rpi-api) | Sign-in (`/auth/login`), the school's look, curricula, modules, lessons and their questions, results, video progress, a learner's progress, awards and certificates, and the teacher's pages (`/teacher/…`) |
+| `EXPO_PUBLIC_SYNC_URL` | The central API, [edtech-lms-api](https://github.com/edtech4good/edtech-lms-api) | Only school sign-in (`/auth/school/login`), which is wired up in the API client but not called by the current app |
 
-Sync code for both directions is in `src/services/hooks/useSyncContent.ts`, but the current app only uses one part of it: pulling the student log zip from the classroom API (`GET /export/log`). Downloading the curriculum zip from the central API, pushing it to the classroom API, and uploading the log zip to the central API are not called anywhere in the current app. Central's upload route is also off by default. Both APIs issue one access token per user, so a second login anywhere, including from a test run, ends the first session.
+The app does not move content or logs between the two APIs. Both APIs issue one access token per user, so a second login anywhere, including from a test run, ends the first session.
 
 The admin and teacher web app is [edtech-lms-ui](https://github.com/edtech4good/edtech-lms-ui). The Playwright smoke suite for this app also lives there, under `e2e/expo-smoke/`.
 
@@ -60,10 +60,11 @@ eas env:list --environment preview
 
 `preview` currently expects `EXPO_PUBLIC_BASE_URL`, `EXPO_PUBLIC_SYNC_URL`,
 `EXPO_PUBLIC_RESOURCE_URL` and `EXPO_PUBLIC_DEFAULT_THEME`. With none of them
-set, a `preview` build falls back to the `127.0.0.1` defaults in
-`src/services/api/Api.ts` and the kids theme — a local build, not a broken one.
+set, a `preview` build has the kids theme and reaches no server: the
+`127.0.0.1` defaults in `src/services/api/Api.ts` apply in development only, and
+a release build without the URLs has none.
 
-There are two themes, kids and corporate, defined as token files under `src/themes/tokens/`. `yarn test:themes` checks that the two token trees have the same shape and no empty leaves. It is a plain script run with `tsx`, not a Jest suite, and it is the only test in this repo.
+There are two themes, kids and corporate, defined as token files under `src/themes/tokens/`. `yarn test:themes` checks that the two token trees have the same shape and no empty leaves. The tests in this repo are plain scripts run with `tsx`, not Jest suites: the `test:*` scripts in `package.json` cover the themes and translations, the question types, saving work offline, sign-in and sessions, and the screens of learners and teachers.
 
 ## Building
 
@@ -74,15 +75,13 @@ yarn build:android:staging   # eas build -p android --profile preview --local
 yarn build:android:prod      # eas build -p android --profile production --local
 ```
 
-`eas.json` is checked in. The `development` and `preview` profiles carry our own hostnames; the `production` profile still has placeholders. If you are building for another deployment, edit the profile, or start from `eas.example.json`. The EAS project ID lives in `app.json` under `extra.eas.projectId` and is tied to our EAS account, so a fork needs its own.
+`eas.json` is checked in. The `development` profile has local addresses only, `preview` has none (see above), and `production` has placeholders. If you are building for another deployment, edit the profile. The EAS project ID lives in `app.json` under `extra.eas.projectId` and is tied to our EAS account, so a fork needs its own.
 
 The web build is a static export:
 
 ```bash
 yarn build:web    # expo export -p web, output in dist/
 ```
-
-The static export is served with nginx from a Docker image (see `deploy/edtech-expo-web.Dockerfile`).
 
 ## Layout
 
@@ -91,7 +90,7 @@ app/                  # Expo Router routes
 src/
 ├── components/
 ├── screens/
-├── services/         # API clients and hooks (sync lives in hooks/useSyncContent.ts)
+├── services/         # API clients and hooks
 ├── redux/            # Store and slices
 ├── models/
 ├── constants/

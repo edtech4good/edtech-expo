@@ -1,4 +1,6 @@
 import { ProgressBar } from '@/components/ui';
+import formatFetchedAt from '@/components/ui/formatFetchedAt';
+import useBarHeight from '@/components/ui/useBarHeight';
 import type { AwardsOverview } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
@@ -9,10 +11,6 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
-import {
-  formatFetchedAt,
-  useBarHeight,
-} from '../Components/MyProgressSection';
 import AwardBadge, { useBadgeColor } from './AwardBadge';
 import {
   AWARD_THRESHOLD_PERCENT,

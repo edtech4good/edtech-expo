@@ -32,6 +32,7 @@ import { ReactNode, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import { useTheme } from 'styled-components/native';
+import TeacherGallery from './TeacherGallery';
 
 // __DEV__-only visual inventory of every theme-driven primitive under
 // src/components/ui/ — see app/(app)/gallery.tsx for the route that guards
@@ -939,6 +940,9 @@ export default function ComponentGalleryScreen() {
             />
           </Row>
           <OfflineBanner visible={offlineVisible} />
+        </Section>
+        <Section title="Teacher">
+          <TeacherGallery />
         </Section>
       </ScrollView>
 

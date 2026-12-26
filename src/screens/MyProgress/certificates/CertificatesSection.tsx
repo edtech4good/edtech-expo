@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
-import { formatFetchedAt } from '../Components/MyProgressSection';
+import formatFetchedAt from '@/components/ui/formatFetchedAt';
 import MiniCertificate from './MiniCertificate';
 import {
   buildCertificatesView,

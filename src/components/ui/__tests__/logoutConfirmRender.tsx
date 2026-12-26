@@ -32,7 +32,6 @@ extra['./AppButton'] = {
 let logouts = 0;
 Object.assign(services, {
   useAuth: () => ({ profile: { schooluserrole: 4, studentfirstname: 'Ann', studentlastname: 'Lee' }, logout: () => (logouts += 1) }),
-  useSyncContent: () => ({ downloadContentFromRpi: () => undefined }),
 });
 const navProps = { state: { routes: [{ name: 'home' }], index: 0 } };
 

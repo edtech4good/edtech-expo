@@ -17,6 +17,8 @@ import Api from '../api/Api';
 import {
   endSession,
   isEntryPath,
+  isTeacherPath,
+  keepsOpenedPage,
   LEARNER_HOME_ROUTE,
   LOGIN_ROUTE,
   needsLogin,
@@ -24,6 +26,7 @@ import {
   restoreProfile,
   routeForProfile,
   startRoute,
+  startStep,
   TEACHER_HOME_ROUTE,
 } from '../session';
 
@@ -73,9 +76,9 @@ async function main() {
     assert.equal(LEARNER_HOME_ROUTE, '/home');
   });
 
-  await check('a token with a teacher profile goes to the teacher dashboard', () => {
+  await check('a token with a teacher profile goes to the teacher home', () => {
     assert.equal(startRoute({ accessToken: 't', profile: teacher }), TEACHER_HOME_ROUTE);
-    assert.equal(TEACHER_HOME_ROUTE, '/teacher/dashboard');
+    assert.equal(TEACHER_HOME_ROUTE, '/teacher');
   });
 
   await check('no token goes to login, with or without a remembered profile', () => {
@@ -98,14 +101,127 @@ async function main() {
 
   await check('only a cold start\'s entry routes may be moved on', () => {
     for (const p of ['/', '/login', '', undefined, null]) assert.equal(isEntryPath(p as any), true, String(p));
-    for (const p of ['/home', '/home/subjects', '/teacher/dashboard', '/library']) {
+    for (const p of ['/home', '/home/subjects', '/teacher', '/library']) {
       assert.equal(isEntryPath(p), false, p);
     }
   });
 
   // --- the guard: nobody signed in, on a protected path -------------------
+  await check('a teacher who opened one of their own pages is left on it', () => {
+    for (const p of ['/teacher', '/teacher/learners', '/teacher/learners/abc', '/teacher/scores/module/m', '/teacher/profile']) {
+      assert.equal(isTeacherPath(p), true, p);
+      assert.equal(keepsOpenedPage(p, TEACHER_HOME_ROUTE), true, p);
+    }
+    for (const p of ['/', '/login', '', undefined, null, '/home', '/profile', '/teachers', '/teacherx/1']) {
+      assert.equal(isTeacherPath(p as any), false, String(p));
+      assert.equal(keepsOpenedPage(p as any, TEACHER_HOME_ROUTE), false, String(p));
+    }
+  });
+
+  await check('a learner or a signed-out start is not left on a teacher address', () => {
+    for (const target of [LEARNER_HOME_ROUTE, LOGIN_ROUTE, null, undefined]) {
+      assert.equal(keepsOpenedPage('/teacher/scores', target), false, String(target));
+    }
+  });
+
+  await check('start-up: navigate, wait for the opened page to be reported, or done', () => {
+    const T = TEACHER_HOME_ROUTE;
+    const L = LEARNER_HOME_ROUTE;
+    // Opened on, where the user belongs, what the router says, the step.
+    const cases: Array<[string | undefined, string, string | undefined, 'go' | 'wait' | 'done']> = [
+      // A teacher who opened one of their pages is never moved.
+      ['/teacher/scores/abc', T, '/', 'wait'],
+      ['/teacher/scores/abc', T, '/teacher/scores/abc', 'done'],
+      ['/teacher/nothing-here', T, '/', 'wait'],
+      ['/teacher/nothing-here', T, '/teacher/nothing-here', 'done'],
+      ['/teacher', T, '/', 'wait'],
+      ['/teacher', T, '/teacher', 'done'],
+      // A teacher who opened the sign-in or nothing is sent home.
+      ['/', T, '/', 'go'],
+      [undefined, T, undefined, 'go'],
+      ['/login', T, '/login', 'go'],
+      // A teacher on a learner's page: the router says '/' first, then the page.
+      ['/home/subjects', T, '/', 'go'],
+      ['/home/subjects', T, '/home/subjects', 'done'],
+      ['/teacher/learners', L, '/', 'go'],
+      ['/teacher/learners', L, '/teacher/learners', 'done'],
+      ['/login', L, '/login', 'go'],
+      ['/', L, '/home', 'done'],
+      // A web reload deep in the learner's pages.
+      ['/home/lessons/abc', L, '/home/lessons/abc', 'done'],
+    ];
+    for (const [openedOn, target, pathname, step] of cases) {
+      assert.equal(startStep(openedOn, target, pathname), step, `${openedOn} -> ${target} at ${pathname}`);
+    }
+  });
+
+  await check('start-up: one navigation at most, none for an opened teacher page, and the cover goes only when done', () => {
+    const React = require('react');
+    const { act, create } = require('react-test-renderer');
+    const useStartRoute = require('../hooks/useStartRoute').default;
+    const timers = new Map<number, [() => void, number]>();
+    let nextTimer = 0;
+    const real = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+    (globalThis as any).setTimeout = (fn: () => void, ms: number) => (timers.set(++nextTimer, [fn, ms]), nextTimer);
+    (globalThis as any).clearTimeout = (id: number) => timers.delete(id);
+    try {
+      const run = (openedOn: string, pendingStart: string | null) => {
+        const went: string[] = [];
+        let finished = 0;
+        const replace = (to: string) => went.push(to);
+        const finish = () => (finished += 1);
+        const Probe = (p: { pathname: string; isReady: boolean }) => {
+          useStartRoute({ ...p, openedOn, pendingStart, replace, finish });
+          return null;
+        };
+        let r: any;
+        const at = (pathname: string, isReady = true) =>
+          act(() => {
+            const el = React.createElement(Probe, { pathname, isReady });
+            if (r) r.update(el);
+            else r = create(el);
+          });
+        const seen = () => ({ went: [...went], finished, waiting: [...timers.values()].map(t => t[1]) });
+        const close = () => act(() => r.unmount());
+        return { at, seen, close };
+      };
+
+      const teacher = run('/teacher/scores/abc', TEACHER_HOME_ROUTE);
+      teacher.at('/', false);
+      assert.deepEqual(teacher.seen(), { went: [], finished: 0, waiting: [] }, 'not before start-up is over');
+      teacher.at('/');
+      assert.deepEqual(teacher.seen(), { went: [], finished: 0, waiting: [4000] }, 'waits for the opened page');
+      teacher.at('/teacher/scores/abc');
+      assert.deepEqual(teacher.seen(), { went: [], finished: 1, waiting: [] }, 'done');
+      teacher.close();
+
+      const learner = run('/login', LEARNER_HOME_ROUTE);
+      learner.at('/login');
+      assert.deepEqual(learner.seen(), { went: [LEARNER_HOME_ROUTE], finished: 0, waiting: [4000] });
+      learner.at('/');
+      assert.deepEqual(learner.seen().went, [LEARNER_HOME_ROUTE], 'only once');
+      learner.at('/home');
+      assert.deepEqual(learner.seen(), { went: [LEARNER_HOME_ROUTE], finished: 1, waiting: [] });
+      learner.close();
+
+      const stuck = run('/login', LEARNER_HOME_ROUTE);
+      stuck.at('/login');
+      [...timers.values()][0][0]();
+      assert.equal(stuck.seen().finished, 1, 'the cover goes in the end');
+      stuck.close();
+
+      const nobody = run('/login', null);
+      nobody.at('/login');
+      assert.deepEqual(nobody.seen(), { went: [], finished: 0, waiting: [] });
+      nobody.close();
+    } finally {
+      globalThis.setTimeout = real.set;
+      globalThis.clearTimeout = real.clear;
+    }
+  });
+
   await check('no token on a protected path needs login (a tab opened on /home, a late navigation after eviction)', () => {
-    for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher/dashboard']) {
+    for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher', '/teacher/learners', '/teacher/scores/abc']) {
       assert.equal(needsLogin({ accessToken: '', pathname: p }), true, p);
       assert.equal(needsLogin({ accessToken: null, pathname: p }), true, p);
       assert.equal(needsLogin({ accessToken: undefined, pathname: p }), true, p);
@@ -113,7 +229,7 @@ async function main() {
   });
 
   await check('a signed-in user never needs login, wherever they are', () => {
-    for (const p of ['/home', '/home/result', '/teacher/dashboard', '/login', '/']) {
+    for (const p of ['/home', '/home/result', '/teacher', '/login', '/']) {
       assert.equal(needsLogin({ accessToken: 't', pathname: p }), false, p);
     }
   });
