@@ -525,8 +525,10 @@ for (const look of ['kids', 'corporate'] as const) {
   check(`${look}: a page of two answers names the time of the kept one, the older of two`, () => {
     const made = (day: number, stale: boolean) =>
       answer({ data: { asof: `2026-12-${day}T09:00:00.000Z` }, stale });
-    const note = (overview: object, module: object) => {
-      const Both = () => h(P.SavedNote, { answer: useWithModule(overview, overview, module) });
+    // `page` says which of the two the page stands on: My class the overview,
+    // Scores the module.
+    const note = (overview: object, module: object, page = overview) => {
+      const Both = () => h(P.SavedNote, { answer: useWithModule(page, overview, module) });
       return all(render(h(Both))).find(t => t.startsWith('teacher.saved{')) ?? '';
     };
     assert.equal(note(made(24, false), made(22, false)), '');
@@ -534,6 +536,12 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.match(note(made(21, true), made(22, false)), /"date":"21 /);
     assert.match(note(made(23, true), made(19, true)), /"date":"19 /);
     assert.match(note(made(18, true), made(20, true)), /"date":"18 /);
+    const lessons = made(24, false);
+    assert.match(note(made(22, true), lessons, lessons), /"date":"22 /);
+    const old = made(17, true);
+    assert.match(note(made(23, true), old, old), /"date":"17 /);
+    const newer = made(23, true);
+    assert.match(note(made(16, true), newer, newer), /"date":"16 /);
   });
 
   check(`${look}: cannot be shown: Retry, and Back on a detail page; what is above stays`, () => {
