@@ -18,7 +18,9 @@ import { teacherChoiceSlice } from './slices/TeacherChoiceSlice';
 // The quiz cache and the list cache are deliberately NOT here: they are bulky,
 // so each is persisted under its own key (quizCachePersist.ts,
 // listCachePersist.ts) and can never grow or break the root blob that holds
-// the session and the unsent results.
+// the session and the unsent results. The teacher's answers (teacherPages)
+// have their own key too (teacherPagesPersist.ts): they hold learners' names
+// and are removed with the session.
 export const persistWhitelist: string[] = [
   authenticationSlice.name,
   selectionSlice.name,
@@ -31,6 +33,6 @@ export const persistWhitelist: string[] = [
   progressSlice.name,
   awardsSlice.name,
   certificatesSlice.name,
-  // Ids only. The answers (teacherPages) are deliberately not here.
+  // Ids only.
   teacherChoiceSlice.name,
 ];

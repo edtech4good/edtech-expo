@@ -28,9 +28,14 @@ export const setClock = (ms: number) => {
 
 /** What reaches the disk: everything redux-persist writes. */
 export const disk = new Map<string, string>();
+/** Every key written, in order; and the keys a full disk refuses to write. */
+export const writes: string[] = [];
+export const full = new Set<string>();
 const storage = {
   getItem: async (k: string) => disk.get(k) ?? null,
   setItem: async (k: string, v: string) => {
+    if (full.has(k)) throw new Error('the disk is full');
+    writes.push(k);
     disk.set(k, v);
   },
   removeItem: async (k: string) => {
@@ -48,11 +53,13 @@ export const app = {
 };
 
 const { buildRootReducer } = require('../../../../redux/rootPersist');
-export const store = configureStore({
-  reducer: buildRootReducer(storage),
-  middleware: get => get({ serializableCheck: false, immutableCheck: false }),
-});
-export const persistor = persistStore(store as any);
+const makeStore = () =>
+  configureStore({
+    reducer: buildRootReducer(storage),
+    middleware: get => get({ serializableCheck: false, immutableCheck: false }),
+  });
+export let store = makeStore();
+export let persistor = persistStore(store as any);
 
 // ---- the server stand-in ----------------------------------------------------
 export interface Served {
@@ -128,7 +135,9 @@ export const stubs: Record<string, unknown> = {
   '../api/ApiContext': { __esModule: true, useApi: () => api },
   '@/redux': {
     __esModule: true,
-    store,
+    get store() {
+      return store;
+    },
     useAppSelector: useSelector,
     useAppDispatch: useDispatch,
   },
@@ -151,6 +160,27 @@ export const signIn = (schooluserid: string) =>
     }),
   );
 export const signOut = () => store.dispatch(clearAllData());
+
+/** Wait for what redux-persist writes in its own time. */
+export const written = () => act(() => new Promise(r => setTimeout(r, 30)));
+
+/**
+ * The app closed and opened again: the pages go, and a new store reads what is
+ * on the disk. What the last one had queued is written first.
+ */
+export async function reboot() {
+  const { resetTeacherFlowForTest } = require('../../../../services/teacherFlow');
+  mounted.splice(0).forEach(m => m.unmount());
+  await persistor.flush();
+  resetTeacherFlowForTest();
+  store = makeStore();
+  persistor = persistStore(store as any);
+  await new Promise<void>(resolve => {
+    const look = () => persistor.getState().bootstrapped && resolve();
+    persistor.subscribe(look);
+    look();
+  });
+}
 
 /** A new start: signed out and in again, nothing kept, nothing asked. */
 export function restart(teacher = 'teacher-1') {

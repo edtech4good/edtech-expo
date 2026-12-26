@@ -25,9 +25,9 @@ import { teacherPagesSlice } from './slices/TeacherPagesSlice';
 import { teacherChoiceSlice } from './slices/TeacherChoiceSlice';
 
 /**
- * The root reducer. `quizCacheReducer`, `listCacheReducer` and `practiceCacheReducer` are the plain
- * slice reducers unless the store hands in ones wrapped to persist under their
- * own keys (rootPersist.ts).
+ * The root reducer. `quizCacheReducer`, `listCacheReducer`, `practiceCacheReducer`
+ * and `teacherPagesReducer` are the plain slice reducers unless the store hands
+ * in ones wrapped to persist under their own keys (rootPersist.ts).
  */
 export const buildReducers = (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -36,6 +36,8 @@ export const buildReducers = (
   listCacheReducer: Reducer<any, any> = listCacheSlice.reducer,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   practiceCacheReducer: Reducer<any, any> = practiceCacheSlice.reducer,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  teacherPagesReducer: Reducer<any, any> = teacherPagesSlice.reducer,
 ) =>
   combineReducers({
     [authenticationSlice.name]: authenticationSlice.reducer,
@@ -60,8 +62,8 @@ export const buildReducers = (
     [certificatesSlice.name]: certificatesSlice.reducer,
     // Not persisted (see AwardSheetSlice and persistWhitelist.ts).
     [awardSheetSlice.name]: awardSheetSlice.reducer,
-    // Not persisted: it holds learners' names (see TeacherPagesSlice).
-    [teacherPagesSlice.name]: teacherPagesSlice.reducer,
+    // Under its own key, never in the root blob: it holds learners' names.
+    [teacherPagesSlice.name]: teacherPagesReducer,
     [teacherChoiceSlice.name]: teacherChoiceSlice.reducer,
   });
 

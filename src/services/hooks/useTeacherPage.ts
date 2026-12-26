@@ -37,7 +37,10 @@ export interface TeacherAnswer<T> {
   loading: boolean;
   /** Something is shown, and it is being asked for again. */
   refreshing: boolean;
-  /** The last request failed; `data` is kept from before. */
+  /**
+   * `data` is from before and not confirmed since: the last request failed, or
+   * it was read from the device and no answer has arrived yet.
+   */
   stale: boolean;
   /**
    * Of a page made of two answers (screens/Teacher/useWithModule): the server's
@@ -62,10 +65,12 @@ const env: TeacherFetchEnv = {
 
 /**
  * One teacher page's answer, kept under `key` (redux/slices/TeacherPagesSlice,
- * `teacherKeys`). What is kept shows at once. It is asked for again when the
+ * `teacherKeys`). What is kept shows at once; what was read from the device at
+ * start-up is `stale` until it has been answered. It is asked for again when the
  * page is looked at again (it gets focus, or has it while the app or the
  * browser tab comes back to the front) and the answer is older than
- * TEACHER_FRESH_MS (or the last request failed), when the key changes, when
+ * TEACHER_FRESH_MS (or the last request failed, or it has not been answered
+ * since the app started), when the key changes, when
  * the connection comes back, and on `refresh()`. `key` null asks nothing.
  * `request` may change every render; the latest is used.
  */
@@ -100,7 +105,9 @@ export default function useTeacherPage<T extends { asof: string }>(
         const { failure, gone } = teacherStatus(id);
         const age = kept ? Date.now() - kept.savedAt : 0;
         // A negative age: the device's clock was set back.
-        if (!kept || failure || gone || age > TEACHER_FRESH_MS || age < 0) refresh();
+        if (!kept || kept.restored || failure || gone || age > TEACHER_FRESH_MS || age < 0) {
+          refresh();
+        }
       };
       if (changed) refresh();
       else askIfDue();
@@ -141,7 +148,7 @@ export default function useTeacherPage<T extends { asof: string }>(
     now,
     loading: !!key && !data && !unavailable,
     refreshing: !!data && status.asking,
-    stale: !!data && !!status.failure,
+    stale: !!data && (!!status.failure || !!entry?.restored),
     unavailable,
     gone: !data && status.gone,
     refresh,

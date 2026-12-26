@@ -1,6 +1,7 @@
 /**
  * What is kept of the teacher's answers and choices: whose it is, how much of
- * it, what sign-out does, and what reaches the disk.
+ * it, what sign-out does, and what reaches the root blob. What reaches the
+ * device under the answers' own key is in kept.ts.
  */
 import assert from 'node:assert/strict';
 import { check, main } from './support/checks';
@@ -91,7 +92,7 @@ main(async () => {
     assert.deepEqual(getTeacherChoice(state()), { classId: null, levelId: null, sort: 'name' });
   });
 
-  await check('the choices are persisted, the answers are not', async () => {
+  await check('the choices are in the root blob; no name and no answer is', async () => {
     restart();
     assert.ok(persistWhitelist.includes('teacherChoice'));
     assert.ok(!persistWhitelist.includes('teacherPages'));
@@ -103,11 +104,10 @@ main(async () => {
     store.dispatch(Choice.chooseClass('s2'));
     await persistor.flush();
     await settle();
-    const written = [...disk.values()].join('\n');
-    assert.ok(written.includes('s2'), 'the chosen class is written');
-    assert.ok(!written.includes(overview.learners[0].firstname), 'no learner name is written');
-    assert.ok(!written.includes(overview.learners[0].username), 'no username is written');
-    assert.ok(!written.includes('teacherPages'));
-    assert.ok([...disk.keys()].every(k => !/teacher/i.test(k)), 'no storage key of its own');
+    const root = disk.get('persist:root') as string;
+    assert.ok(root.includes('s2'), 'the chosen class is written');
+    assert.ok(!root.includes(overview.learners[0].firstname), 'no learner name is written there');
+    assert.ok(!root.includes(overview.learners[0].username), 'no username is written there');
+    assert.ok(!root.includes('teacherPages'));
   });
 });
