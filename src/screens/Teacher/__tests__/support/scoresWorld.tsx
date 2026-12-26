@@ -51,6 +51,8 @@ export const shell = { wide: false };
 export const route = { params: {} as Record<string, string> };
 /** Where the router was told to go, and the titles the page set. */
 export const went: string[] = [];
+/** How many pages the teacher's navigator has been through. */
+export const navigated = { pages: 1 };
 export const titles: string[] = [];
 /** The props of what was given the keyboard focus, in order. */
 export const focused: Array<Record<string, unknown>> = [];
@@ -60,7 +62,7 @@ const Module = require('node:module');
 const load = Module._load;
 const navigation = {
   setOptions: (options: { title?: string }) => options.title && titles.push(options.title),
-  getState: () => ({ history: [{ type: 'route' }] }),
+  getState: () => ({ history: Array(navigated.pages).fill({ type: 'route' }) }),
   goBack: () => went.push('back'),
 };
 Module._load = function (request: string, ...rest: unknown[]) {
@@ -123,6 +125,7 @@ export function begin(look: Look = 'kids', language: 'en' | 'km' = 'en') {
   went.length = 0;
   titles.length = 0;
   focused.length = 0;
+  navigated.pages = 1;
 }
 
 const mounted: TestRenderer.ReactTestRenderer[] = [];
@@ -153,8 +156,15 @@ export async function open(element: () => React.ReactElement) {
     assert.ok(found.length > 0, `nothing at ${testID}`);
     return found[0];
   };
+  /** The styles of the text that says exactly this, as one object. */
+  const style = (text: string): Record<string, unknown> => {
+    const found = all(p => p.style !== undefined).find(n => n.children[0] === text);
+    assert.ok(found, `no text ${text}`);
+    return Object.assign({}, ...[found!.props.style].flat(9).filter(Boolean));
+  };
   return {
     r,
+    style,
     all,
     has,
     host,

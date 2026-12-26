@@ -34,7 +34,6 @@ export default function Words({
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
   header?: boolean;
-  testID?: string;
 }): ReactNode {
   const { text, theme } = usePageText(scriptLanguage(children) ?? language);
   const tint =

@@ -5,6 +5,12 @@
  */
 import {
   act,
+  TeacherChoiceActions,
+  store,
+  C2,
+  C1,
+  navigated,
+  shell,
   assert,
   begin,
   check,
@@ -119,6 +125,115 @@ main(async () => {
       assert.deepEqual(went, ['/teacher/learners/b']);
     });
   }
+
+  await check('what the rows show: percent, tries, tag; a question its own count', async () => {
+    begin();
+    serveClass([module_('lv1', 1)]);
+    const asked = question(7, 1, 3);
+    serve(paths.lesson('ls7'), ok(quizAnswer([standing({ tried: 4, passed: 3, average: 80, results: RESULTS, questions: [asked] })], LEARNERS)));
+    route.params = { lessonid: 'ls7' };
+    const p = await lessonPage();
+    const shows = (testID: string, ...words: string[]) => {
+      const texts = p.textsIn(testID);
+      for (const word of words) assert.ok(texts.includes(word), `${testID} ${word}: ${texts.join(' | ')}`);
+    };
+    // Not passed never shows the pass mark.
+    shows('quiz-learner-b', 'Boran', '3 tries', '79%', 'Not yet');
+    shows('quiz-learner-d', 'ដារា', '1 try', '100%', 'Passed');
+    shows('quiz-learner-c', 'c.k', 'No result', 'Not tried');
+    assert.ok(!p.textsIn('quiz-learner-c').some(text => text.endsWith('%')));
+    // The question's own count, not the quiz's four tries.
+    shows('quiz-question-7', 'Question 7', '1 of 3 right', 'Heading 7?');
+  });
+
+  await check('rows of learners have no arrow', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.equal(p.host('quiz-learner-a').findAll(n => n.props.name === 'chevron-right').length, 0);
+  });
+
+  await check('a result of 0% comes before those who have not tried', async () => {
+    begin();
+    serveLesson([standing({ tried: 1, results: [result('f', 0, false)] })]);
+    const p = await lessonPage();
+    assert.equal(p.ids('quiz-learner-')[0], 'quiz-learner-f');
+  });
+
+  await check('a question is cut after two lines, and the name of the lesson is a heading', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.equal(String(p.style('Heading 4?').WebkitLineClamp), '2');
+    assert.ok(p.all(x => x.role === 'heading').length > 0);
+    assert.ok(
+      p.all(x => x.role === 'heading').some(n => n.children.includes('Adding to ten')),
+      'the lesson is a heading',
+    );
+  });
+
+  await check('exactly five questions: all shown, no "Show all"', async () => {
+    begin();
+    const five = Array.from({ length: 5 }, (_, i) => question(i + 1, 1, 4));
+    serveLesson([standing({ tried: 4, results: RESULTS, questions: five })]);
+    const p = await lessonPage();
+    assert.equal(p.ids('quiz-question-').length, 5);
+    assert.equal(p.has('quiz-questions-all'), false);
+  });
+
+  await check('a wide window has the learners beside the questions, a phone under each other', async () => {
+    for (const wide of [true, false]) {
+      begin();
+      serveLesson();
+      shell.wide = wide;
+      const p = await lessonPage();
+      let parent = p.host('quiz-learners').parent!;
+      while (typeof parent.type !== 'string') parent = parent.parent!;
+      const around = Object.assign({}, ...[parent.props.style].flat(9).filter(Boolean));
+      assert.equal(around.flexDirection === 'row', wide);
+      assert.equal(parent.findAll(n => n.props['data-testid'] === 'quiz-questions').length, 1);
+    }
+  });
+
+  await check('another class starts anew, also when its answer is already kept', async () => {
+    begin();
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    const same = [standing({ tried: 4, results: RESULTS, questions: many })];
+    serveLesson(same);
+    serveClass([module_('lv1', 1)], C2);
+    serve(paths.lesson('ls7', C2), ok(quizAnswer(same, LEARNERS)));
+    const p = await lessonPage();
+    const choose = async (id: string) => {
+      await act(async () => {
+        store.dispatch(TeacherChoiceActions.chooseClass(id));
+      });
+      await p.rerender();
+    };
+    await choose(C2);
+    await p.press('quiz-filter-passed');
+    await p.press('quiz-questions-all');
+    await choose(C1);
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-question-').length, 5);
+  });
+
+  await check('Back on a page that cannot be shown goes where the teacher came from', async () => {
+    begin();
+    serveLesson();
+    serve(paths.lesson('ls7'), { status: 404, body: { error: true } });
+    navigated.pages = 2;
+    const p = await lessonPage();
+    await p.press('teacher-unavailable-back');
+    assert.deepEqual(went, ['back']);
+  });
+
+  await check('no classes: said on a quiz page too', async () => {
+    begin();
+    serve(paths.classes, ok(answers.classes([])));
+    route.params = { lessonid: 'ls7' };
+    const p = await lessonPage();
+    assert.ok(p.texts().includes('There are no classes yet. An admin adds them.'));
+  });
 
   await check('two learners with one first name are told apart, seen and spoken, whatever is filtered', async () => {
     begin();
@@ -291,6 +406,13 @@ main(async () => {
     }
   });
 
+  await check('of every kind with blanks the sentence is shown, not the heading', () => {
+    for (const templatetypeid of [8, 21, 23]) {
+      const asked = question(1, 0, 1, { templatetypeid, questiontext: 'Two is -----' }).question;
+      assert.equal(questionWords(asked, 'en').text, 'Two is _____', String(templatetypeid));
+    }
+  });
+
   await check('a sentence with blanks: shown with short lines, spoken as pauses, never translated', async () => {
     for (const language of ['en', 'km'] as const) {
       begin('corporate', language);
@@ -399,17 +521,10 @@ main(async () => {
     const khmer = question(1, 1, 4, { questionheading: { headingtext: 'តើប៉ុន្មាន?' } });
     serveLesson([standing({ tried: 4, results: RESULTS, questions: [khmer, question(2, 1, 4)] })]);
     const p = await lessonPage();
-    const style = (text: string) =>
-      Object.assign(
-        {},
-        ...[p.all(x => x.style !== undefined).find(n => n.children[0] === text)!.props.style]
-          .flat(9)
-          .filter(Boolean),
-      );
-    const cut = style('តើប៉ុន្មាន?');
+    const cut = p.style('តើប៉ុន្មាន?');
     assert.ok(parseFloat(cut.paddingBottom) > 0, JSON.stringify(cut));
     assert.equal(parseFloat(cut.marginBottom), -parseFloat(cut.paddingBottom));
-    assert.ok(!style('Heading 2?').paddingBottom);
+    assert.ok(!p.style('Heading 2?').paddingBottom);
   });
 
   await check("a quiz's name in the other script is set in that script's font", async () => {

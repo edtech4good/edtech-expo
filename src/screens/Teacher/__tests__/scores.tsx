@@ -100,6 +100,48 @@ main(async () => {
     });
   }
 
+  await check('each quiz of a lesson shows its own name and numbers', async () => {
+    begin();
+    serveAll();
+    const p = await page();
+    const shown = p.textsIn('scores-lesson-ls2');
+    const at = (text: string) => shown.indexOf(text);
+    assert.ok(at('Quiz a') >= 0, shown.join(' | '));
+    assert.equal(shown[at('Quiz a') + 1], '15 of 24 passed · average 79%');
+    assert.equal(shown[at('Quiz b') + 1], '3 of 24 passed · average 40%');
+  });
+
+  await check("a quiz's name in a row is in the interface's language", async () => {
+    begin('kids', 'km');
+    serveClass(MODULES);
+    const two = lesson(2, 'Two quizzes', [
+      quiz('a', { translations: { km: { lessonquizname: 'សំណួរទីមួយ' } } }),
+      quiz('b'),
+    ]);
+    serve(paths.module('lv2'), ok(moduleAnswer([two])));
+    const p = await page();
+    assert.ok(p.textsIn('scores-lesson-ls2').includes('សំណួរទីមួយ'));
+  });
+
+  await check('a module that is gone renews the list of modules', async () => {
+    begin();
+    serveClass(MODULES);
+    serve(paths.module('lv2'), { status: 404, body: { error: true } });
+    await page();
+    assert.equal(server.requests.filter(path => path === paths.overview()).length, 2);
+  });
+
+  await check('asking again asks for the modules too', async () => {
+    begin();
+    serveAll();
+    const p = await page();
+    assert.equal(server.requests.filter(path => path === paths.overview()).length, 1);
+    serveClass([module_('lv2', 10, 'Adding, renamed')]);
+    await p.press('teacher-refresh');
+    assert.equal(server.requests.filter(path => path === paths.overview()).length, 2);
+    assert.ok(p.texts().includes('Adding, renamed'));
+  });
+
   await check('no module quiz, no row for it', async () => {
     begin();
     serveAll(null);
@@ -177,6 +219,7 @@ main(async () => {
     serve(paths.module('lv2'), { status: 500 });
     await p.press('teacher-refresh');
     assert.ok(p.has('teacher-saved-note'));
+    assert.match(p.textsIn('teacher-saved-note')[0], /^Showing what was saved on .+, \d\d:\d\d$/);
     assert.ok(p.texts().includes('Two quizzes'));
   });
 
