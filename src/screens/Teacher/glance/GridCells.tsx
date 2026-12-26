@@ -1,0 +1,332 @@
+import { MaterialIcons } from '@expo/vector-icons';
+import { memo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, Text, View, ViewStyle } from 'react-native';
+import { useTheme } from 'styled-components/native';
+
+import { cardLabel } from '@/components/cardLabel';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
+import usePageText from '@/components/ui/usePageText';
+import type { TeacherPerson } from '@/models';
+import { useDesign } from '@/services';
+
+import { scriptLanguage, shownName } from '../logic/people';
+import { useTextSize } from '../parts/sizes';
+import Spoken from '../parts/Spoken';
+import Words from '../scores/Words';
+import { NAME_WIDTH, type GridCell } from './gridLogic';
+
+/** A role React Native's types do not list; a browser reads it. */
+export const role = (name: string) => ({ role: name }) as object;
+
+export interface ColumnHead {
+  key: string;
+  /** "Lesson 3", or "Module quiz". */
+  label: string;
+  /** The lesson's name; the module quiz has none. */
+  name?: { text: string; language: string };
+}
+
+/** The ground of the last row. */
+export function useFootGround(): string {
+  const theme = useTheme();
+  const { isCorporate } = useDesign();
+  return isCorporate ? theme.colors.surfaceVariant : theme.colors.background;
+}
+
+const line = (color: string) => ({ borderTopWidth: 1, borderTopColor: color });
+
+/** The words above the names. */
+export function LearnerHead({ height, style }: { height: number; style?: ViewStyle }) {
+  const { t } = useTranslation();
+  const size = useTextSize(13);
+  const theme = useTheme();
+  return (
+    <View
+      {...role('columnheader')}
+      style={[
+        {
+          width: NAME_WIDTH,
+          height,
+          justifyContent: 'flex-end',
+          paddingHorizontal: 14,
+          paddingBottom: 7,
+          backgroundColor: theme.colors.surface,
+        },
+        style,
+      ]}>
+      <Words size={size} line={18} weight="semi" color="soft">
+        {t('teacher.grid.learner')}
+      </Words>
+    </View>
+  );
+}
+
+export const HeadCell = memo(function HeadCell({
+  column,
+  width,
+  height,
+  onPress,
+}: {
+  column: ColumnHead;
+  width: number;
+  height: number;
+  onPress: (key: string) => void;
+}) {
+  const size = useTextSize(13);
+  return (
+    <View {...role('columnheader')} style={{ width, height }}>
+      <Pressable
+        testID={`glance-head-${column.key}`}
+        accessibilityRole="button"
+        accessibilityLabel={cardLabel(column.label, column.name?.text)}
+        onPress={() => onPress(column.key)}
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingHorizontal: 4,
+          paddingBottom: 7,
+        }}>
+        <Words
+          size={size}
+          line={18}
+          weight="semi"
+          color="soft"
+          numberOfLines={column.name ? 1 : 2}
+          style={{ textAlign: 'center' }}>
+          {column.label}
+        </Words>
+        {!!column.name && (
+          <Words
+            size={size}
+            line={18}
+            weight="semi"
+            color="soft"
+            language={column.name.language}
+            numberOfLines={2}
+            style={{ textAlign: 'center' }}>
+            {column.name.text}
+          </Words>
+        )}
+      </Pressable>
+    </View>
+  );
+});
+
+export const NameCell = memo(function NameCell({
+  learner,
+  height,
+  onOpen,
+  style,
+}: {
+  learner: TeacherPerson;
+  height: number;
+  onOpen: (studentid: string) => void;
+  style?: ViewStyle;
+}) {
+  const theme = useTheme();
+  const size = useTextSize(13);
+  const { name } = shownName(learner);
+  const { text } = usePageText(scriptLanguage(name));
+  return (
+    <View
+      {...role('rowheader')}
+      style={[
+        {
+          width: NAME_WIDTH,
+          height,
+          backgroundColor: theme.colors.surface,
+          ...line(theme.colors.divider),
+        },
+        style,
+      ]}>
+      <Pressable
+        testID={`glance-name-${learner.studentid}`}
+        accessibilityRole="button"
+        accessibilityLabel={name}
+        onPress={() => onOpen(learner.studentid)}
+        style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 14 }}>
+        <Text numberOfLines={2} style={text('body', 'bold', size, theme.colors.onBackground, 18)}>
+          {name}
+        </Text>
+      </Pressable>
+    </View>
+  );
+});
+
+/** One learner on one column: a check, the best try, "1 of 2" or a dash. */
+function Mark({ cell }: { cell: GridCell }) {
+  const { t } = useTranslation();
+  const { text, theme } = usePageText();
+  const size = useTextSize(13);
+  if (cell.kind === 'notTried') {
+    return (
+      <Text style={text('body', 'semi', size, theme.colors.onSurfaceVariant, 18)}>–</Text>
+    );
+  }
+  const passed = cell.kind === 'passed';
+  return (
+    <View
+      style={{
+        minWidth: 64,
+        maxWidth: '100%',
+        minHeight: 32,
+        paddingHorizontal: 6,
+        borderRadius: 7,
+        alignItems: 'center',
+        justifyContent: 'center',
+        // The colour at 18%, under its own text colour.
+        backgroundColor: `${passed ? theme.colors.success : theme.colors.warning}2E`,
+      }}>
+      {passed ? (
+        <MaterialIcons
+          {...HIDE_FROM_SCREEN_READERS}
+          name="check"
+          size={18}
+          color={theme.colors.successText}
+        />
+      ) : (
+        <Text
+          numberOfLines={2}
+          style={[
+            text('body', 'semi', size, theme.colors.warningText, 18),
+            { textAlign: 'center' },
+          ]}>
+          {cell.kind === 'tried'
+            ? `${cell.percent}%`
+            : t('teacher.grid.of', { passed: cell.passed, total: cell.total })}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function useCellSentence() {
+  const { t } = useTranslation();
+  return (name: string, column: string, cell: GridCell) =>
+    t('teacher.grid.cell', {
+      name,
+      lesson: column,
+      result:
+        cell.kind === 'passed'
+          ? t('teacher.passed')
+          : cell.kind === 'tried'
+            ? t('teacher.grid.cellBest', { best: cell.percent })
+            : cell.kind === 'part'
+              ? t('teacher.grid.of', { passed: cell.passed, total: cell.total })
+              : t('teacher.notTried'),
+    });
+}
+
+const centred = { alignItems: 'center', justifyContent: 'center', flex: 1 } as const;
+
+/** A learner's cells, one for each column. */
+export const CellRow = memo(function CellRow({
+  learner,
+  columns,
+  cells,
+  width,
+  height,
+}: {
+  learner: TeacherPerson;
+  columns: readonly ColumnHead[];
+  cells: readonly GridCell[];
+  width: number;
+  height: number;
+}) {
+  const sentence = useCellSentence();
+  const { name } = shownName(learner);
+  return (
+    <>
+      {columns.map((column, index) => (
+        <View key={column.key} {...role('cell')} style={{ width, height }}>
+          <Spoken
+            testID={`glance-cell-${learner.studentid}-${column.key}`}
+            sentence={sentence(name, column.label, cells[index])}
+            style={[centred, { height }]}>
+            <Mark cell={cells[index]} />
+          </Spoken>
+        </View>
+      ))}
+    </>
+  );
+});
+
+/** "Passed", under the names. */
+export function PassedHead({ height, style }: { height: number; style?: ViewStyle }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const ground = useFootGround();
+  const size = useTextSize(13);
+  return (
+    <View
+      {...role('rowheader')}
+      style={[
+        {
+          width: NAME_WIDTH,
+          height,
+          justifyContent: 'center',
+          paddingHorizontal: 14,
+          backgroundColor: ground,
+          ...line(theme.colors.divider),
+        },
+        style,
+      ]}>
+      <Words size={size} line={18} weight="semi" numberOfLines={2}>
+        {t('teacher.passed')}
+      </Words>
+    </View>
+  );
+}
+
+/** How many passed, for each column. */
+export function PassedRow({
+  columns,
+  counts,
+  total,
+  width,
+  height,
+}: {
+  columns: readonly ColumnHead[];
+  counts: readonly number[];
+  total: number;
+  width: number;
+  height: number;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const ground = useFootGround();
+  const size = useTextSize(13);
+  return (
+    <>
+      {columns.map((column, index) => {
+        const of = t('teacher.grid.of', { passed: counts[index], total });
+        return (
+          <View
+            key={column.key}
+            {...role('cell')}
+            style={{ width, height, backgroundColor: ground, ...line(theme.colors.divider) }}>
+            <Spoken
+              testID={`glance-passed-${column.key}`}
+              sentence={t('teacher.grid.cell', {
+                name: t('teacher.passed'),
+                lesson: column.label,
+                result: of,
+              })}
+              style={[centred, { paddingHorizontal: 4 }]}>
+              <Words
+                size={size}
+                line={18}
+                weight="semi"
+                numberOfLines={2}
+                style={{ textAlign: 'center' }}>
+                {of}
+              </Words>
+            </Spoken>
+          </View>
+        );
+      })}
+    </>
+  );
+}

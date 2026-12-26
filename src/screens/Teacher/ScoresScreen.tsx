@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -15,6 +14,7 @@ import NoClasses from './scores/NoClasses';
 import ScoreRows from './scores/ScoreRows';
 import { ScoresSkeleton } from './scores/Skeletons';
 import Words from './scores/Words';
+import useWithModule from './useWithModule';
 
 /** Which lessons of a module are hard for the class. */
 export default function ScoresScreen() {
@@ -27,26 +27,10 @@ export default function ScoresScreen() {
   const module = choice.current;
   const lessons = useTeacherModule(module?.levelid);
 
-  // A module that is gone leaves the list of modules too.
-  const { refresh: refreshOverview } = overview;
-  const { refresh: refreshLessons, gone } = lessons;
-  useEffect(() => {
-    if (gone) refreshOverview();
-  }, [gone, refreshOverview]);
-  const refresh = useCallback(async () => {
-    await Promise.all([refreshOverview(), refreshLessons()]);
-  }, [refreshOverview, refreshLessons]);
-
   // With a module, the page stands or falls with its lessons; the class's
   // modules stay above them, so that another can be chosen.
   const shown: TeacherAnswer<{ asof: string }> = module ? lessons : overview;
-  const kept = shown.stale ? shown : overview.stale ? overview : null;
-  const page: TeacherAnswer<{ asof: string }> = {
-    ...shown,
-    refresh,
-    stale: !!shown.data && !!kept,
-    savedAt: (kept ?? shown).savedAt,
-  };
+  const page = useWithModule(shown, overview, lessons);
 
   return (
     <TeacherPage

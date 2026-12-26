@@ -53,6 +53,19 @@ services.useTeacherClass = () => ({
   },
 });
 services.useTeacherOverview = () => world.overview;
+// The module's table has tests of its own (glance.tsx): here it stays loading.
+services.useTeacherModuleChoice = (modules?: Array<{ levelid: string }>) => ({
+  current: modules?.[0],
+  choose: () => undefined,
+});
+services.useTeacherModule = () => ({
+  now: new Date(ASOF),
+  loading: true,
+  stale: false,
+  unavailable: null,
+  gone: false,
+  refresh: async () => undefined,
+});
 
 extra['react-i18next'] = { __esModule: true, useTranslation: () => ({ t }) };
 extra['expo-router'] = {

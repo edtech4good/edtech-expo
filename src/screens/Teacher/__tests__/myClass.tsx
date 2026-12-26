@@ -110,25 +110,30 @@ for (const look of ['kids', 'corporate'] as const) {
 
   check(`${look}: the stuck come first, then the inactive, then the others; first reason only`, () => {
     start(look);
-    world.wide = true;
     overview({ learners: 8 }, EIGHT);
-    const page = show(Screen);
+    let page = show(Screen);
     const rows = page.rows('teacher-look-');
-    assert.deepEqual(lookNames(rows), ORDER);
+    assert.deepEqual(lookNames(rows), ORDER.slice(0, 3));
     assert.equal(rows[2], 'Cara, Tried the Lesson 7 quiz 3 times, best 60%');
-    assert.equal(rows[3], 'Elle, Nothing for 40 days');
-    assert.equal(rows[5], 'Anna, Has not started');
+    page.close();
+
+    overview({ learners: 2 }, [EIGHT[0], EIGHT[4]]);
+    page = show(Screen);
+    assert.deepEqual(page.rows('teacher-look-'), [
+      'Elle, Nothing for 40 days',
+      'Anna, Has not started',
+    ]);
     page.close();
   });
 }
 
-check('a wide window lists no more than eight', () => {
+check('a wide window lists three beside the table, with "See all"', () => {
   start();
   world.wide = true;
-  overview({ learners: 9 }, [...EIGHT, learner('Iris', { reasons: [notStarted] })]);
+  overview({ learners: 8 }, EIGHT);
   const page = show(Screen);
-  assert.equal(page.rows('teacher-look-').length, 8);
-  assert.ok(page.texts().includes('See all 9'));
+  assert.equal(page.rows('teacher-look-').length, 3);
+  assert.ok(page.texts().includes('See all 8'));
   page.close();
 });
 
