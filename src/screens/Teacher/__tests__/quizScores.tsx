@@ -631,6 +631,27 @@ main(async () => {
     assert.equal(p.has('quiz-filter-all'), false);
   });
 
+  await check('the preview button stands as far off without a quiz as with one', async () => {
+    /** The gap of the nearest box around the button that has one. */
+    const above = (p: Awaited<ReturnType<typeof lessonPage>>) => {
+      let at = p.r.root.findAll(n => n.props.testID === 'quiz-preview' && typeof n.props.onPress === 'function', { deep: false })[0].parent;
+      while (at) {
+        const style = Object.assign({}, ...[at.props.style].flat(9).filter(Boolean));
+        if (typeof at.type === 'string' && style.gap !== undefined) return parseFloat(String(style.gap));
+        at = at.parent;
+      }
+      return undefined;
+    };
+    for (const [wide, gap] of [[false, 14], [true, 18]] as const) {
+      for (const quizzes of [[], [standing()]]) {
+        begin();
+        shell.wide = wide;
+        serveLesson(quizzes);
+        assert.equal(above(await lessonPage()), gap, `${wide ? 'wide' : 'phone'}, ${quizzes.length} quizzes`);
+      }
+    }
+  });
+
   await check('Khmer: the app\'s own words, and names and questions in their translation', async () => {
     begin('kids', 'km');
     const asked = question(4, 1, 4, { translations: { km: { headingtext: 'តើប៉ុន្មាន?' } } });

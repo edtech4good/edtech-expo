@@ -339,16 +339,19 @@ export default function QuizView({
   // A lesson can have no quiz.
   if (!quiz) {
     const name = contentName(answer.lesson ?? answer.level, answer.lesson ? 'lessonname' : 'levelname');
+    // The button is the page's own piece, as far off as with a quiz.
     return (
-      <View style={{ gap: 6 }}>
-        <Words header role="display" weight="bold" size={18} line={23} language={name.language}>
-          {name.text}
-        </Words>
-        <Words size={15} line={21} color="soft">
-          {t('teacher.scores.noQuiz')}
-        </Words>
+      <>
+        <View style={{ gap: 6 }}>
+          <Words header role="display" weight="bold" size={18} line={23} language={name.language}>
+            {name.text}
+          </Words>
+          <Words size={15} line={21} color="soft">
+            {t('teacher.scores.noQuiz')}
+          </Words>
+        </View>
         {preview}
-      </View>
+      </>
     );
   }
 

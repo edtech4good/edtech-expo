@@ -60,6 +60,13 @@ stand['@/screens'] = {
   QuizScoresScreen: real('../../../screens/Teacher/QuizScoresScreen'),
 };
 
+/** The space the phone keeps for its own bar at the top. */
+const phone = { top: 0 };
+stand['react-native-safe-area-context'] = {
+  __esModule: true,
+  useSafeAreaInsets: () => ({ top: phone.top, bottom: 0, left: 0, right: 0 }),
+};
+
 /** The message of a page that cannot be shown, which a test can make fail. */
 const message = { fails: false, failsLater: false, tries: 0 };
 const RealMessage = real('../ContentUnavailable');
@@ -759,6 +766,55 @@ main(async () => {
       while (node && node.type !== ScrollView) node = node.parent;
       assert.ok(node, page.name);
       act(() => p.r.unmount());
+    }
+  });
+
+  // The three kinds of page the boundary stands around.
+  const AROUND = [
+    ['a page of the menu', { section: 'scores' }],
+    ['a detail page', { parent: '/teacher/scores' }],
+    ['a whole page', { parent: '/teacher/scores', wholePage: true }],
+  ] as const;
+
+  /** The boundary around a page that throws while `broken` says so. */
+  const around = async (props: object, broken: { is: boolean }, shown: { is: boolean }) => {
+    const Boundary = require('../TeacherPageBoundary').default;
+    const Inside = () => {
+      if (broken.is) throw new Error('the page cannot be drawn');
+      return h('div', { 'data-testid': 'inside' });
+    };
+    return open(() =>
+      h(Focus.Provider, { value: shown.is }, h(Boundary, props, h(Inside))),
+    );
+  };
+
+  await one('a whole page is not tried once more by itself when it gets the focus', async () => {
+    for (const [name, props] of AROUND) {
+      start();
+      const [broken, shown] = [{ is: true }, { is: false }];
+      const p = await around(props, broken, shown);
+      assert.ok(p.has(unavailable), name);
+      broken.is = false;
+      shown.is = true;
+      await p.rerender();
+      const whole = 'wholePage' in props;
+      assert.deepEqual([p.has('inside'), p.has(unavailable)], [!whole, whole], name);
+      act(() => p.r.unmount());
+    }
+  });
+
+  await one('only a whole page leaves the phone’s own bar free above its message', async () => {
+    for (const [name, props] of AROUND) {
+      start();
+      phone.top = 24;
+      const p = await around(props, { is: true }, { is: true });
+      assert.ok(p.has(unavailable), name);
+      const free = p.all(
+        x => parseFloat(String(Object.assign({}, ...[x.style].flat(9).filter(Boolean)).paddingTop)) === 24,
+      );
+      assert.equal(free.length, 'wholePage' in props ? 1 : 0, name);
+      act(() => p.r.unmount());
+      phone.top = 0;
     }
   });
 

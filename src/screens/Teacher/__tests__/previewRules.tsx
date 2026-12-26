@@ -160,6 +160,18 @@ main(async () => {
     assert.deepEqual([left, redirects(page)], [['left'], []]);
   });
 
+  await check('a result with no right answer is still a result: its page is drawn', async () => {
+    for (const params of [{ lessonid: 'ls1' }, { kind: 'level', levelid: 'L1' }] as Record<string, string>[]) {
+      begin('teacher');
+      left.length = 0;
+      nav.params = params;
+      store.dispatch(slices.ResultActions.updateResult({ score: 0, maxScore: 3, percentage: 0, hasPassed: false }));
+      const page = await open(inPreview(PreviewResult));
+      assert.equal(page.r.root.findAll((n: any) => typeof n.type !== 'string' && n.type === ResultScreen).length, 1);
+      assert.deepEqual([left, redirects(page), nav.went], [[], [], []]);
+    }
+  });
+
   await check('a module quiz\'s result without history leaves the preview', async () => {
     begin('teacher');
     nav.canGoBack = false;
@@ -273,6 +285,11 @@ main(async () => {
           assert.ok(a.headerStyle.backgroundColor, `${platform} ${name}`);
           assert.deepEqual(a.headerTitleStyle, b.headerTitleStyle);
           assert.deepEqual(a.headerStyle, b.headerStyle);
+        }
+        // The quiz's right side is its own, empty until the page sets its counter.
+        for (const quiz of [options(home, 'quizzes/[id]'), options(preview, 'quiz')]) {
+          assert.equal(typeof quiz.headerRight, 'function', platform);
+          assert.equal(quiz.headerRight(), undefined, platform);
         }
       }
     } finally {
