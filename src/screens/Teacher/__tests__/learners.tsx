@@ -1,0 +1,228 @@
+/**
+ * Learners: the four orders and the line that names them, the search, what a
+ * row says, the field staying the same one while the list changes, a new class,
+ * a long list and the empty one, in both designs.
+ */
+import { act, answered, assert, h, show, start, t, world } from './support/pageWorld';
+import { check, done } from '../../../components/ui/__tests__/a11yHarness';
+import type { TeacherOverviewLearner } from '../../../models/Teacher';
+import { showEverybody } from '../learners/showEverybody';
+import { answers, ASOF } from './support/answers';
+import { inactive, learner, notStarted, stuck } from './support/learners';
+
+const Screen = require('../LearnersScreen').default;
+
+const daysAgo = (days: number) => new Date(Date.parse(ASOF) - days * 86_400_000).toISOString();
+
+const CLASS = [
+  learner('', { studentid: 'id-new', username: 'mock.new', lessonsCompleted: 2 }),
+  learner('Anna', { lessonsCompleted: 3, lastactive: daysAgo(1) }),
+  learner('Bela', {
+    lessonsCompleted: 2,
+    lastactive: daysAgo(9),
+    reasons: [inactive(9)],
+  }),
+  learner('Cara', { lessonsCompleted: 0, lessonsTotal: 0, lastactive: null }),
+  learner('Dina', { lessonsCompleted: 4, reasons: [stuck(3), notStarted] }),
+  learner('សុខា', { username: 'sokha.m', lessonsCompleted: 0, lastactive: null, reasons: [notStarted] }),
+];
+
+function overview(learners: TeacherOverviewLearner[]) {
+  const data = answers.overview();
+  data.learners = learners;
+  data.totals.learners = learners.length;
+  world.overview = answered(data);
+}
+
+const PREFIX = 'teacher-learner-';
+const names = (rows: string[]) => rows.map(r => r.split(',')[0]);
+
+const ORDERS: Array<[string, string | null, string[]]> = [
+  ['name', null, ['mock.new', 'Anna', 'Bela', 'Cara', 'Dina', 'សុខា']],
+  ['look', 'teacher.sort.lookFirst', ['Dina', 'Bela', 'សុខា', 'mock.new', 'Anna', 'Cara']],
+  ['progress', 'teacher.sort.fewestFirst', ['សុខា', 'mock.new', 'Bela', 'Anna', 'Dina', 'Cara']],
+  ['active', 'teacher.sort.longestFirst', ['Cara', 'សុខា', 'Bela', 'Anna', 'mock.new', 'Dina']],
+];
+
+for (const look of ['kids', 'corporate'] as const) {
+  check(`${look}: each order, and the line that names it`, () => {
+    start(look);
+    overview(CLASS);
+    const page = show(Screen);
+    for (const [id, key, order] of ORDERS) {
+      page.press(`teacher-sort-${id}`);
+      assert.equal(world.sort, id);
+      assert.deepEqual(names(page.rows(PREFIX)), order, id);
+      assert.equal(
+        page.text('teacher-learners-count'),
+        key ? `6 learners · ${t(key)}` : '6 learners',
+      );
+    }
+    page.close();
+  });
+
+  check(`${look}: a row is one sentence; why is said only when sorted by it`, () => {
+    start(look);
+    overview(CLASS);
+    const page = show(Screen);
+    assert.equal(page.rows(PREFIX)[2], 'Bela, bela.u, last active 9 days ago, 2 of 4 lessons');
+    assert.equal(page.rows(PREFIX)[3], `Cara, cara.u, never active, ${t('teacher.noLessons')}`);
+    // No first name: the username stands for it, once.
+    assert.equal(page.rows(PREFIX)[0], 'mock.new, last active today, 2 of 4 lessons');
+    assert.ok(!page.texts().includes('Nothing for 9 days'));
+
+    page.press('teacher-sort-look');
+    const rows = page.rows(PREFIX);
+    assert.equal(rows[0], 'Dina, dina.u, last active today, 4 of 4 lessons, Tried the Lesson 7 quiz 3 times, best 60%');
+    assert.equal(rows[1], 'Bela, bela.u, last active 9 days ago, 2 of 4 lessons, Nothing for 9 days');
+    assert.equal(rows[4], 'Anna, anna.u, last active yesterday, 3 of 4 lessons');
+    assert.ok(page.texts().includes('Nothing for 9 days'));
+    page.close();
+  });
+
+  check(`${look}: search by part of a name, by username, in Khmer and in capitals`, () => {
+    start(look);
+    overview(CLASS);
+    const page = show(Screen);
+    for (const [words, expected] of [
+      ['nn', ['Anna']],
+      ['.U', ['Anna', 'Bela', 'Cara', 'Dina']],
+      ['mock.', ['mock.new']],
+      ['ខា', ['សុខា']],
+      ['  DIN ', ['Dina']],
+    ] as Array<[string, string[]]>) {
+      page.type(words);
+      assert.deepEqual(names(page.rows(PREFIX)), expected, words);
+      assert.equal(page.text('teacher-search-result'), t('teacher.countLearners', { count: expected.length }));
+      // The line above counts the class, not what was found.
+      assert.equal(page.text('teacher-learners-count'), '6 learners');
+    }
+    page.type('zz ');
+    assert.deepEqual(page.rows(PREFIX), []);
+    assert.equal(page.text('teacher-search-result'), t('teacher.learners.noMatch', { text: 'zz' }));
+    page.type('');
+    assert.equal(page.text('teacher-search-result'), '');
+    assert.equal(page.rows(PREFIX).length, 6);
+    page.close();
+  });
+
+  check(`${look}: a class without learners has the chooser and the sentence, nothing else`, () => {
+    start(look);
+    overview([]);
+    const page = show(Screen);
+    const key = look === 'kids' ? 'teacher.learners.emptyClass' : 'teacher.learners.emptyCohort';
+    assert.equal(page.text('teacher-class-empty'), t(key));
+    assert.equal(page.byId('class-choice').length, 1);
+    for (const id of ['teacher-search', 'teacher-sort', 'teacher-learners-count']) {
+      assert.equal(page.byId(id).length, 0, id);
+    }
+    page.close();
+  });
+}
+
+check('the field is made once, whatever is typed or sorted', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  assert.equal(world.inputs, 1);
+  for (const words of ['a', 'an', 'zzz', '']) page.type(words);
+  page.press('teacher-sort-look');
+  page.update();
+  assert.equal(world.inputs, 1);
+  page.close();
+});
+
+check('another class clears the search; the same class again keeps it', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  const value = () => page.hosts(p => p['data-testid'] === 'teacher-search')[0].props.value;
+  page.type('anna');
+  page.update();
+  assert.equal(value(), 'anna');
+  world.classId = 's2';
+  page.update();
+  assert.equal(value(), '');
+  assert.equal(page.rows(PREFIX).length, 6);
+  page.close();
+});
+
+check('asking for everybody clears the search', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  page.type('anna');
+  act(() => showEverybody());
+  assert.equal(page.rows(PREFIX).length, 6);
+  page.close();
+});
+
+check('a row opens that learner', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  page.press(`${PREFIX}id-Anna`);
+  assert.deepEqual(world.went, [
+    { pathname: '/teacher/learners/[studentid]', params: { studentid: 'id-Anna' } },
+  ]);
+  page.close();
+});
+
+check('two hundred learners: all are listed, only the first are drawn', () => {
+  start('corporate');
+  overview(Array.from({ length: 200 }, (_, i) => learner(`L${i}`)));
+  const page = show(Screen);
+  const list = page.r.root.findAll(n => Array.isArray(n.props.data) && !!n.props.renderItem)[0];
+  assert.equal(list.props.data.length, 200);
+  const drawn = page.rows(PREFIX).length;
+  assert.ok(drawn > 0 && drawn < 40, String(drawn));
+  assert.equal(page.text('teacher-learners-count'), '200 learners');
+  page.type('l199');
+  assert.deepEqual(names(page.rows(PREFIX)), ['L199']);
+  page.close();
+});
+
+check('Khmer: the order line, the times and the field are in Khmer', () => {
+  start('kids', 'km');
+  overview(CLASS);
+  world.sort = 'progress';
+  const page = show(Screen);
+  assert.equal(
+    page.text('teacher-learners-count'),
+    `${t('teacher.countLearners', { count: 6 })} · ${t('teacher.sort.fewestFirst')}`,
+  );
+  assert.ok(page.texts().includes(t('teacher.when.yesterday')));
+  assert.equal(page.hosts(p => p['data-testid'] === 'teacher-search')[0].props['aria-label'], t('teacher.learners.search'));
+  page.close();
+});
+
+check('loading, nothing to show, a kept answer and no classes', () => {
+  start();
+  world.overview = answered(undefined, { loading: true });
+  let page = show(Screen);
+  assert.equal(page.byId('teacher-loading').length, 1);
+  assert.equal(page.byId('teacher-search').length, 0);
+  page.close();
+
+  world.overview = answered(undefined, { unavailable: 'unavailable' });
+  page = show(Screen);
+  assert.equal(page.byId('teacher-unavailable').length, 1);
+  assert.equal(page.byId('class-choice').length, 1);
+  page.close();
+
+  overview(CLASS);
+  Object.assign(world.overview, { stale: true });
+  page = show(Screen);
+  assert.equal(page.byId('teacher-saved-note').length, 1);
+  assert.equal(page.rows(PREFIX).length, 6);
+  page.close();
+
+  world.classes = [];
+  world.overview = answered(undefined);
+  page = show(Screen);
+  assert.equal(page.text('teacher-no-classes'), t('teacher.noClasses'));
+  assert.equal(page.byId('teacher-search').length, 0);
+  page.close();
+});
+
+done();
