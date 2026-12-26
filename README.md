@@ -60,10 +60,10 @@ eas env:list --environment preview
 
 `preview` currently expects `EXPO_PUBLIC_BASE_URL`, `EXPO_PUBLIC_SYNC_URL`,
 `EXPO_PUBLIC_RESOURCE_URL` and `EXPO_PUBLIC_DEFAULT_THEME`. With none of them
-set, a `preview` build falls back to the `127.0.0.1` defaults in
-`src/services/api/Api.ts` and the kids theme — a local build, not a broken one.
+set, a `preview` build has the kids theme and reaches no server: the `127.0.0.1` defaults in `src/services/api/Api.ts` apply in
+development only, and a release build without the URLs has none.
 
-There are two themes, kids and corporate, defined as token files under `src/themes/tokens/`. `yarn test:themes` checks that the two token trees have the same shape and no empty leaves. It is a plain script run with `tsx`, not a Jest suite, and it is the only test in this repo.
+There are two themes, kids and corporate, defined as token files under `src/themes/tokens/`. `yarn test:themes` checks that the two token trees have the same shape and no empty leaves. The tests in this repo are plain scripts run with `tsx`, not Jest suites: the `test:*` scripts in `package.json` cover the themes and translations, the question types, saving work offline, sign-in and sessions, and the screens of learners and teachers.
 
 ## Building
 
@@ -74,15 +74,13 @@ yarn build:android:staging   # eas build -p android --profile preview --local
 yarn build:android:prod      # eas build -p android --profile production --local
 ```
 
-`eas.json` is checked in. The `development` and `preview` profiles carry our own hostnames; the `production` profile still has placeholders. If you are building for another deployment, edit the profile, or start from `eas.example.json`. The EAS project ID lives in `app.json` under `extra.eas.projectId` and is tied to our EAS account, so a fork needs its own.
+`eas.json` is checked in. The `development` profile has local addresses only, `preview` has none (see above), and `production` has placeholders. If you are building for another deployment, edit the profile. The EAS project ID lives in `app.json` under `extra.eas.projectId` and is tied to our EAS account, so a fork needs its own.
 
 The web build is a static export:
 
 ```bash
 yarn build:web    # expo export -p web, output in dist/
 ```
-
-The static export is served with nginx from a Docker image (see `deploy/edtech-expo-web.Dockerfile`).
 
 ## Layout
 
