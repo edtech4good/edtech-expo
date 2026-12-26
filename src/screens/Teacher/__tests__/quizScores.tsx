@@ -118,6 +118,22 @@ main(async () => {
     });
   }
 
+  await check('two learners with one first name are told apart, seen and spoken, whatever is filtered', async () => {
+    begin();
+    serveClass([module_('lv1', 1)]);
+    const two = [person('s1', 'Sokha'), person('s2', ' sokha '), person('s3', 'Vanna')];
+    serve(paths.lesson('ls7'), ok(quizAnswer([standing({ tried: 1, passed: 1, results: [result('s1', 90)] })], two)));
+    route.params = { lessonid: 'ls7' };
+    const p = await lessonPage();
+    assert.equal(p.label('quiz-learner-s1'), 'Sokha, s1.k, 1 try, 90%, Passed');
+    assert.ok(p.textsIn('quiz-learner-s1').includes('s1.k'));
+    assert.equal(p.label('quiz-learner-s3'), 'Vanna, No result, Not tried');
+    assert.ok(!p.textsIn('quiz-learner-s3').includes('s3.k'));
+    // The other of the two is filtered away; the name stays told apart.
+    await p.press('quiz-filter-passed');
+    assert.ok(p.textsIn('quiz-learner-s1').includes('s1.k'));
+  });
+
   await check('a choice with nobody says so', async () => {
     begin();
     serveLesson([standing({ tried: 1, passed: 1, results: [result('a', 90)] })]);

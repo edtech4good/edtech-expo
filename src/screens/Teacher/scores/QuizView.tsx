@@ -5,11 +5,12 @@ import { View } from 'react-native';
 import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
 import PageCard from '@/components/ui/PageCard';
+import usePageText from '@/components/ui/usePageText';
 import type { TeacherQuizAnswer, TeacherQuizStanding } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
-import { scriptLanguage, shownName } from '../logic/people';
+import { listNames, scriptLanguage, type ListName } from '../logic/people';
 import { percentText, resultPercent } from '../logic/results';
 import {
   ChoiceChips,
@@ -17,6 +18,7 @@ import {
   ListCard,
   ListRow,
   PageHeading,
+  PersonName,
   ResultTag,
   RESULT_KEYS,
   useSmallSize,
@@ -38,15 +40,17 @@ const QUESTIONS_AT_FIRST = 5;
 
 function LearnerRow({
   row,
+  called: { name, username },
   onPress,
 }: {
   row: LearnerResult;
+  called: ListName;
   onPress: () => void;
 }) {
   const { t } = useTranslation();
   const small = useSmallSize();
   const { learner, result, state } = row;
-  const { name } = shownName(learner);
+  const { text: nameText, theme } = usePageText(scriptLanguage(name));
   const tries = result
     ? t('teacher.tries', { count: result.tries })
     : t('teacher.noResult');
@@ -56,7 +60,7 @@ function LearnerRow({
   return (
     <ListRow
       testID={`quiz-learner-${learner.studentid}`}
-      spoken={cardLabel(name, tries, percent, t(RESULT_KEYS[state]))}
+      spoken={cardLabel(name, username, tries, percent, t(RESULT_KEYS[state]))}
       onPress={onPress}
       arrow={false}
       leading={<LearnerAvatar learner={learner} />}
@@ -81,9 +85,11 @@ function LearnerRow({
           </View>
         </View>
       }>
-      <Words size={15} line={21} weight="semi" language={scriptLanguage(name)}>
-        {name}
-      </Words>
+      <PersonName
+        name={name}
+        username={username}
+        style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}
+      />
       <Words size={small} line={18} color="soft">
         {tries}
       </Words>
@@ -181,6 +187,8 @@ function ChosenQuiz({
   const [filter, setFilter] = useState<ResultFilter>('all');
   const rows = learnerResults(answer.learners, quiz.results);
   const shown = filterResults(rows, filter);
+  // Everybody who takes the module, whatever is filtered away.
+  const names = listNames(answer.learners);
   const named = answer.lesson
     ? { row: answer.lesson, field: 'lessonname' }
     : { row: answer.level, field: 'levelname' };
@@ -235,6 +243,7 @@ function ChosenQuiz({
                 <LearnerRow
                   key={row.learner.studentid}
                   row={row}
+                  called={names.get(row.learner.studentid) as ListName}
                   onPress={() => onLearner(row.learner.studentid)}
                 />
               ))}
