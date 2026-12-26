@@ -522,8 +522,8 @@ main(async () => {
     serveLesson([standing({ tried: 4, results: RESULTS, questions: [khmer, question(2, 1, 4)] })]);
     const p = await lessonPage();
     const cut = p.style('តើប៉ុន្មាន?');
-    assert.ok(parseFloat(cut.paddingBottom) > 0, JSON.stringify(cut));
-    assert.equal(parseFloat(cut.marginBottom), -parseFloat(cut.paddingBottom));
+    assert.ok(parseFloat(String(cut.paddingBottom)) > 0, JSON.stringify(cut));
+    assert.equal(parseFloat(String(cut.marginBottom)), -parseFloat(String(cut.paddingBottom)));
     assert.ok(!p.style('Heading 2?').paddingBottom);
   });
 
