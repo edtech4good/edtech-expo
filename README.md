@@ -60,8 +60,9 @@ eas env:list --environment preview
 
 `preview` currently expects `EXPO_PUBLIC_BASE_URL`, `EXPO_PUBLIC_SYNC_URL`,
 `EXPO_PUBLIC_RESOURCE_URL` and `EXPO_PUBLIC_DEFAULT_THEME`. With none of them
-set, a `preview` build has the kids theme and reaches no server: the `127.0.0.1` defaults in `src/services/api/Api.ts` apply in
-development only, and a release build without the URLs has none.
+set, a `preview` build has the kids theme and reaches no server: the
+`127.0.0.1` defaults in `src/services/api/Api.ts` apply in development only, and
+a release build without the URLs has none.
 
 There are two themes, kids and corporate, defined as token files under `src/themes/tokens/`. `yarn test:themes` checks that the two token trees have the same shape and no empty leaves. The tests in this repo are plain scripts run with `tsx`, not Jest suites: the `test:*` scripts in `package.json` cover the themes and translations, the question types, saving work offline, sign-in and sessions, and the screens of learners and teachers.
 
