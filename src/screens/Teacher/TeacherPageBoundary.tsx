@@ -112,8 +112,9 @@ export default function TeacherPageBoundary({
   children: ReactNode;
 }) {
   const page = useRef<Catch>(null);
-  // This runs when the page gets focus, not while it keeps it: a page that fails
-  // while it is looked at waits for Retry.
+  // expo-router runs this when the page gets focus, and first one render after
+  // the page is on screen. So a page that fails as it is opened is tried once
+  // more by itself; one that fails later, while it is looked at, waits for Retry.
   useFocusEffect(useCallback(() => page.current?.lookedAtAgain(), []));
   return (
     <Catch

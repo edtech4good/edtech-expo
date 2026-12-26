@@ -126,7 +126,14 @@ export const stubs: Record<string, unknown> = {
     __esModule: true,
     useFocusEffect: (effect: () => void | (() => void)) => {
       const focused = React.useContext(Focus);
-      React.useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+      // As the real one: it learns of the navigator in an effect of its own, so
+      // what it is given first runs one render after the page is on screen.
+      const [ready, setReady] = React.useState(false);
+      React.useEffect(() => setReady(true), []);
+      React.useEffect(
+        () => (ready && focused ? effect() : undefined),
+        [effect, focused, ready],
+      );
     },
   },
   './useConnectivity': {

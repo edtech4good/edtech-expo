@@ -8,6 +8,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import en from '../../../locales/en.json';
+
 import {
   act,
   assert,
@@ -61,6 +63,14 @@ stand['@/components/ui/ContentUnavailable'] = {
     return h(RealMessage, props);
   },
 };
+
+/** The offline banner's frame, which the other stand-ins pass straight through. */
+const shared = require('@/components');
+const Frame = (props: { children: import('react').ReactNode }) =>
+  h('div', { 'data-testid': 'banner-frame' }, props.children);
+stand['@/components'] = new Proxy(shared, {
+  get: (target, name) => (name === 'OfflineBannerFrame' ? Frame : target[name]),
+});
 
 // The search field's glass is drawn with it.
 stand['react-native-svg'] = {
@@ -343,14 +353,41 @@ main(async () => {
     });
   }
 
-  await one('Back of a detail page that cannot be shown leaves it', async () => {
-    const page = byName('a learner');
-    start(page);
-    badly(page.path, page.bad());
-    const p = await draw([page]);
-    await p.press(`${unavailable}-back`);
-    assert.deepEqual(went, ['/teacher/learners']);
-    act(() => p.r.unmount());
+  for (const [name, parent] of [
+    ['a learner', '/teacher/learners'],
+    ['a lesson’s scores', '/teacher/scores'],
+    ['a module quiz’s scores', '/teacher/scores'],
+  ]) {
+    await one(`Back of ${name} that cannot be shown goes to its own parent`, async () => {
+      const page = byName(name);
+      start(page);
+      badly(page.path, page.bad());
+      const p = await draw([page]);
+      await p.press(`${unavailable}-back`);
+      assert.deepEqual(went, [parent]);
+      act(() => p.r.unmount());
+    });
+  }
+
+  await one('a page that cannot be shown keeps its offline banner: the frame is around it', async () => {
+    for (const page of PAGES) {
+      start(page);
+      badly(page.path, page.bad());
+      const p = await draw([page]);
+      assert.ok(p.has(unavailable), page.name);
+      assert.ok(p.has('banner-frame'), page.name);
+      act(() => p.r.unmount());
+    }
+  });
+
+  await one('with a connection, a page that cannot be shown does not ask for one', async () => {
+    for (const page of PAGES) {
+      start(page);
+      badly(page.path, page.bad());
+      const p = await draw([page]);
+      assert.deepEqual(p.textsIn(`${unavailable}-message`), [en.screen.offline.unavailable]);
+      act(() => p.r.unmount());
+    }
   });
 
   await one('a kept damaged answer, then a damaged one from the server: drawn again once, not twice', async () => {
@@ -384,7 +421,7 @@ main(async () => {
     act(() => p.r.unmount());
   });
 
-  await one('a page that fails as it is opened waits for Retry', async () => {
+  await one('a page that fails as it is opened asks once more by itself, then waits for Retry', async () => {
     const [mine, learners] = [byName('My class'), byName('Learners')];
     start();
     // Learners draws this well: only the modules are wrong, and it reads none.
@@ -407,8 +444,12 @@ main(async () => {
     server.requests = [];
     opened = [[learners, false], [mine]];
     await p.rerender();
+    for (let i = 0; i < 5; i += 1) await p.rerender();
+    // It was looked at for the first time only after it had failed.
+    assert.equal(count(paths.classes), 1, server.requests.join());
+    assert.equal(count(paths.overview()), 1, server.requests.join());
+    assert.equal(server.requests.length, 2, server.requests.join());
     assert.ok(p.has(`${unavailable}-retry`));
-    assert.equal(server.requests.length, 0, server.requests.join());
     act(() => p.r.unmount());
   });
 
