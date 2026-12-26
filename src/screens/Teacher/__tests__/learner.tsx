@@ -26,6 +26,7 @@ let header: any = {};
 const titles: string[] = [];
 let went: string[] = [];
 let kept: Record<string, unknown> = {};
+let chosenClass = 's1';
 
 const navigation = {
   setOptions: (o: any) => {
@@ -74,7 +75,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   getSelectedLanguage: (s: any) => s.setting.language,
   getProfile: () => ({ schooluserid: 'teacher-1' }),
-  getTeacherChoice: () => ({ classId: 's1' }),
+  getTeacherChoice: () => ({ classId: chosenClass }),
   getSelectedCourse: () => ({ gradeid: 'g1' }),
   getTeacherEntry: (_owner: string, key: string | null) => (s: any) =>
     key && s.kept[key] ? { data: s.kept[key] } : undefined,
@@ -630,6 +631,85 @@ async function main() {
       }
     state.language = 'en';
     design('corporate');
+  });
+
+  /** What a row shows, without the sentence that is only spoken. */
+  const shown = (id: string) => byId(id).map(n => textsOf(n).slice(0, -1));
+  /** The style of the shown text that reads exactly this. */
+  const styleOf = (text: string) =>
+    JSON.stringify(
+      hosts(p => p.style && !p['aria-hidden'])
+        .find(n => n.children.length === 1 && n.children[0] === text)!.props.style,
+    );
+
+  await check('a module row shows its name, its lessons and "Done"', () => {
+    open(learner({ modules: [mod('a', 4, 4, true), mod('b', 1, 4)] }));
+    assert.deepEqual(shown('teacher-module-row'), [
+      ['1', 'Module a', '4 of 4 lessons', 'Done'],
+      ['2', 'Module b', '1 of 4 lessons'],
+    ]);
+  });
+
+  await check('a quiz row shows its title, its second line, the percent and the tag', () => {
+    open(learner({ quizzes: [quiz(1, { best: 60, passed: false })] }));
+    assert.deepEqual(shown('teacher-quiz-row'), [
+      ['Lesson name 1', 'Lesson 1 · 2 tries · 21 Dec', '60%', 'Not yet'],
+    ]);
+  });
+
+  await check('the card: each reason is spoken, has its own icon, and the bar has the share', () => {
+    const base = answers.learner().learner;
+    const level = { levelid: 'lv', levelname: 'y', levelorder: 1 };
+    open(
+      learner({
+        totals: { lessonsCompleted: 3, lessonsTotal: 12 },
+        learner: { ...base, lastactive: ago(9) },
+        reasons: [
+          { reason: 'stuck', level, lesson: null, tries: 3, best: 60 },
+          { reason: 'inactive', days: 9 },
+          { reason: 'not_started' },
+        ],
+      }),
+    );
+    const spoken = sentences('teacher-learner-summary')[0];
+    for (const line of within('teacher-learner-reason')) assert.ok(spoken.includes(line), line);
+    assert.deepEqual(
+      byId('teacher-learner-reason').map(n => n.find(x => x.type === ('icon' as any)).props.name),
+      ['refresh', 'schedule', 'radio-button-unchecked'],
+    );
+    // What the bar is given: the share of the lessons done.
+    const bars = r.root.findAll(n => typeof n.type !== 'string' && n.props.progress !== undefined);
+    assert.deepEqual(bars.map(n => n.props.progress), [0.25]);
+  });
+
+  await check("the header's name: the answer's before the kept one; kept from the chosen class", () => {
+    const other = answers.overview('s2');
+    other.learners = other.learners.map(l => ({ ...l, studentid: 'st1', firstname: 'Elsewhere' }));
+    const classes = answers.classes();
+    classes.classes = ['s1', 's2'].map(id => ({ standardid: id, standardname: id, learners: 1 }));
+    kept = { classes, 'overview/s1': answers.overview('s1'), 'overview/s2': other };
+    chosenClass = 's2';
+    open(undefined, { loading: true });
+    assert.equal(header.title, 'Elsewhere');
+    const base = answers.learner().learner;
+    open(learner({ learner: { ...base, firstname: 'Fresh' } }));
+    assert.equal(header.title, 'Fresh');
+    chosenClass = 's1';
+    kept = {};
+  });
+
+  await check('a Khmer module or lesson name on an English page is set in Khmer type', () => {
+    open(
+      learner({
+        modules: [{ ...mod('a', 0, 1), levelname: 'ការបូក' }, mod('b', 0, 1)],
+        quizzes: [
+          quiz(1, { lesson: { lessonid: 'l1', lessonname: 'មេរៀន', lessonorder: 1 } }),
+          quiz(2),
+        ],
+      }),
+    );
+    for (const name of ['ការបូក', 'មេរៀន']) assert.ok(styleOf(name).includes('-km'), name);
+    for (const name of ['Module b', 'Lesson name 2']) assert.ok(!styleOf(name).includes('-km'), name);
   });
 
   done();
