@@ -24,9 +24,9 @@ import { useTeacherBack, type TeacherParent } from './TeacherBackButton';
  * itself, once; it then asks as on a first visit. Otherwise it says it cannot
  * be shown, with Retry, under the page's own heading where it has one
  * (`section`), and with Back on a detail page (`parent`). It tries again
- * when it is looked at again. Should that message itself fail to draw, nothing
- * is drawn in the page's place: what is around it stays, and coming back to the
- * page tries again.
+ * when it is looked at again. The message has a boundary of its own: should it
+ * fail too, nothing is drawn in the page's place, what is around it stays, and
+ * coming back to the page tries again.
  */
 
 const forget = () => {
@@ -45,17 +45,29 @@ interface CatchProps {
 }
 
 interface CatchState {
-  /**
-   * 'caught': something threw, and what comes next is not yet decided. 'nothing':
-   * the message of a failed page threw too.
-   */
-  step: 'drawing' | 'caught' | 'failed' | 'nothing';
+  /** 'caught': the page threw, and what comes next is not yet decided. */
+  step: 'drawing' | 'caught' | 'failed';
+}
+
+/**
+ * Around the message of a failed page, so that a failure of its own never
+ * reaches the page's boundary, which would have nothing left to draw. A new one
+ * each time the page fails.
+ */
+class OrNothing extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 class Catch extends Component<CatchProps, CatchState> {
   state: CatchState = { step: 'drawing' };
-  /** The message of a failed page has been drawn and the page not tried since. */
-  private saidSo = false;
 
   static getDerivedStateFromError(): CatchState {
     return { step: 'caught' };
@@ -65,9 +77,7 @@ class Catch extends Component<CatchProps, CatchState> {
     // Once only: forgetting leaves nothing that was read from the device.
     const again = keptFromBefore();
     forget();
-    // The message is a child too: drawing it again would go round and round.
-    if (this.saidSo) this.setState({ step: 'nothing' });
-    else this.setState({ step: again ? 'drawing' : 'failed' });
+    this.setState({ step: again ? 'drawing' : 'failed' });
   }
 
   retry = () => {
@@ -77,19 +87,13 @@ class Catch extends Component<CatchProps, CatchState> {
 
   /** Retry, for a page that failed. */
   lookedAtAgain() {
-    const { step } = this.state;
-    if (step === 'failed' || step === 'nothing') this.retry();
+    if (this.state.step === 'failed') this.retry();
   }
 
   render() {
     const { step } = this.state;
-    if (step === 'drawing') {
-      this.saidSo = false;
-      return this.props.children;
-    }
-    if (step !== 'failed') return null;
-    this.saidSo = true;
-    return this.props.failed(this.retry);
+    if (step === 'drawing') return this.props.children;
+    return step === 'failed' ? <OrNothing>{this.props.failed(this.retry)}</OrNothing> : null;
   }
 }
 
@@ -108,25 +112,26 @@ function Failed({ onRetry, onBack }: { onRetry: () => void; onBack?: () => void 
 export type TeacherSection = 'class' | 'learners' | 'scores';
 
 /**
- * The heading of a page of the menu, as the page itself has it: drawn where
- * there is no header bar (PageTitle), in the page's own measures.
+ * The message of a failed page where the page's own states are: in its measures,
+ * in a scroller, and on a page of the menu under its heading, drawn where there
+ * is no header bar (PageTitle).
  */
-function UnderHeading({ section, children }: { section: TeacherSection; children: ReactNode }) {
+function UnderHeading({ section, children }: { section?: TeacherSection; children: ReactNode }) {
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
   const theme = useTheme();
   const frame = usePageFrame();
-  const title = {
+  const titles = {
     class: isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class',
     learners: 'teacher.nav.learners',
     scores: 'teacher.nav.scores',
-  }[section];
+  };
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       contentContainerStyle={frame.scroll}>
       <View style={frame.content}>
-        <PageTitle title={t(title)} />
+        {section && <PageTitle title={t(titles[section])} />}
         {children}
       </View>
     </ScrollView>
@@ -157,11 +162,15 @@ export default function TeacherPageBoundary({
   return (
     <Catch
       ref={page}
-      failed={retry => {
-        if (parent) return <FailedDetail parent={parent} onRetry={retry} />;
-        const message = <Failed onRetry={retry} />;
-        return section ? <UnderHeading section={section}>{message}</UnderHeading> : message;
-      }}>
+      failed={retry => (
+        <UnderHeading section={section}>
+          {parent ? (
+            <FailedDetail parent={parent} onRetry={retry} />
+          ) : (
+            <Failed onRetry={retry} />
+          )}
+        </UnderHeading>
+      )}>
       {children}
     </Catch>
   );

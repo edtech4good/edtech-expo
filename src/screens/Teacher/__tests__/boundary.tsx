@@ -61,11 +61,18 @@ stand['@/screens'] = {
 };
 
 /** The message of a page that cannot be shown, which a test can make fail. */
-const message = { fails: false, tries: 0 };
+const message = { fails: false, failsLater: false, tries: 0 };
 const RealMessage = real('../ContentUnavailable');
 stand['@/components/ui/ContentUnavailable'] = {
   __esModule: true,
   default: (props: any) => {
+    const React = require('react');
+    React.useEffect(() => {
+      if (message.failsLater) {
+        message.tries += 1;
+        throw new Error('the message fails once it is on screen');
+      }
+    }, []);
     if (message.fails) {
       message.tries += 1;
       throw new Error('the message cannot be drawn');
@@ -683,6 +690,77 @@ main(async () => {
       }
     });
   }
+
+  // react-test-renderer's root is the old kind, as on a phone.
+  await one('a page that fails as it is opened, under a message that fails once on screen: the app stays', async () => {
+    start();
+    const Boundary = require('../TeacherPageBoundary').default;
+    const state = { drawn: 0 };
+    // Whatever it is given, so that it fails again when it is drawn again.
+    const Own = () => {
+      state.drawn += 1;
+      if (state.drawn > 0) throw new Error('cannot be drawn');
+      return null;
+    };
+    message.failsLater = true;
+    message.tries = 0;
+    try {
+      const p = await open(() =>
+        h(React.Fragment, null, h(Outside), h(Boundary, { section: 'learners' }, h(Own))),
+      );
+      for (let i = 0; i < 3; i += 1) await p.rerender();
+      assert.ok(p.has('sign-out'), 'what is outside the page stays');
+      assert.ok(!p.has(unavailable));
+      assert.ok(message.tries > 0 && message.tries <= 4, `${message.tries} tries`);
+      const [tries, drawn] = [message.tries, state.drawn];
+      await p.rerender();
+      assert.deepEqual([message.tries, state.drawn], [tries, drawn]);
+      act(() => p.r.unmount());
+    } finally {
+      message.failsLater = false;
+    }
+  });
+
+  await one('a page that also fails while it is taken away: the message stays, with Retry', async () => {
+    start();
+    const Boundary = require('../TeacherPageBoundary').default;
+    const state = { broken: false };
+    const Own = () => {
+      React.useLayoutEffect(
+        () => () => {
+          if (state.broken) throw new Error('cannot be taken away');
+        },
+        [],
+      );
+      if (state.broken) throw new Error('cannot be drawn');
+      return h('div', { 'data-testid': 'page-itself' });
+    };
+    const p = await open(() =>
+      h(React.Fragment, null, h(Outside), h(Boundary, { section: 'learners' }, h(Own))),
+    );
+    assert.ok(p.has('page-itself'));
+    state.broken = true;
+    await p.rerender();
+    state.broken = false;
+    assert.ok(p.has('sign-out'));
+    assert.ok(p.has(unavailable));
+    await p.press(`${unavailable}-retry`);
+    assert.ok(p.has('page-itself'));
+    act(() => p.r.unmount());
+  });
+
+  await one('the message of a failed page can be scrolled, on a detail page too', async () => {
+    const { ScrollView } = require('react-native');
+    for (const page of PAGES) {
+      start(page);
+      badly(page.path, page.bad());
+      const p = await draw([page]);
+      let node = p.host(unavailable).parent;
+      while (node && node.type !== ScrollView) node = node.parent;
+      assert.ok(node, page.name);
+      act(() => p.r.unmount());
+    }
+  });
 
   await one('only the teacher’s pages that show answers have the boundary', async () => {
     const root = path.join(__dirname, '../../../../app');
