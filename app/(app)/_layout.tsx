@@ -5,6 +5,7 @@ import {
   getPendingResults,
   getProfile,
   getSelectedLanguage,
+  TeacherPagesActions,
 } from '@/redux/slices';
 import { clearAccessToken, getAccessToken } from '@/services/secureToken';
 import {
@@ -217,6 +218,8 @@ export default function InitialStack() {
         // slice and stays: its items are flushed only for the account that
         // queued them (isFlushableBy), and sign-out leaves it the same way.
         if (accessToken) await clearAccessToken();
+        // Nothing a teacher's pages kept on the device outlives the session.
+        dispatch(TeacherPagesActions.drop());
         if (profile) {
           dispatch(
             AuthenticationActions.updateAccessToken({

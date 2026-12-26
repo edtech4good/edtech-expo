@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { configureStore } from '@reduxjs/toolkit';
 import { createLogger } from 'redux-logger';
 import {
@@ -13,6 +14,7 @@ import {
 } from 'redux-persist';
 
 import { buildRootReducer } from './rootPersist';
+import { tabStorage } from './teacherPagesPersist';
 import { authenticationSlice } from './slices';
 import { setAccessToken } from '@/services/secureToken';
 
@@ -43,8 +45,13 @@ const authTransform = createTransform(
 );
 
 // Root blob (whitelisted slices) plus the quiz cache under its own key; see
-// rootPersist.ts, where the timeout reasoning lives.
-const persistedReducer = buildRootReducer(AsyncStorage, [authTransform]);
+// rootPersist.ts, where the timeout reasoning lives. The teacher's answers
+// last as long as the session: on the web that is the tab's.
+const persistedReducer = buildRootReducer(
+  AsyncStorage,
+  [authTransform],
+  Platform.OS === 'web' ? tabStorage() : AsyncStorage,
+);
 
 export const store = configureStore({
   reducer: persistedReducer,

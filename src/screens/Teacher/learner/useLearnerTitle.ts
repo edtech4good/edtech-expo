@@ -31,6 +31,9 @@ function useKeptPerson(studentid: string) {
  * Sets the header's title to the learner's name, in the font of its own script:
  * from the answer, else from the class that was kept, else "Learners". Returns
  * the title.
+ *
+ * The header is outside the page's boundary (TeacherPageBoundary), so it is
+ * only ever given a text: a name that is not one, or is empty, is no title.
  */
 export default function useLearnerTitle(
   studentid: string,
@@ -41,7 +44,8 @@ export default function useLearnerTitle(
   const navigation = useNavigation();
   const kept = useKeptPerson(studentid);
   const known = person ?? kept;
-  const title = known ? headerName(known) : t('teacher.nav.learners');
+  const name: unknown = known && headerName(known);
+  const title = typeof name === 'string' && name ? name : t('teacher.nav.learners');
   const fontFamily = useFont('semi', 'body', scriptLanguage(title));
   const color = theme.colors.customHeaderTitle;
   // As the shell's own titles: larger with the system's text, and in Khmer with

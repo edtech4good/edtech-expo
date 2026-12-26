@@ -6,19 +6,23 @@ import { practiceCachePersistConfig, quizCachePersistConfig } from './quizCacheP
 import { practiceCacheSlice, quizCacheSlice } from './slices/QuizCacheSlice';
 import { listCachePersistConfig } from './listCachePersist';
 import { listCacheSlice } from './slices/ListCacheSlice';
+import { teacherPagesPersistConfig } from './teacherPagesPersist';
+import { teacherPagesSlice } from './slices/TeacherPagesSlice';
 
 /**
  * The store's reducer: the root persisted blob (the whitelisted slices) with
- * the quiz cache, the practice cache and the list cache nested under their OWN persist keys
- * (quizCachePersist.ts, listCachePersist.ts), so the bulky caches can never
- * grow or break the root blob that holds the
- * session and the unsent results. Free of native imports so a test can build
- * it over an in-memory storage; Store.ts supplies AsyncStorage and the auth
- * transform.
+ * the quiz cache, the practice cache, the list cache and the teacher's answers nested under
+ * their OWN persist keys (quizCachePersist.ts, listCachePersist.ts,
+ * teacherPagesPersist.ts), so the bulky ones can never grow or break the root
+ * blob that holds the session and the unsent results. Free of native imports
+ * so a test can build it over an in-memory storage; Store.ts supplies
+ * AsyncStorage, the auth transform, and where the teacher's answers go (the
+ * web keeps them per tab).
  */
 export const buildRootReducer = (
   storage: unknown,
   transforms: Transform<any, any>[] = [],
+  teacherStorage: unknown = storage,
 ) =>
   persistReducer(
     {
@@ -41,5 +45,6 @@ export const buildRootReducer = (
       persistReducer(quizCachePersistConfig(storage), quizCacheSlice.reducer),
       persistReducer(listCachePersistConfig(storage), listCacheSlice.reducer),
       persistReducer(practiceCachePersistConfig(storage), practiceCacheSlice.reducer),
+      persistReducer(teacherPagesPersistConfig(teacherStorage), teacherPagesSlice.reducer),
     ) as any,
   );

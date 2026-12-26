@@ -1,14 +1,19 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { TeacherLearnerAnswer } from '@/models';
 import type { RootState } from '../Store';
 import { clearAllData } from '../CommonAction';
+import { AuthenticationActions } from './AuthenticationSlice';
+import { utf8Bytes } from './QuizCacheSlice';
 
 /**
  * The answers to the teacher's requests, so a page shows what was there at
  * once and keeps it when asking again fails.
  *
- * In memory only: not in persistWhitelist and with no persist key, so no
- * learner's name is written to the device. Everything here is plain data, so
- * keeping it on disk can be added without changing its shape.
+ * They hold learners' names, so they belong to one teacher's session: signing
+ * out, a session the server ended, another account and a start with nobody
+ * signed in all empty this slice. It is written to the device under a key of
+ * its own (teacherPagesPersist.ts), never in the root blob; emptying it takes
+ * that key away.
  */
 
 /** The keys an answer is kept under, one per request. */
@@ -31,6 +36,10 @@ export interface TeacherEntry {
   savedAt: number;
   /** Order of use: the lowest has been unused the longest. */
   used: number;
+  /** UTF-8 size of `data` as JSON: what it costs to keep on the device. */
+  bytes: number;
+  /** Read from the device and not answered since the app started. */
+  restored?: boolean;
 }
 
 export interface TeacherPagesState {
@@ -49,6 +58,12 @@ const initialState: TeacherPagesState = {
   session: 0,
 };
 
+/** Nothing kept, and a new session: an answer still out is not for it. */
+const emptied = (state: TeacherPagesState): TeacherPagesState => ({
+  ...initialState,
+  session: state.session + 1,
+});
+
 export const teacherPagesSlice = createSlice({
   name: 'teacherPages',
   initialState,
@@ -63,7 +78,8 @@ export const teacherPagesSlice = createSlice({
         state.entries = {};
       }
       state.tick += 1;
-      state.entries[key] = { data, savedAt, used: state.tick };
+      const bytes = utf8Bytes(JSON.stringify(data) ?? '');
+      state.entries[key] = { data, savedAt, used: state.tick, bytes };
       const counted = Object.keys(state.entries).filter(k => k !== teacherKeys.classes);
       counted
         .sort((a, b) => state.entries[a].used - state.entries[b].used)
@@ -81,12 +97,35 @@ export const teacherPagesSlice = createSlice({
       const { ownerId, key } = action.payload;
       if (state.ownerId === ownerId) delete state.entries[key];
     },
+    /**
+     * The teacher's classes are these now: what is kept about any other goes. An
+     * answer's class is in its key, a learner's in the answer.
+     */
+    keepClasses: (state, action: PayloadAction<{ ownerId: string; classIds: string[] }>) => {
+      const { ownerId, classIds } = action.payload;
+      if (state.ownerId !== ownerId) return;
+      Object.entries(state.entries).forEach(([key, entry]) => {
+        if (key === teacherKeys.classes) return;
+        const [kind, inKey] = key.split('/');
+        const classId =
+          kind === 'learner'
+            ? (entry.data as Partial<TeacherLearnerAnswer>).learner?.class?.standardid
+            : inKey;
+        if (classId !== undefined && !classIds.includes(classId)) delete state.entries[key];
+      });
+    },
+    /** Nobody is signed in: whatever was kept goes. */
+    drop: state => (state.ownerId === null ? state : emptied(state)),
   },
   extraReducers: builder => {
-    builder.addCase(clearAllData, state => ({
-      ...initialState,
-      session: state.session + 1,
-    }));
+    builder.addCase(clearAllData, emptied);
+    // Whoever is signed in from here on: another account, or nobody, keeps
+    // nothing of the teacher's.
+    builder.addCase(AuthenticationActions.updateAccessToken, (state, action) =>
+      state.ownerId === null || action.payload.profile?.schooluserid === state.ownerId
+        ? state
+        : emptied(state),
+    );
   },
 });
 

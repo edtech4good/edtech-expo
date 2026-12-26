@@ -1,4 +1,4 @@
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { store, useAppDispatch, useAppSelector } from '@/redux';
@@ -37,7 +37,12 @@ export interface TeacherAnswer<T> {
   loading: boolean;
   /** Something is shown, and it is being asked for again. */
   refreshing: boolean;
-  /** The last request failed; `data` is kept from before. */
+  /**
+   * `data` is from before and it is worth saying so: the last request failed,
+   * or it was read from the device and the device has no connection. Not while
+   * it is being asked for with a connection: an answer may be a moment away, and
+   * the page says how old it is at its foot.
+   */
   stale: boolean;
   /**
    * Of a page made of two answers (screens/Teacher/useWithModule): the server's
@@ -65,7 +70,8 @@ const env: TeacherFetchEnv = {
  * `teacherKeys`). What is kept shows at once. It is asked for again when the
  * page is looked at again (it gets focus, or has it while the app or the
  * browser tab comes back to the front) and the answer is older than
- * TEACHER_FRESH_MS (or the last request failed), when the key changes, when
+ * TEACHER_FRESH_MS (or the last request failed, or it has not been answered
+ * since the app started), when the key changes, when
  * the connection comes back, and on `refresh()`. `key` null asks nothing.
  * `request` may change every render; the latest is used.
  */
@@ -89,9 +95,11 @@ export default function useTeacherPage<T extends { asof: string }>(
   }, []);
 
   const shownKey = useRef<string>();
+  const lookedAt = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (!key || !ownerId || !id) return;
+      lookedAt.current = true;
       const changed = shownKey.current !== undefined && shownKey.current !== key;
       shownKey.current = key;
       // What opening the page and coming back to it both do.
@@ -100,7 +108,9 @@ export default function useTeacherPage<T extends { asof: string }>(
         const { failure, gone } = teacherStatus(id);
         const age = kept ? Date.now() - kept.savedAt : 0;
         // A negative age: the device's clock was set back.
-        if (!kept || failure || gone || age > TEACHER_FRESH_MS || age < 0) refresh();
+        if (!kept || kept.restored || failure || gone || age > TEACHER_FRESH_MS || age < 0) {
+          refresh();
+        }
       };
       if (changed) refresh();
       else askIfDue();
@@ -111,9 +121,22 @@ export default function useTeacherPage<T extends { asof: string }>(
       const front = AppState.addEventListener('change', state => {
         if (state === 'active') askIfDue();
       });
-      return () => front?.remove();
+      return () => {
+        lookedAt.current = false;
+        front?.remove();
+      };
     }, [id, key, ownerId, dispatch, refresh]),
   );
+
+  // An answer can be taken away while its page is looked at (a class that is
+  // gone): it is asked for again. A page not looked at asks when it is.
+  const hasEntry = !!entry;
+  const heldFor = useRef<string | null>(null);
+  useEffect(() => {
+    const taken = !hasEntry && heldFor.current === id;
+    heldFor.current = hasEntry ? id : null;
+    if (taken && lookedAt.current && !teacherStatus(id).gone) refresh();
+  }, [hasEntry, id, refresh]);
 
   // Asks again when the connection comes back.
   const { isOffline } = useListState(false, refresh);
@@ -141,7 +164,7 @@ export default function useTeacherPage<T extends { asof: string }>(
     now,
     loading: !!key && !data && !unavailable,
     refreshing: !!data && status.asking,
-    stale: !!data && !!status.failure,
+    stale: !!data && (!!status.failure || (isOffline && !!entry?.restored)),
     unavailable,
     gone: !data && status.gone,
     refresh,
