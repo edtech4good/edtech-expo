@@ -11,6 +11,8 @@ import { answers, ASOF } from './support/answers';
 import { inactive, learner, notStarted, stuck } from './support/learners';
 
 const Screen = require('../LearnersScreen').default;
+import TestRenderer from 'react-test-renderer';
+import { asOfText } from '../logic/words';
 const ProgressBar = require('../../../components/ui/ProgressBar').default;
 
 const flat = (style: unknown): Record<string, any> =>
@@ -345,6 +347,69 @@ check('loading, nothing to show, a kept answer and no classes', () => {
   assert.equal(page.text('teacher-no-classes'), t('teacher.noClasses'));
   assert.equal(page.byId('teacher-search').length, 0);
   page.close();
+});
+
+for (const look of ['kids', 'corporate'] as const) {
+  check(`${look}: "No learner matches" is there to see, and is announced`, () => {
+    start(look);
+    overview(CLASS);
+    const page = show(Screen);
+    const line = () =>
+      page.r.root.findAll(n => n.type === RN.Text && n.props.testID === 'teacher-search-result')[0];
+    const unseen = () => flat(line().props.style).opacity === 0;
+    page.type('anna');
+    assert.ok(unseen(), 'how many were found is only heard');
+    page.type('zz');
+    assert.ok(!unseen());
+    assert.equal(line().props.accessibilityLiveRegion, 'polite');
+    page.close();
+  });
+
+  check(`${look}: the page ends with when the answer was made`, () => {
+    start(look);
+    overview(CLASS);
+    const page = show(Screen);
+    const said = page.shown('teacher-as-of').join(' ');
+    assert.equal(said, asOfText(ASOF, new Date(ASOF), t, 'en'));
+    assert.ok(said.length > 0);
+    page.close();
+  });
+
+  check(`${look}: "today" becomes "yesterday" when midnight passes, and not before`, () => {
+    start(look);
+    const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 30);
+    overview([learner('Anna', { lastactive: at(26, 12).toISOString() })]);
+    Object.assign(world.overview, { now: at(26, 13) });
+    const page = show(Screen);
+    const says = (word: string) => page.shown(`${PREFIX}id-Anna`).includes(t(`teacher.when.${word}`));
+    assert.ok(says('today'));
+    Object.assign(world.overview, { now: at(26, 23) });
+    page.update();
+    assert.ok(says('today'));
+    Object.assign(world.overview, { now: at(27, 0) });
+    page.update();
+    assert.ok(says('yesterday'));
+    page.close();
+  });
+}
+
+check('the day is held still while it is the same day', () => {
+  const useDay = require('../learners/useDay').default;
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour);
+  const seen: Date[] = [];
+  const Held = ({ now }: { now: Date }) => {
+    seen.push(useDay(now));
+    return null;
+  };
+  let r: any;
+  act(() => {
+    r = TestRenderer.create(h(Held, { now: at(26, 9) }));
+  });
+  act(() => r.update(h(Held, { now: at(26, 23) })));
+  act(() => r.update(h(Held, { now: at(27, 0) })));
+  assert.equal(seen[1], seen[0]);
+  assert.equal(seen[2].getDate(), 27);
+  act(() => r.unmount());
 });
 
 done();

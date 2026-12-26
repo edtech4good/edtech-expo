@@ -10,6 +10,7 @@ import { answers, ASOF } from './support/answers';
 import { inactive, learner, notStarted, stuck } from './support/learners';
 
 const Screen = require('../MyClassScreen').default;
+const { onShowEverybody } = require('../learners/showEverybody');
 
 function overview(
   totals: Partial<ReturnType<typeof answers.overview>['totals']> = {},
@@ -311,5 +312,58 @@ for (const look of ['kids', 'corporate'] as const) {
     page.close();
   });
 }
+
+for (const look of ['kids', 'corporate'] as const) {
+  check(`${look}: each learner who needs a look is shown with the name and the reason`, () => {
+    start(look);
+    overview({ learners: 8 }, EIGHT);
+    const page = show(Screen);
+    assert.deepEqual(page.shown('teacher-look-id-Dina'), [
+      'DI',
+      'Dina',
+      t('teacher.reason.stuckLesson', { n: 7, count: 5, best: 60 }),
+    ]);
+    assert.ok(page.shown('teacher-look-id-Cara').includes('Cara'));
+    page.close();
+  });
+
+  check(`${look}: each of the last days' rows shows its words and its number`, () => {
+    start(look);
+    overview({}, [learner('Anna')], { certificates: 4 });
+    const page = show(Screen);
+    for (const [key, number] of [['lessons', '31'], ['quizzes', '12'], ['awards', '2'], ['certificates', '4']]) {
+      assert.deepEqual(page.shown(`teacher-recent-${key}`), [t(`teacher.recent.${key}`), number], key);
+    }
+    page.close();
+  });
+
+  check(`${look}: the page is called after what the design calls a class`, () => {
+    start(look);
+    world.rail = true;
+    overview({ learners: 1 }, [learner('Anna')]);
+    const page = show(Screen);
+    const [title, other] = look === 'kids'
+      ? ['teacher.nav.class', 'teacher.nav.cohort']
+      : ['teacher.nav.cohort', 'teacher.nav.class'];
+    assert.ok(page.texts().includes(t(title)));
+    assert.ok(!page.texts().includes(t(other)));
+    page.close();
+  });
+}
+
+check('"See all" also asks for everybody, so that no searched word hides them', () => {
+  start();
+  overview({ learners: 8 }, EIGHT);
+  const page = show(Screen);
+  let asked = 0;
+  const stop = onShowEverybody(() => (asked += 1));
+  const node = page.r.root.findAll(
+    n => n.props.accessibilityLabel === 'See all 8' && typeof n.props.onPress === 'function',
+  )[0];
+  act(() => node.props.onPress({}));
+  assert.equal(asked, 1);
+  stop();
+  page.close();
+});
 
 done();

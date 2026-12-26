@@ -9,6 +9,7 @@ import {
   extra,
   h,
   real,
+  RN,
   services,
   state,
   THEME,
@@ -26,6 +27,8 @@ export { act, assert, h };
 
 export const world = {
   wide: false,
+  /** A rail or a sidebar, so that a page draws its own title. */
+  rail: false,
   /** Every address navigated to, and every action dispatched. */
   went: [] as unknown[],
   dispatched: [] as Array<{ type: string; payload: unknown }>,
@@ -57,7 +60,7 @@ export const look = {
 export const t = (key: string, options?: Record<string, unknown>) =>
   texts(state.language as 'en' | 'km')(key, options);
 
-services.useNavShell = () => ({ usesTabletType: world.wide, hasPermanentNav: false });
+services.useNavShell = () => ({ usesTabletType: world.wide, hasPermanentNav: world.rail });
 services.useFont = () => 'font';
 services.useTypeRole = () => ({ fontFamily: 'type', fontSize: 16, lineHeight: 24 });
 services.useTeacherClass = () => ({
@@ -144,6 +147,7 @@ export function start(look: Look = 'kids', language: 'en' | 'km' = 'en') {
   state.language = language;
   Object.assign(world, {
     wide: false,
+    rail: false,
     went: [],
     dispatched: [],
     sort: 'name',
@@ -221,17 +225,13 @@ export function show(Screen: React.ComponentType) {
       hosts(p => p.role === 'button' && String(p['data-testid']).startsWith(prefix)).map(
         n => n.props['aria-label'] as string,
       ),
-    /** Every piece of text drawn inside the node with this testID, unseen
-     * texts that only give a column its width left out. */
-    shown: (id: string) => {
-      const out: string[] = [];
-      const walk = (n: any) => {
-        if (n.props?.['aria-hidden']) return;
-        n.children.forEach((c: any) => (typeof c === 'string' ? out.push(c) : walk(c)));
-      };
-      walk(hosts(p => p['data-testid'] === id)[0]);
-      return out;
-    },
+    /** The texts that can be seen inside the node with this testID: not the
+     * sentence said instead of them, nor one that only gives a column width. */
+    shown: (id: string) =>
+      hosts(p => p['data-testid'] === id)[0]
+        .findAll(n => n.type === RN.Text)
+        .filter(n => Object.assign({}, ...[n.props.style].flat(9).filter(Boolean)).opacity !== 0)
+        .map(textOf),
     /** The host nodes drawn inside the node with this testID. */
     inside: (id: string) =>
       hosts(p => p['data-testid'] === id)[0].findAll(n => typeof n.type === 'string').length,
