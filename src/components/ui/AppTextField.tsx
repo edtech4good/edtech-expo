@@ -5,6 +5,7 @@ import {
   StyleProp,
   TextInputProps,
   TextStyle,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
@@ -65,6 +66,9 @@ const HEIGHTS: Record<AppTextFieldVariant, number> = {
   search: 44,
 };
 const BASE_HORIZONTAL_PADDING = 16;
+const INPUT_FONT_SIZE = 15;
+/** The Khmer font's own line, as a share of its size. */
+const KHMER_FONT_LINE = 1.75;
 
 function AlertGlyph({ color }: { color: string }) {
   return (
@@ -181,7 +185,7 @@ const Input = styled.TextInput<{
   flex: 1;
   align-self: stretch;
   font-family: ${p => p.$fontFamily};
-  font-size: 15px;
+  font-size: ${INPUT_FONT_SIZE}px;
   /* Khmer input spec (v2.1): ~24px line height (>=1.5x fontSize). English
      keeps its natural leading — omit the declaration rather than emit
      'normal', which css-to-react-native turns into the string
@@ -286,6 +290,22 @@ export default function AppTextField({
     [],
   );
 
+  // With larger system text Khmer no longer fits the field's height, and Android
+  // pushes text that does not fit upwards, cutting its upper signs: the input is
+  // then at least the font's own line tall, and the field grows with it.
+  const { fontScale } = useWindowDimensions();
+  const inputStyle =
+    isKhmer && fontScale > 1
+      ? [
+          webOutlineStyle,
+          {
+            minHeight: Math.ceil(
+              KHMER_FONT_LINE * INPUT_FONT_SIZE * fontScale,
+            ),
+          },
+        ]
+      : webOutlineStyle;
+
   return (
     <Container>
       {label && (
@@ -331,7 +351,7 @@ export default function AppTextField({
           $fontFamily={bodyFontFamily}
           $color={textColor}
           $isKhmer={isKhmer}
-          style={webOutlineStyle}
+          style={inputStyle}
           accessibilityState={{ disabled }}
         />
         {showSecureToggle && (
