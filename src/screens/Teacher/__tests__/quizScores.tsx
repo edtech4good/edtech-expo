@@ -183,7 +183,7 @@ main(async () => {
     await p.press('quiz-filter-passed');
     await p.press('quiz-questions-all');
     await p.press('quiz-choice-q2');
-    assert.equal(node(), before);
+    assert.ok(node() === before, 'the chip was built again');
     assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
     assert.equal(p.ids('quiz-question-').length, 5);
     // And the first quiz, chosen again, starts anew too.
