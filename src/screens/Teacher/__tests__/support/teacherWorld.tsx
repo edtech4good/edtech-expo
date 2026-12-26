@@ -40,6 +40,13 @@ const storage = {
 
 export const world = { offline: false };
 
+/** The app going to the back and coming to the front. */
+const appListeners = new Set<(state: string) => void>();
+export const app = {
+  emit: (state: 'active' | 'background' | 'inactive') => [...appListeners].forEach(l => l(state)),
+  listening: () => appListeners.size,
+};
+
 const { buildRootReducer } = require('../../../../redux/rootPersist');
 export const store = configureStore({
   reducer: buildRootReducer(storage),
@@ -97,6 +104,15 @@ api.apiSauceInstance.axiosInstance.defaults.adapter = async (config: any) => {
 // ---- stand-ins ----------------------------------------------------------------
 const Focus = React.createContext(true);
 const stubs: Record<string, unknown> = {
+  'react-native': {
+    __esModule: true,
+    AppState: {
+      addEventListener: (_type: string, listener: (state: string) => void) => {
+        appListeners.add(listener);
+        return { remove: () => appListeners.delete(listener) };
+      },
+    },
+  },
   'expo-router': {
     __esModule: true,
     useFocusEffect: (effect: () => void | (() => void)) => {

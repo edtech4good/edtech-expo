@@ -8,6 +8,7 @@ import { check, main } from './support/checks';
 import { answers, ASOF } from './support/answers';
 import {
   act,
+  app,
   clock,
   mount,
   ok,
@@ -108,6 +109,60 @@ main(async () => {
     page.focus();
     await settle();
     assert.equal(server.requests.length, 1);
+  });
+
+  /** The app leaves the front and comes back. */
+  async function comeBack() {
+    act(() => {
+      app.emit('background');
+      app.emit('active');
+    });
+    await settle();
+  }
+
+  await check('the app coming back to the front asks when the answer is older than 15 s', async () => {
+    const page = await answered();
+    clock.skew = TEACHER_FRESH_MS - 1000;
+    await comeBack();
+    assert.equal(server.requests.length, 0);
+    clock.skew = TEACHER_FRESH_MS + 1000;
+    await settle();
+    assert.equal(server.requests.length, 0, 'nothing while it is away');
+    act(() => {
+      app.emit('background');
+      app.emit('inactive');
+    });
+    await settle();
+    assert.equal(server.requests.length, 0, 'only the front counts');
+    await comeBack();
+    assert.equal(server.requests.length, 1);
+    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000, 'saved anew');
+  });
+
+  await check('coming back also asks when the last request failed, however new the answer', async () => {
+    const page = await answered();
+    serve(PATH('s1'), { status: 500 });
+    await act(async () => {
+      await page.now.refresh();
+    });
+    server.requests = [];
+    await comeBack();
+    assert.equal(server.requests.length, 1);
+  });
+
+  await check('a page without the focus does nothing when the app comes back', async () => {
+    const page = await answered();
+    assert.equal(app.listening(), 1);
+    page.blur();
+    assert.equal(app.listening(), 0);
+    clock.skew = TEACHER_FRESH_MS + 1000;
+    await comeBack();
+    assert.deepEqual(server.requests, []);
+    page.focus();
+    await settle();
+    assert.equal(server.requests.length, 1, 'opening it asks');
+    page.unmount();
+    assert.equal(app.listening(), 0);
   });
 
   const HOUR = 3_600_000;

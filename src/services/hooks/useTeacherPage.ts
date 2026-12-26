@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { store, useAppDispatch, useAppSelector } from '@/redux';
 import {
@@ -59,10 +60,11 @@ const env: TeacherFetchEnv = {
 /**
  * One teacher page's answer, kept under `key` (redux/slices/TeacherPagesSlice,
  * `teacherKeys`). What is kept shows at once. It is asked for again when the
- * page gets focus and the answer is older than TEACHER_FRESH_MS (or the last
- * request failed), when the key changes, when the connection comes back, and
- * on `refresh()`. `key` null asks nothing. `request` may change every render;
- * the latest is used.
+ * page is looked at again (it gets focus, or has it while the app or the
+ * browser tab comes back to the front) and the answer is older than
+ * TEACHER_FRESH_MS (or the last request failed), when the key changes, when
+ * the connection comes back, and on `refresh()`. `key` null asks nothing.
+ * `request` may change every render; the latest is used.
  */
 export default function useTeacherPage<T extends { asof: string }>(
   key: string | null,
@@ -89,12 +91,24 @@ export default function useTeacherPage<T extends { asof: string }>(
       if (!key || !ownerId || !id) return;
       const changed = shownKey.current !== undefined && shownKey.current !== key;
       shownKey.current = key;
-      const kept = getTeacherEntry(ownerId, key)(store.getState());
-      const { failure, gone } = teacherStatus(id);
-      const age = kept ? Date.now() - kept.savedAt : 0;
-      // A negative age: the device's clock was set back.
-      if (changed || !kept || failure || gone || age > TEACHER_FRESH_MS || age < 0) refresh();
-      if (kept) dispatch(TeacherPagesActions.touch({ ownerId, key }));
+      // What opening the page and coming back to it both do.
+      const askIfDue = () => {
+        const kept = getTeacherEntry(ownerId, key)(store.getState());
+        const { failure, gone } = teacherStatus(id);
+        const age = kept ? Date.now() - kept.savedAt : 0;
+        // A negative age: the device's clock was set back.
+        if (!kept || failure || gone || age > TEACHER_FRESH_MS || age < 0) refresh();
+      };
+      if (changed) refresh();
+      else askIfDue();
+      if (getTeacherEntry(ownerId, key)(store.getState())) {
+        dispatch(TeacherPagesActions.touch({ ownerId, key }));
+      }
+      // On the web this is the browser tab becoming visible.
+      const front = AppState.addEventListener('change', state => {
+        if (state === 'active') askIfDue();
+      });
+      return () => front?.remove();
     }, [id, key, ownerId, dispatch, refresh]),
   );
 
