@@ -237,6 +237,26 @@ check('the side menu lists three pages with Profile in the block at its bottom',
   assert.deepEqual(went, TARGETS);
 });
 
+check("the rail's profile button shows the initials the side menu shows, unspoken, for a learner and a teacher", () => {
+  state.isCorporate = true;
+  const texts = (n: ReactTestInstance) => n.findAll(m => typeof m.type === 'string' && typeof m.props.children === 'string').map(m => m.props.children as string).filter(Boolean);
+  const button = (r: ReactTestRenderer) =>
+    r.root.findAll(n => n.props.accessibilityLabel === 'drawer.profile' && n.props.style?.marginTop !== undefined && typeof n.props.onPress === 'function')[0];
+  for (const [who, initials] of [
+    [TEACHER, 'DS'],
+    [LEARNER, 'DS'],
+    [{ ...TEACHER, studentfirstname: '', studentlastname: '' }, 't'],
+    [{ ...TEACHER, studentfirstname: '', studentlastname: '', schoolusername: '' }, ''],
+  ] as const) {
+    profile = who;
+    const inRail = button(rail('index'));
+    assert.deepEqual(texts(inRail), initials ? [initials] : [], JSON.stringify(who));
+    assert.ok(inRail.findAll(n => n.props['aria-hidden'] === true).length > 0, 'hidden from screen readers');
+    assert.equal(inRail.findAll(n => n.props.source !== undefined).length, 0, 'no picture');
+    assert.deepEqual(texts(sidebar('index').root).filter(t => t === initials), initials ? [initials] : [], 'side menu');
+  }
+});
+
 check('the menu button is named after the four pages', () => {
   extra['./IconButton'] = { __esModule: true, default: (p: any) => h('button', { 'aria-label': p.accessibilityLabel }) };
   extra['@react-navigation/native'] = { __esModule: true, DrawerActions: {} };

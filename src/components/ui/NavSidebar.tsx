@@ -18,6 +18,7 @@ import { Image, Pressable, Text, TextStyle, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from './a11yHidden';
+import InitialsCircle, { personName } from './InitialsCircle';
 import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_SIDEBAR_WIDTH = 248;
@@ -27,7 +28,6 @@ const LOGO_WIDTH = 140;
 const LOGO_HEIGHT = 32;
 const ITEM_HEIGHT = 48;
 const ICON_SIZE = 24;
-const AVATAR_SIZE = 40;
 
 /**
  * Permanent labelled left sidebar for the corporate theme at desktop width
@@ -76,32 +76,20 @@ export interface NavSidebarViewProps {
   insetBottom?: number;
 }
 
-// Code-point safe initials from a full name (first + last word).
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '';
-  const first = Array.from(parts[0])[0] ?? '';
-  const last =
-    parts.length > 1 ? Array.from(parts[parts.length - 1])[0] ?? '' : '';
-  return `${first}${last}`;
-}
-
 // Latin gets the given sizes; Khmer gets a 13px floor and 1.6x line height.
 function useSidebarText() {
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   const semi = useFont('semi', 'body');
   const normal = useFont('normal', 'body');
-  const displayBold = useFont('bold', 'display');
   return (
-    weight: 'semi' | 'normal' | 'display',
+    weight: 'semi' | 'normal',
     size: number,
     color: string,
     latinLineHeight: number,
   ): TextStyle => {
     const fontSize = isKhmer ? Math.max(13, size) : size;
     return {
-      fontFamily:
-        weight === 'semi' ? semi : weight === 'display' ? displayBold : normal,
+      fontFamily: weight === 'semi' ? semi : normal,
       fontSize,
       lineHeight: isKhmer ? Math.round(fontSize * 1.6) : latinLineHeight,
       letterSpacing: 0,
@@ -231,19 +219,7 @@ export function NavSidebarView({
               ? theme.colors.primaryLight
               : 'transparent',
           })}>
-          <View
-            style={{
-              width: AVATAR_SIZE,
-              height: AVATAR_SIZE,
-              borderRadius: theme.radii.pill,
-              backgroundColor: theme.colors.primary,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}>
-            <Text style={text('display', 16, theme.colors.onPrimary, 20)}>
-              {initialsOf(studentName)}
-            </Text>
-          </View>
+          <InitialsCircle name={studentName} />
           <View style={{ flex: 1, minWidth: 0 }}>
             {!!studentName && (
               <Text
@@ -303,10 +279,7 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
     onPress: () => handleItemPress(item),
   }));
 
-  const fullName = `${profile?.studentfirstname ?? ''} ${
-    profile?.studentlastname ?? ''
-  }`.trim();
-  const displayName = fullName || profile?.schoolusername || '';
+  const displayName = personName(profile);
 
   return (
     <>

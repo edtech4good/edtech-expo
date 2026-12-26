@@ -1,4 +1,3 @@
-import { Images as EdtechImages } from '@/assets_edtech';
 import { Images } from '@/assets';
 import {
   activeNavRouteName,
@@ -16,14 +15,14 @@ import { useTranslation } from 'react-i18next';
 import { GestureResponderEvent, Image, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import styled, { useTheme } from 'styled-components/native';
-import { DECORATIVE_IMAGE } from './a11yHidden';
+import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './a11yHidden';
+import InitialsCircle, { personName } from './InitialsCircle';
 import useConfirmedLogout from './LogoutConfirm';
 
 export const NAV_RAIL_WIDTH = 88;
 const ITEM_WIDTH = 56;
 const ITEM_HEIGHT = 48;
 const LOGO_SIZE = 40;
-const AVATAR_SIZE = 40;
 const ICON_SIZE = 24;
 
 /**
@@ -181,15 +180,10 @@ export default function NavRail(props: DrawerContentComponentProps) {
         accessibilityRole="button"
         accessibilityLabel={t('drawer.profile')}
         style={{ marginTop: theme.layouts.small }}>
-        {/* The button around it is labelled; the picture adds nothing to say. */}
-        <Image
-          {...DECORATIVE_IMAGE}
-          source={EdtechImages.SampleProfile}
-          style={{
-            width: AVATAR_SIZE,
-            height: AVATAR_SIZE,
-            borderRadius: theme.radii.pill,
-          }}
+        {/* The button around it is labelled; the initials add nothing to say. */}
+        <InitialsCircle
+          name={personName(profile)}
+          {...HIDE_FROM_SCREEN_READERS}
         />
       </Pressable>
       {logoutDialog}
