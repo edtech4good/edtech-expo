@@ -1,6 +1,7 @@
 import { BackButton, DrawerButton, LearnerBackButton } from '@/components';
+import { khmerRoom } from '@/components/ui/khmerRoom';
 import { useAppSelector } from '@/redux';
-import { getResourcePath } from '@/redux/slices';
+import { getResourcePath, getSelectedLanguage } from '@/redux/slices';
 import { useDesign, useFont, useNavShell, useSetting } from '@/services';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import type { RouteProp, ParamListBase } from '@react-navigation/native';
@@ -20,6 +21,9 @@ export default function HomeStack() {
   const { updateResourcePath } = useSetting();
   const resourcePath = useAppSelector(getResourcePath);
   const { isDrawer } = useNavShell();
+  const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
+  // A title is one line: in Khmer it gets room below for the lowest signs.
+  const titleRoom = (size: number) => (isKhmer ? khmerRoom(size) : undefined);
 
   // Same shell check as (home)/_layout.tsx: only the kids drawer shell has
   // a drawer to toggle, so only it gets the hamburger. The corporate
@@ -38,6 +42,7 @@ export default function HomeStack() {
         fontFamily: displayBold,
         fontSize: theme.fontSizes.subtitle,
         color: theme.colors.onBackground,
+        ...titleRoom(theme.fontSizes.subtitle),
       }
     : undefined;
 
@@ -59,6 +64,7 @@ export default function HomeStack() {
           fontFamily: isCorporate ? displayBold : font,
           fontSize: theme.fontSizes.h4,
           color: theme.colors.onBackground,
+          ...titleRoom(theme.fontSizes.h4),
         },
         headerTitleAlign: 'center',
         headerRight: isDrawer ? () => <DrawerButton /> : undefined,

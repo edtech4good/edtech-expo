@@ -85,7 +85,7 @@ extra['@react-navigation/drawer'] = {
 };
 for (const name of ['./texts/H4', './texts/H5', './texts/H6', './texts/SH3'])
   extra[name] = { __esModule: true, default: text };
-extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getProfile: () => profile };
+extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getProfile: () => profile, getResourcePath: () => 'resources' };
 extra['@/screens/MyProgress/awards/AwardEarnedSheet'] = { __esModule: true, default: () => null };
 extra['@/components/ui/OfflineAnnouncerRegion'] = { __esModule: true, default: () => h('announcer') };
 const named = (name: string) => {
@@ -571,6 +571,28 @@ check('the side menu gives its three kinds of one-line text room when they are K
   assert.equal(khmer['drawer.logout'], null);
   profile = TEACHER;
   assert.equal(roomOf(sidebar('index'))['Dara Sok'], null, 'a Latin name');
+  state.language = 'en';
+});
+
+check("the lesson pages' header titles get room in Khmer only", () => {
+  nav('stack');
+  extra['expo-router'] = { ...(extra['expo-router'] as object), Stack: nav('stack') };
+  services.useSetting = () => ({ updateResourcePath: () => undefined });
+  const Home = require('../../../../app/(app)/(home)/home/_layout').default;
+  const titles = () => {
+    navigators = [];
+    screens = [];
+    render(h(Home));
+    const all = [navigators[0].props.screenOptions.headerTitleStyle, ...screens.map(s => s.options?.headerTitleStyle).filter(Boolean)];
+    return [...new Set(all.map(t => JSON.stringify([t.fontSize, t.paddingBottom, t.marginBottom])))];
+  };
+  state.isCorporate = true;
+  const sizes = THEME.fontSizes as any;
+  const room = (size: number) => Math.ceil(0.96 * size - (1.36 * size) / 2);
+  state.language = 'en';
+  assert.deepEqual(titles(), [sizes.h4, sizes.subtitle].map(size => JSON.stringify([size, undefined, undefined])));
+  state.language = 'km';
+  assert.deepEqual(titles(), [sizes.h4, sizes.subtitle].map(size => JSON.stringify([size, room(size), -room(size)])));
   state.language = 'en';
 });
 
