@@ -1,6 +1,6 @@
 import { AppButton, EyebrowText } from '@/components';
 import { QuestionColumn } from '@/components/kit';
-import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
+import { HIDE_FROM_SCREEN_READERS, VISUALLY_HIDDEN } from '@/components/ui/a11yHidden';
 import { useFont, useTypeRole } from '@/services';
 import { ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -81,14 +81,6 @@ const BESIDE_MIN_WIDTH = 768;
 const NARROW_STACKED_MIN_HEIGHT = 720;
 
 /** Readable by screen readers, invisible and out of the layout. */
-const VISUALLY_HIDDEN = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  overflow: 'hidden',
-  opacity: 0,
-} as const;
-
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // ---------------------------------------------------------------- ring

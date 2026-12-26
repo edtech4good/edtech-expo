@@ -21,3 +21,15 @@ export const DECORATIVE_IMAGE = {
   accessibilityElementsHidden: true,
   'aria-hidden': true,
 } as const;
+
+/**
+ * A text a screen reader reads but nobody sees: the web's stand-in for an
+ * accessibilityLabel on a node that is not a control, which browsers ignore.
+ */
+export const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  opacity: 0,
+} as const;

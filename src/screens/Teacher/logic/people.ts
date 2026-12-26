@@ -57,3 +57,11 @@ export function avatarTint(studentid: string): string {
   }
   return AVATAR_TINTS[hash % AVATAR_TINTS.length];
 }
+
+/**
+ * The language to set a name in: a name in Khmer script takes the Khmer font
+ * and line height whatever the interface speaks; any other follows the
+ * interface.
+ */
+export const scriptLanguage = (text: string): 'km' | undefined =>
+  /[\u1780-\u17FF]/.test(text) ? 'km' : undefined;

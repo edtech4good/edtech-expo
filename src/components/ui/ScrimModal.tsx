@@ -14,6 +14,8 @@ export interface ScrimModalProps {
    * out.
    */
   onRequestClose: () => void;
+  /** Once the dialog is on screen: the place to move focus into it. */
+  onShow?: () => void;
   children: React.ReactNode;
 }
 
@@ -24,6 +26,7 @@ export interface ScrimModalProps {
 export default function ScrimModal({
   visible,
   onRequestClose,
+  onShow,
   children,
 }: ScrimModalProps) {
   return (
@@ -32,7 +35,8 @@ export default function ScrimModal({
       transparent={true}
       presentationStyle="overFullScreen"
       visible={visible}
-      onRequestClose={onRequestClose}>
+      onRequestClose={onRequestClose}
+      onShow={onShow}>
       <BlackVeil opacity={0.8} />
       <Expanded justifyContent="center">{children}</Expanded>
     </Modal>
