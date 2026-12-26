@@ -434,6 +434,18 @@ main(async () => {
       head.props.onFocus({ target: target(true) });
     });
     assert.deepEqual(asked, [{ block: 'nearest', inline: 'nearest' }]);
+    // A browser that does not know the selector: nothing moves, nothing throws.
+    act(() => {
+      head.props.onFocus({
+        target: {
+          matches: () => {
+            throw new Error('not a valid selector');
+          },
+          scrollIntoView: (options: unknown) => asked.push(options),
+        },
+      });
+    });
+    assert.equal(asked.length, 1);
     await settle();
   });
 
@@ -540,7 +552,12 @@ main(async () => {
       assert.equal(flat.position, 'sticky');
       assert.equal(parseFloat(flat.left), 0);
     }
-    assert.equal(parseFloat(style(p, 'glance-scroll').scrollPaddingLeft), 150);
+    // Every head stops beside them when it is scrolled to; the scroller keeps no
+    // room of its own, or a name would count as hidden and move the table.
+    const heads = p.all(n => String(n['data-testid']).startsWith('glance-head-'));
+    assert.ok(heads.length > 1);
+    for (const head of heads) assert.equal(parseFloat(flatOf(head).scrollMarginLeft), 150);
+    assert.equal(style(p, 'glance-scroll').scrollPaddingLeft, undefined);
   });
 
   await check('on a phone system the head and the last row are as high beside the names as in the cells', async () => {

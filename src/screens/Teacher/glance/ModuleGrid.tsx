@@ -145,11 +145,7 @@ export default function ModuleGrid({
 
   const table =
     Platform.OS === 'web' ? (
-      <ScrollView
-        testID="glance-scroll"
-        horizontal
-        // A column head brought into view is not left under the names.
-        style={[{ flexGrow: 0 }, { scrollPaddingLeft: namesWidth } as unknown as ViewStyle]}>
+      <ScrollView testID="glance-scroll" horizontal style={{ flexGrow: 0 }}>
         <View
           {...role('table')}
           accessibilityLabel={label}

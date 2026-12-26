@@ -26,14 +26,21 @@ const RING_INSIDE = { outlineOffset: -2 } as unknown as ViewStyle;
 
 /**
  * On the web, a head that the keyboard reached is brought into view, clear of
- * the names (the scroller's scrollPaddingLeft). Only for the keyboard: under a
+ * the names (the head's scrollMarginLeft). Only for the keyboard: under a
  * mouse the table would move between press and release, and lose the click.
  */
 function showFocused(event: { target?: unknown }) {
   if (Platform.OS !== 'web') return;
   const node = event.target as Partial<HTMLElement> | undefined;
-  if (!node?.matches?.(':focus-visible')) return;
-  node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  // A browser that does not know the selector throws: the head stays put.
+  let byKeyboard = false;
+  try {
+    byKeyboard = !!node?.matches?.(':focus-visible');
+  } catch {
+    return;
+  }
+  if (!byKeyboard) return;
+  node?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 export interface ColumnHead {
@@ -114,6 +121,10 @@ export const HeadCell = memo(function HeadCell({
   onPress: (key: string) => void;
 }) {
   const size = useTextSize(13);
+  // The names lie over the scroller's left edge: a head brought into view stops
+  // beside them. On the head and not on the scroller, or a browser would take a
+  // focused name for hidden and scroll the table back to the left.
+  const namesWidth = useNameWidth();
   return (
     <View {...role('columnheader')} style={{ width, height }}>
       <Pressable
@@ -131,6 +142,7 @@ export const HeadCell = memo(function HeadCell({
             paddingBottom: 7,
           },
           RING_INSIDE,
+          Platform.OS === 'web' && ({ scrollMarginLeft: namesWidth } as unknown as ViewStyle),
         ]}>
         <Words
           size={size}
