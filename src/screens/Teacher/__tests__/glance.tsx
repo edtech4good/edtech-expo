@@ -390,6 +390,19 @@ main(async () => {
     }
   });
 
+  await check('a name and a head are buttons that fill at least 48, their ring inside', async () => {
+    assert.ok(gridHeights(18, 1).row >= 49 && gridHeights(18, 0.85).head >= 49);
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    for (const id of ['glance-name-st1', 'glance-head-ls1']) {
+      const flat = style(p, id);
+      for (const side of ['margin', 'marginTop', 'marginBottom']) {
+        assert.ok(!parseFloat(flat[side] ?? '0'), `${id} ${side}`);
+      }
+      assert.equal(parseFloat(flat.outlineOffset), -2, id);
+    }
+    assert.equal(parseFloat(style(p, 'glance-name-st1').paddingLeft ?? style(p, 'glance-name-st1').paddingInline), 14);
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');
@@ -454,7 +467,7 @@ main(async () => {
     assert.ok(gridHeights(22, 2).row >= 2 * 22 * 2);
     assert.ok(gridHeights(22, 2).head >= 3 * 22 * 2);
     assert.ok(gridHeights(22, 2).foot >= 2 * 22 * 2);
-    assert.equal(gridHeights(18, 1).row, 47);
+    assert.equal(gridHeights(18, 1).row, 49);
   });
 
   for (const count of [0, 1, 6]) {

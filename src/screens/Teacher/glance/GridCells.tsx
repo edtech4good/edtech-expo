@@ -20,6 +20,10 @@ import { nameWidth, SIDE, type GridCell } from './gridLogic';
 /** A role React Native's types do not list; a browser reads it. */
 export const role = (name: string) => ({ role: name }) as object;
 
+// The table's edge cuts off what is outside a cell: a browser draws the focus
+// ring inside it.
+const RING_INSIDE = { outlineOffset: -2 } as unknown as ViewStyle;
+
 export interface ColumnHead {
   key: string;
   /** "Lesson 3", or "Module quiz". */
@@ -108,15 +112,16 @@ export const HeadCell = memo(function HeadCell({
         accessibilityRole="button"
         accessibilityLabel={cardLabel(column.label, column.name?.text)}
         onPress={() => onPress(column.key)}
-        style={{
-          flex: 1,
-          // Room for the focus ring, which the table's edge would cut.
-          margin: 3,
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          paddingHorizontal: SIDE.head - 3,
-          paddingBottom: 4,
-        }}>
+        style={[
+          {
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            paddingHorizontal: SIDE.head,
+            paddingBottom: 7,
+          },
+          RING_INSIDE,
+        ]}>
         <Words
           size={size}
           line={18}
@@ -169,7 +174,7 @@ export const NameCell = memo(function NameCell({
         accessibilityRole="button"
         accessibilityLabel={cardLabel(name, username)}
         onPress={() => onOpen(studentid)}
-        style={{ flex: 1, margin: 3, justifyContent: 'center', paddingHorizontal: 11 }}>
+        style={[{ flex: 1, justifyContent: 'center', paddingHorizontal: 14 }, RING_INSIDE]}>
         <PersonName
           name={name}
           username={username}

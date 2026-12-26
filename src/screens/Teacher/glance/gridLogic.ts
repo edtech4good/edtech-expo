@@ -13,6 +13,8 @@ export const SHOWN = 10;
 const NAME_WIDTH = 150;
 const COLUMN_MIN = 96;
 export const NEW_EARNED = 5;
+/** 48 for the finger on a name or a head, and the line above the row. */
+const ROW_MIN = 49;
 /** What stands left and right of the words in a column: a head, a mark, the last row. */
 export const SIDE = { head: 4, mark: 6, foot: 4 };
 
@@ -98,8 +100,8 @@ export function columnWidth(tableWidth: number, columns: number, fontScale: numb
 export function gridHeights(line: number, fontScale: number) {
   const lines = (n: number) => Math.ceil(n * line * fontScale);
   return {
-    head: Math.max(46, lines(3) + 14),
-    row: Math.max(47, lines(2) + 10),
+    head: Math.max(ROW_MIN, lines(3) + 14),
+    row: Math.max(ROW_MIN, lines(2) + 10),
     foot: Math.max(44, lines(2) + 10),
   };
 }
