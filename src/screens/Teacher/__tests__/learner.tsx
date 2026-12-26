@@ -107,6 +107,7 @@ Object.assign(services, {
 });
 
 const LearnerScreen = require('../LearnerScreen').default;
+const { khmerRoom } = require('../../../components/ui/khmerRoom') as typeof import('../../../components/ui/khmerRoom');
 const { quizRows } = require('../learner/rows') as typeof import('../learner/rows');
 const UnitSelectionScreen = require('../../UnitSelection/UnitSelectionScreen').default;
 
@@ -453,9 +454,17 @@ async function main() {
     open(learner({ learner: { ...base, firstname: 'សុខា' } }));
     assert.equal(header.title, 'សុខា');
     assert.equal(header.headerTitleStyle.fontFamily, 'font-semi-body-km');
+    // Room below for the lowest Khmer signs, as the other header titles have.
+    const room = khmerRoom((THEME.fontSizes as any).h4)!;
+    assert.ok(room.paddingBottom > 0);
+    assert.deepEqual(
+      [header.headerTitleStyle.paddingBottom, header.headerTitleStyle.marginBottom],
+      [room.paddingBottom, room.marginBottom],
+    );
     open(learner());
     assert.equal(header.title, 'Testa');
     assert.equal(header.headerTitleStyle.fontFamily, 'font-semi-body-');
+    assert.equal(header.headerTitleStyle.paddingBottom, undefined);
   });
 
   await check('no first name: the username is the title', () => {

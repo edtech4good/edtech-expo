@@ -3,6 +3,8 @@ import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
 
+import { hasKhmer, khmerRoom } from '@/components/ui/khmerRoom';
+
 import type { TeacherClassesAnswer, TeacherOverviewAnswer } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getProfile, getTeacherChoice, getTeacherEntry, teacherKeys } from '@/redux/slices';
@@ -43,11 +45,14 @@ export default function useLearnerTitle(
   const fontFamily = useFont('semi', 'body', scriptLanguage(title));
   const fontSize = theme.fontSizes.h4;
   const color = theme.colors.customHeaderTitle;
+  // A header title is one line: in Khmer it needs room below for the lowest signs.
+  const khmer = hasKhmer(title);
 
   // Before the page is painted: another learner's name must never show.
   useLayoutEffect(() => {
-    navigation.setOptions({ title, headerTitleStyle: { fontFamily, fontSize, color } });
-  }, [navigation, title, fontFamily, fontSize, color]);
+    const headerTitleStyle = { fontFamily, fontSize, color, ...(khmer ? khmerRoom(fontSize) : {}) };
+    navigation.setOptions({ title, headerTitleStyle });
+  }, [navigation, title, fontFamily, fontSize, color, khmer]);
 
   return title;
 }
