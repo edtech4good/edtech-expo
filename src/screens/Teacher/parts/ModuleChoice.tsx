@@ -1,5 +1,9 @@
+import { MaterialIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
+import { Pressable, Text, View } from 'react-native';
 
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
+import usePageText from '@/components/ui/usePageText';
 import { textOf, type ContentText, type TranslatableRow } from '@/i18n/contentText';
 import type { TeacherCurriculumName, TeacherGradeName, TeacherLevelName } from '@/models';
 import { useAppSelector } from '@/redux';
@@ -16,8 +20,59 @@ export type ModuleOption = TeacherLevelName & {
   curriculum: TeacherCurriculumName;
 };
 
+/** The chosen module as the heading of what it shows, with a small arrow. */
+function Heading({
+  value,
+  valueLanguage,
+  spoken,
+  open,
+  onPress,
+  testID,
+  fieldRef,
+}: {
+  value: string;
+  valueLanguage?: string;
+  spoken: string;
+  open: boolean;
+  onPress?: () => void;
+  testID: string;
+  fieldRef: ReturnType<typeof useDialog>['field'];
+}) {
+  const { text, theme } = usePageText(valueLanguage);
+  const style = text('display', 'bold', 18, theme.colors.onBackground, 23);
+  if (!onPress) {
+    return (
+      <Text testID={testID} accessibilityRole="header" style={[style, { flexShrink: 1 }]}>
+        {value}
+      </Text>
+    );
+  }
+  return (
+    <View accessibilityRole="header" style={{ flexShrink: 1 }}>
+      <Pressable
+        ref={fieldRef}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={spoken}
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={onPress}
+        style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text style={[style, { flexShrink: 1 }]}>{value}</Text>
+        <MaterialIcons
+          {...HIDE_FROM_SCREEN_READERS}
+          name="keyboard-arrow-down"
+          size={24}
+          color={theme.colors.onBackground}
+        />
+      </Pressable>
+    </View>
+  );
+}
+
 /**
- * The module a page shows, and choosing another. Names follow the interface's
+ * The module a page shows, and choosing another: a labelled field, or as
+ * `heading` the module's name over what belongs to it. Names follow the interface's
  * language where translated. With modules of more than one curriculum or
  * grade, each row says which. With one module it is plain text. Give it the
  * overview's modules and useTeacherModuleChoice()'s current and choose.
@@ -27,11 +82,13 @@ export default function ModuleChoice({
   current,
   onChoose,
   testID = 'module-choice',
+  variant = 'field',
 }: {
   modules?: readonly ModuleOption[];
   current?: ModuleOption;
   onChoose: (levelid: string) => void;
   testID?: string;
+  variant?: 'field' | 'heading';
 }) {
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
@@ -46,17 +103,29 @@ export default function ModuleChoice({
 
   return (
     <>
-      <ChoiceField
-        ref={dialog.field}
-        testID={testID}
-        variant="field"
-        label={label}
-        value={chosen.text}
-        valueLanguage={scriptLanguage(chosen.text) ?? chosen.language}
-        spoken={`${label}, ${chosen.text}`}
-        open={dialog.open}
-        onPress={several ? dialog.show : undefined}
-      />
+      {variant === 'heading' ? (
+        <Heading
+          fieldRef={dialog.field}
+          testID={testID}
+          value={chosen.text}
+          valueLanguage={scriptLanguage(chosen.text) ?? chosen.language}
+          spoken={`${label}, ${chosen.text}`}
+          open={dialog.open}
+          onPress={several ? dialog.show : undefined}
+        />
+      ) : (
+        <ChoiceField
+          ref={dialog.field}
+          testID={testID}
+          variant="field"
+          label={label}
+          value={chosen.text}
+          valueLanguage={scriptLanguage(chosen.text) ?? chosen.language}
+          spoken={`${label}, ${chosen.text}`}
+          open={dialog.open}
+          onPress={several ? dialog.show : undefined}
+        />
+      )}
       {several && (
         <ChoiceDialog
           testID={`${testID}-dialog`}

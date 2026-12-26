@@ -41,6 +41,7 @@ import type {
 import { columnWidth, gridHeights, newest } from '../glance/gridLogic';
 
 const Screen = require('../MyClassScreen').default;
+const ModuleChoice = require('../parts/ModuleChoice').default;
 const page = () => open(() => h(Screen));
 
 const MODULES = [module_('lv1', 1, 'Counting'), module_('lv2', 2, 'Adding')];
@@ -358,6 +359,18 @@ main(async () => {
     await settle();
     assert.equal(p.ids('glance-row-').length, 1);
     assert.equal(p.label('glance-module'), 'Module, Counting');
+  });
+
+  await check('the heading is the shared module chooser, with its list and its words', async () => {
+    const p = await wide({ learners: LEARNERS });
+    assert.equal(p.r.root.findByType(ModuleChoice).props.variant, 'heading');
+    assert.equal(p.label('glance-module'), 'Module, Adding');
+    await p.press('glance-module');
+    assert.deepEqual(p.ids('glance-module-dialog-option-'), [
+      'glance-module-dialog-option-lv1',
+      'glance-module-dialog-option-lv2',
+    ]);
+    assert.ok(p.texts().includes(texts('en')('teacher.pick.chooseModule')));
   });
 
   await check('one module is a plain heading, not a button', async () => {

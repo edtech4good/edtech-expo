@@ -10,13 +10,13 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock';
 import type { TeacherModuleAnswer, TeacherOverviewModule } from '@/models';
 import type { TeacherAnswer } from '@/services';
 
+import ModuleChoice from '../parts/ModuleChoice';
 import { useSmallSize } from '../parts/sizes';
 import Spoken from '../parts/Spoken';
 import TextLink from '../parts/TextLink';
 import useContentName from '../scores/useContentName';
 import Words from '../scores/Words';
 import ModuleGrid from './ModuleGrid';
-import ModuleHeading from './ModuleHeading';
 
 /** What the marks of the table mean. */
 function Legend() {
@@ -108,7 +108,13 @@ export default function ModuleGlance({
           columnGap: 18,
           rowGap: 4,
         }}>
-        <ModuleHeading modules={modules} current={current} onChoose={onChoose} />
+        <ModuleChoice
+          variant="heading"
+          testID="glance-module"
+          modules={modules}
+          current={current}
+          onChoose={onChoose}
+        />
         <Legend />
       </View>
       {data ? (
