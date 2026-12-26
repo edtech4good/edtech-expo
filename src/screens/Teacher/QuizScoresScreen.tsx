@@ -1,15 +1,56 @@
-import { View } from 'react-native';
-import { useTheme } from 'styled-components/native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useTeacherClass, useTeacherQuiz } from '@/services';
+
+import { TeacherPage, usePageFrame } from './parts';
+import NoClasses from './scores/NoClasses';
+import QuizView from './scores/QuizView';
+import { QuizSkeleton } from './scores/Skeletons';
+import { useTeacherBack } from './TeacherBackButton';
 
 /** A lesson's quiz results, or those of a module's own quiz. */
-export default function QuizScoresScreen(_props: {
-  kind: 'lesson' | 'module';
-}) {
-  const theme = useTheme();
+export default function QuizScoresScreen({ kind }: { kind: 'lesson' | 'module' }) {
+  const { t } = useTranslation();
+  const params = useLocalSearchParams<{ lessonid?: string; levelid?: string }>();
+  const id = kind === 'lesson' ? params.lessonid : params.levelid;
+  const { answer: classList, classes, current } = useTeacherClass();
+  const answer = useTeacherQuiz({ kind, id });
+  const { wide } = usePageFrame();
+  const { back } = useTeacherBack('/teacher/scores');
+
+  const lesson = answer.data?.lesson;
+  const title =
+    kind === 'module'
+      ? t('screen.level.moduleQuiz.chip')
+      : lesson
+        ? t('screen.level.lessonChip', { n: lesson.lessonorder })
+        : t('teacher.nav.scores');
+  const navigation = useNavigation();
+  useEffect(() => {
+    navigation.setOptions({ title });
+  }, [navigation, title]);
+
   return (
-    <View
+    <TeacherPage
+      // The navigator keeps one page and changes its parameters: another
+      // lesson or class starts at the top, with nothing chosen.
+      key={`${current?.standardid}/${id}`}
       testID="teacher-quiz-scores"
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
-    />
+      title={title}
+      hasHeader
+      answer={answer}
+      onBack={back}
+      skeleton={<QuizSkeleton />}
+      above={classList.data && classes.length === 0 && <NoClasses />}>
+      {data => (
+        <QuizView
+          answer={data}
+          wide={wide}
+          onLearner={studentid => router.navigate(`/teacher/learners/${studentid}`)}
+        />
+      )}
+    </TeacherPage>
   );
 }

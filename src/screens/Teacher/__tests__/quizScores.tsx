@@ -1,0 +1,365 @@
+/**
+ * The page of one lesson's quizzes, or of a module's own quiz: the order of the
+ * learners, the choices above them, the hardest questions, and its states, in
+ * both designs and in Khmer.
+ */
+import {
+  act,
+  assert,
+  begin,
+  check,
+  h,
+  main,
+  ok,
+  open,
+  paths,
+  person,
+  people,
+  question,
+  quizAnswer,
+  result,
+  route,
+  serve,
+  server,
+  serveClass,
+  standing,
+  titles,
+  went,
+  module_,
+  answers,
+} from './support/scoresWorld';
+
+const QuizScoresScreen = require('../QuizScoresScreen').default;
+const { missedQuestions, questionWords } = require('../scores/scoresLogic');
+
+const lessonPage = () => open(() => h(QuizScoresScreen, { kind: 'lesson' }));
+
+const LEARNERS = [
+  person('a', 'Asha'),
+  person('b', 'Boran'),
+  person('c', ''),
+  person('d', 'ដារា'),
+  person('e', 'Eng'),
+  person('f', 'Fon'),
+];
+// a and e have the same best; c and f have not tried.
+const RESULTS = [
+  result('e', 90, true, 1),
+  result('b', 79.6, false, 3),
+  result('a', 90, true, 2),
+  result('d', 100),
+];
+const QUIZ = standing({
+  lessonquizid: 'q1',
+  lessonquizname: 'First',
+  tried: 4,
+  passed: 3,
+  average: 89.9,
+  results: RESULTS,
+  questions: [question(4, 1, 4), question(2, 3, 4), question(1, 4, 4)],
+});
+
+function serveLesson(quizzes = [QUIZ], lesson = 'ls7', over = {}) {
+  serveClass([module_('lv1', 1)]);
+  serve(paths.lesson(lesson), ok(quizAnswer(quizzes, LEARNERS, over)));
+  route.params = { lessonid: lesson };
+}
+
+const ORDER = ['d', 'a', 'e', 'b', 'c', 'f'].map(id => `quiz-learner-${id}`);
+
+main(async () => {
+  for (const look of ['kids', 'corporate'] as const) {
+    await check(`${look}: heading, line and header title`, async () => {
+      begin(look);
+      serveLesson();
+      const p = await lessonPage();
+      assert.ok(p.texts().includes('Adding to ten'));
+      assert.ok(p.texts().includes('Class 1A · 3 of 6 passed · average 90%'));
+      assert.equal(titles.at(-1), 'Lesson 7');
+    });
+
+    await check(`${look}: best first, equal ones in the server's order, not tried last`, async () => {
+      begin(look);
+      serveLesson();
+      const p = await lessonPage();
+      assert.deepEqual(p.ids('quiz-learner-'), ORDER);
+      assert.equal(p.label('quiz-learner-a'), 'Asha, 2 tries, 90%, Passed');
+      assert.equal(p.label('quiz-learner-e'), 'Eng, 1 try, 90%, Passed');
+      // Not passed never reads as the pass mark.
+      assert.equal(p.label('quiz-learner-b'), 'Boran, 3 tries, 79%, Not yet');
+      // No first name: the username; not tried: no percent.
+      assert.equal(p.label('quiz-learner-c'), 'c.k, No result, Not tried');
+    });
+
+    await check(`${look}: each choice with its number shows those learners; one is checked`, async () => {
+      begin(look);
+      serveLesson();
+      const p = await lessonPage();
+      const chips = () => ['all', 'passed', 'notYet', 'notTried'].map(id => p.label(`quiz-filter-${id}`));
+      assert.deepEqual(chips(), ['All 6', 'Passed 3', 'Not yet 1', 'Not tried 2']);
+      for (const [id, ids] of [
+        ['passed', ['d', 'a', 'e']],
+        ['notYet', ['b']],
+        ['notTried', ['c', 'f']],
+        ['all', ['d', 'a', 'e', 'b', 'c', 'f']],
+      ] as const) {
+        await p.press(`quiz-filter-${id}`);
+        assert.deepEqual(p.ids('quiz-learner-'), ids.map(x => `quiz-learner-${x}`), id);
+        assert.equal(p.host(`quiz-filter-${id}`).props['aria-checked'], true);
+      }
+    });
+
+    await check(`${look}: a learner's row opens that learner`, async () => {
+      begin(look);
+      serveLesson();
+      const p = await lessonPage();
+      await p.press('quiz-learner-b');
+      assert.deepEqual(went, ['/teacher/learners/b']);
+    });
+  }
+
+  await check('a choice with nobody says so', async () => {
+    begin();
+    serveLesson([standing({ tried: 1, passed: 1, results: [result('a', 90)] })]);
+    const p = await lessonPage();
+    await p.press('quiz-filter-notYet');
+    assert.equal(p.label('quiz-filter-notYet'), 'Not yet 0');
+    assert.ok(p.textsIn('quiz-learners').includes('No learners here'));
+    assert.deepEqual(p.ids('quiz-learner-').length, 0);
+  });
+
+  await check('two quizzes: the first is chosen; another has its own numbers and starts at All', async () => {
+    begin();
+    const second = standing({
+      lessonquizid: 'q2',
+      lessonquizname: 'Second',
+      tried: 1,
+      passed: 0,
+      average: 50,
+      results: [result('f', 50, false)],
+      questions: [question(9, 0, 1)],
+    });
+    serveLesson([QUIZ, second]);
+    const p = await lessonPage();
+    assert.equal(p.host('quiz-choice-q1').props['aria-checked'], true);
+    assert.equal(p.host('quiz-choice-q2').props['aria-checked'], false);
+    await p.press('quiz-filter-passed');
+    await p.press('quiz-choice-q2');
+    assert.equal(p.label('quiz-filter-all'), 'All 6');
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.ok(p.texts().includes('Class 1A · 0 of 6 passed · average 50%'));
+    assert.equal(p.ids('quiz-learner-')[0], 'quiz-learner-f');
+    assert.deepEqual(p.ids('quiz-question-').length, 1);
+    assert.ok(p.has('quiz-question-9'));
+  });
+
+  await check('one quiz: no choice of quizzes', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.equal(p.has('quiz-choice'), false);
+  });
+
+  await check("the module's own quiz: the module's name and its chip as title", async () => {
+    begin();
+    serveClass([module_('lv1', 1)]);
+    serve(
+      paths.moduleQuiz('lv1'),
+      ok(quizAnswer([standing({ lessonquizid: null, lessonquizname: null, tried: 1, passed: 1, average: 100, results: [result('a', 100)] })], LEARNERS, { lesson: null })),
+    );
+    route.params = { levelid: 'lv1' };
+    const p = await open(() => h(QuizScoresScreen, { kind: 'module' }));
+    assert.ok(server.requests.includes(paths.moduleQuiz('lv1')));
+    assert.ok(p.texts().includes('Adding'));
+    assert.ok(p.texts().includes('Class 1A · 1 of 6 passed · average 100%'));
+    assert.equal(titles.at(-1), 'Module quiz');
+    assert.equal(p.has('quiz-choice'), false);
+    assert.ok(p.has('quiz-learner-a'));
+  });
+
+  await check('questions: only those somebody got wrong, in the server\'s order, as one sentence each', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.deepEqual(p.ids('quiz-question-'), ['quiz-question-4', 'quiz-question-2']);
+    assert.ok(p.textsIn('quiz-question-4').includes('Question 4, Heading 4, 1 of 4 right'));
+    assert.ok(p.texts().includes('Heading 4?'));
+    assert.ok(p.texts().includes("From each learner's latest try"));
+    assert.equal(p.has('quiz-questions-all'), false);
+    // Not buttons.
+    assert.equal(p.all(x => String(x['data-testid']).startsWith('quiz-question-') && x.role === 'button').length, 0);
+  });
+
+  await check('questions: five, then "Show all 7"', async () => {
+    begin();
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    serveLesson([standing({ tried: 4, results: [result('a', 50)], questions: many })]);
+    const p = await lessonPage();
+    assert.equal(p.ids('quiz-question-').length, 5);
+    assert.ok(p.textsIn('quiz-questions-all').includes('Show all 7'));
+    await p.press('quiz-questions-all');
+    assert.equal(p.ids('quiz-question-').length, 7);
+    assert.equal(p.has('quiz-questions-all'), false);
+  });
+
+  await check('questions: everybody right says so; nobody tried has no such part', async () => {
+    begin();
+    serveLesson([standing({ tried: 2, passed: 2, average: 100, results: [result('a', 100)], questions: [question(1, 2, 2)] })]);
+    const p = await lessonPage();
+    assert.ok(p.textsIn('quiz-questions').includes('Everybody who tried got every question right.'));
+    assert.equal(p.ids('quiz-question-').filter(id => id !== 'quiz-questions').length, 0);
+
+    begin();
+    serveLesson([standing({ questions: [question(1, 0, 0)] })]);
+    const q = await lessonPage();
+    assert.equal(q.has('quiz-questions'), false);
+    assert.ok(q.texts().includes('Class 1A · 0 of 6 passed'));
+    assert.equal(q.label('quiz-filter-notTried'), 'Not tried 6');
+  });
+
+  await check('a sentence with blanks: shown with short lines, spoken as pauses, never translated', async () => {
+    for (const language of ['en', 'km'] as const) {
+      begin('corporate', language);
+      const blank = question(3, 1, 4, {
+        templatetypeid: 8,
+        questiontext: '2 + ----- = -----',
+        questionheading: { headingtext: 'Fill in the missing part' },
+        translations: { km: { headingtext: 'បំពេញ', questiontext: 'មិនត្រូវបង្ហាញ' } },
+      });
+      serveLesson([standing({ tried: 4, results: [result('a', 50)], questions: [blank] })]);
+      const p = await lessonPage();
+      assert.ok(p.texts().includes('2 + _____ = _____'), language);
+      const said = p.textsIn('quiz-question-3').find(t => t.includes('2 +'))!;
+      assert.ok(p.textsIn('quiz-question-3').some(t => t.includes(', 2 +, =, ')), said);
+      assert.ok(!p.textsIn('quiz-question-3').some(t => t.includes(', 2 + _')));
+    }
+  });
+
+  await check('the question is its heading, translated; then the other text; then only its number', () => {
+    const translated = question(1, 0, 1, {
+      translations: { km: { headingtext: 'សំណួរ', questiontext: 'ផ្សេង' } },
+    }).question;
+    assert.equal(questionWords(translated, 'km').text, 'សំណួរ');
+    assert.equal(questionWords(translated, 'km').language, 'km');
+    assert.equal(questionWords(translated, 'en').text, 'Heading 1?');
+    const headless = question(1, 0, 1, { questionheading: { headingtext: ' ' } }).question;
+    assert.equal(questionWords(headless, 'en').text, 'Stem 1?');
+    const blankless = question(1, 0, 1, { templatetypeid: 8, questiontext: '' }).question;
+    assert.equal(questionWords(blankless, 'en').text, 'Heading 1?');
+    const empty = question(1, 0, 1, { questiontext: '', questionheading: { headingtext: '' } }).question;
+    assert.equal(questionWords(empty, 'en'), null);
+    assert.deepEqual(missedQuestions([question(1, 0, 0), question(2, 0, 1)]).map((q: any) => q.number), [2]);
+  });
+
+  await check('from one lesson to another everything starts anew, also before the answer', async () => {
+    begin();
+    serveLesson();
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    serveLesson([standing({ tried: 4, results: RESULTS, questions: many })]);
+    serve(paths.lesson('ls8'), ok(quizAnswer([standing({ lessonquizid: 'q1', tried: 4, results: RESULTS, questions: many })], LEARNERS, { lesson: { lessonid: 'ls8', lessonname: 'Another', lessonorder: 8 } })));
+    const p = await lessonPage();
+    await p.press('quiz-filter-passed');
+    await p.press('quiz-questions-all');
+    server.hold = true;
+    route.params = { lessonid: 'ls8' };
+    await p.rerender();
+    assert.ok(p.has('teacher-loading'));
+    assert.ok(!p.texts().includes('Adding to ten'));
+    assert.equal(titles.at(-1), 'Scores');
+    server.hold = false;
+    await act(async () => {
+      server.held.splice(0).forEach(go => go());
+    });
+    await p.rerender();
+    assert.ok(p.texts().includes('Another'));
+    assert.equal(titles.at(-1), 'Lesson 8');
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-question-').length, 5);
+  });
+
+  await check('a lesson already kept, shown at once, also starts anew', async () => {
+    begin();
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    const same = [standing({ tried: 4, results: RESULTS, questions: many })];
+    serveLesson(same);
+    serve(paths.lesson('ls8'), ok(quizAnswer(same, LEARNERS)));
+    const p = await lessonPage();
+    route.params = { lessonid: 'ls8' };
+    await p.rerender();
+    await p.press('quiz-filter-passed');
+    await p.press('quiz-questions-all');
+    // Back to the first: nothing to wait for, so no loading in between.
+    route.params = { lessonid: 'ls7' };
+    await p.rerender();
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-question-').length, 5);
+  });
+
+  await check("a quiz's name in the other script is set in that script's font", async () => {
+    begin();
+    serveLesson([QUIZ, standing({ lessonquizid: 'q2', lessonquizname: 'សំណួរទីពីរ' })]);
+    const p = await lessonPage();
+    const style = (name: string) =>
+      JSON.stringify(p.all(x => x.style !== undefined).find(n => n.children[0] === name)!.props.style);
+    assert.match(style('សំណួរទីពីរ'), /font-semi-body-km/);
+    assert.doesNotMatch(style('First'), /-km"/);
+  });
+
+  await check('a lesson that is gone: said, with Back and nothing to retry', async () => {
+    begin();
+    serveLesson();
+    serve(paths.lesson('ls7'), { status: 404, body: { error: true } });
+    const p = await lessonPage();
+    assert.ok(p.has('teacher-unavailable'));
+    assert.equal(p.has('teacher-unavailable-retry'), false);
+    await p.press('teacher-unavailable-back');
+    assert.deepEqual(went, ['/teacher/scores']);
+  });
+
+  await check('loading; no connection with nothing kept: Retry and Back', async () => {
+    begin();
+    serveLesson();
+    server.hold = true;
+    const p = await lessonPage();
+    assert.ok(p.has('teacher-loading'));
+
+    begin();
+    serveLesson();
+    serve(paths.lesson('ls7'), { network: true });
+    const q = await lessonPage();
+    assert.ok(q.has('teacher-unavailable-retry'));
+    assert.ok(q.has('teacher-unavailable-back'));
+  });
+
+  await check('a kept answer stays under the note when asking again fails', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    serve(paths.lesson('ls7'), { status: 500 });
+    await p.press('teacher-refresh');
+    assert.ok(p.has('teacher-saved-note'));
+    assert.deepEqual(p.ids('quiz-learner-'), ORDER);
+  });
+
+  await check('a lesson without a quiz says so', async () => {
+    begin();
+    serveLesson([]);
+    const p = await lessonPage();
+    assert.ok(p.texts().includes('No quiz in this lesson'));
+    assert.equal(p.has('quiz-filter-all'), false);
+  });
+
+  await check('Khmer: the app\'s own words, and names and questions in their translation', async () => {
+    begin('kids', 'km');
+    const asked = question(4, 1, 4, { translations: { km: { headingtext: 'តើប៉ុន្មាន?' } } });
+    serveLesson([standing({ tried: 4, passed: 3, average: 80, results: RESULTS, questions: [asked] })], 'ls7', {
+      lesson: { lessonid: 'ls7', lessonname: 'Adding to ten', lessonorder: 7, translations: { km: { lessonname: 'បូកដល់ដប់' } } },
+    });
+    const p = await lessonPage();
+    assert.ok(p.texts().includes('បូកដល់ដប់'));
+    assert.equal(titles.at(-1), 'មេរៀនទី 7');
+    assert.equal(p.label('quiz-filter-all'), 'ទាំងអស់ 6');
+    assert.ok(p.texts().includes('តើប៉ុន្មាន?'));
+    assert.equal(p.label('quiz-learner-d'), 'ដារា, បានធ្វើ 1 ដង, 100%, បានជាប់');
+  });
+});

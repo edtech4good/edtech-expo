@@ -3,8 +3,15 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
-/** The way back from a detail page, for the button and for a page that cannot be shown. */
-export function useTeacherBack(parent: '/teacher/learners' | '/teacher/scores') {
+type TeacherParent = '/teacher/learners' | '/teacher/scores';
+
+/**
+ * Back from a teacher's detail page: to the page the teacher came from, and to
+ * `parent` when there is none (a reload, a link). The history asked is that of
+ * the teacher's own navigator: the app's router would also count the sign-in
+ * page underneath. For the header's arrow and for a page's own Back button.
+ */
+export function useTeacherBack(parent: TeacherParent) {
   const navigation = useNavigation();
 
   const cameFromSomewhere = useCallback(() => {
@@ -23,17 +30,8 @@ export function useTeacherBack(parent: '/teacher/learners' | '/teacher/scores') 
   return { back, cameFromSomewhere };
 }
 
-/**
- * Back from a teacher's detail page: to the page the teacher came from, and to
- * `parent` when there is none (a reload, a link). The history asked is that of
- * the teacher's own navigator: the app's router would also count the sign-in
- * page underneath.
- */
-export default function TeacherBackButton({
-  parent,
-}: {
-  parent: '/teacher/learners' | '/teacher/scores';
-}) {
+/** The back arrow of a detail page's header; it takes Android's Back too. */
+export default function TeacherBackButton({ parent }: { parent: TeacherParent }) {
   const { back, cameFromSomewhere } = useTeacherBack(parent);
 
   // Android's Back button. With a page to go back to, the navigator does that

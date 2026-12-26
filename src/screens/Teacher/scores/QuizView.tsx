@@ -1,0 +1,309 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+
+import { cardLabel } from '@/components/cardLabel';
+import AppButton from '@/components/ui/AppButton';
+import PageCard from '@/components/ui/PageCard';
+import type { TeacherQuizAnswer, TeacherQuizStanding } from '@/models';
+import { useAppSelector } from '@/redux';
+import { getSelectedLanguage } from '@/redux/slices';
+
+import { scriptLanguage, shownName } from '../logic/people';
+import { percentText, resultPercent } from '../logic/results';
+import {
+  ChoiceChips,
+  LearnerAvatar,
+  ListCard,
+  ListRow,
+  PageHeading,
+  ResultTag,
+  RESULT_KEYS,
+  useSmallSize,
+} from '../parts';
+import {
+  filterResults,
+  learnerResults,
+  missedQuestions,
+  questionWords,
+  RESULT_FILTERS,
+  standingText,
+  type LearnerResult,
+  type ResultFilter,
+} from './scoresLogic';
+import useContentName from './useContentName';
+import Words from './Words';
+
+const QUESTIONS_AT_FIRST = 5;
+
+function LearnerRow({
+  row,
+  onPress,
+}: {
+  row: LearnerResult;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const small = useSmallSize();
+  const { learner, result, state } = row;
+  const { name } = shownName(learner);
+  const tries = result
+    ? t('teacher.tries', { count: result.tries })
+    : t('teacher.noResult');
+  const percent = result
+    ? percentText(resultPercent(result.best, result.passed))
+    : null;
+  return (
+    <ListRow
+      testID={`quiz-learner-${learner.studentid}`}
+      spoken={cardLabel(name, tries, percent, t(RESULT_KEYS[state]))}
+      onPress={onPress}
+      arrow={false}
+      leading={<LearnerAvatar learner={learner} />}
+      trailing={
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            // Narrow: what this leaves is the name's.
+            columnGap: 8,
+          }}>
+          {!!percent && (
+            <Words size={15} line={21} weight="bold">
+              {percent}
+            </Words>
+          )}
+          {/* One width for the tags, so that the percents stand in a line. */}
+          <View style={{ minWidth: 84 }}>
+            <ResultTag state={state} />
+          </View>
+        </View>
+      }>
+      <Words size={15} line={21} weight="semi" language={scriptLanguage(name)}>
+        {name}
+      </Words>
+      <Words size={small} line={18} color="soft">
+        {tries}
+      </Words>
+    </ListRow>
+  );
+}
+
+function HardestQuestions({ quiz }: { quiz: TeacherQuizStanding }) {
+  const { t } = useTranslation();
+  const language = useAppSelector(getSelectedLanguage);
+  const small = useSmallSize();
+  const [all, setAll] = useState(false);
+  const missed = missedQuestions(quiz.questions);
+  return (
+    <View testID="quiz-questions" style={{ gap: 10 }}>
+      <View>
+        <PageHeading title={t('teacher.questions.title')} />
+        <Words size={small} line={18} color="soft">
+          {t('teacher.questions.note')}
+        </Words>
+      </View>
+      {missed.length === 0 ? (
+        <PageCard padding={14}>
+          <Words size={15} line={21}>
+            {t('teacher.questions.allRight')}
+          </Words>
+        </PageCard>
+      ) : (
+        <ListCard>
+          {(all ? missed : missed.slice(0, QUESTIONS_AT_FIRST)).map(item => {
+            const number = t('teacher.questions.number', { n: item.number });
+            const right = t('teacher.questions.right', {
+              right: item.right,
+              tried: item.tried,
+            });
+            const words = questionWords(item.question, language);
+            return (
+              <ListRow
+                key={item.question.questionid}
+                testID={`quiz-question-${item.number}`}
+                spoken={cardLabel(number, words?.spoken, right)}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    columnGap: 12,
+                  }}>
+                  <Words size={15} line={21} weight="semi">
+                    {number}
+                  </Words>
+                  <Words size={small} line={18} color="soft">
+                    {right}
+                  </Words>
+                </View>
+                {!!words && (
+                  <Words size={14} line={20} language={words.language} numberOfLines={2}>
+                    {words.text}
+                  </Words>
+                )}
+              </ListRow>
+            );
+          })}
+        </ListCard>
+      )}
+      {!all && missed.length > QUESTIONS_AT_FIRST && (
+        <AppButton
+          testID="quiz-questions-all"
+          variant="secondary"
+          label={t('teacher.showAll', { count: missed.length })}
+          onPress={() => setAll(true)}
+          fullWidth
+        />
+      )}
+    </View>
+  );
+}
+
+/** Everything about the chosen quiz. Another quiz starts it anew. */
+function ChosenQuiz({
+  quiz,
+  answer,
+  wide,
+  chips,
+  onLearner,
+}: {
+  quiz: TeacherQuizStanding;
+  answer: TeacherQuizAnswer;
+  wide: boolean;
+  chips: React.ReactNode;
+  onLearner: (studentid: string) => void;
+}) {
+  const { t } = useTranslation();
+  const small = useSmallSize();
+  const [filter, setFilter] = useState<ResultFilter>('all');
+  const rows = learnerResults(answer.learners, quiz.results);
+  const shown = filterResults(rows, filter);
+  const named = answer.lesson
+    ? { row: answer.lesson, field: 'lessonname' }
+    : { row: answer.level, field: 'levelname' };
+  const contentName = useContentName();
+  const name = contentName(named.row, named.field);
+  const className = answer.class.standardname;
+  const line = `${className} · ${standingText(quiz, answer.learners.length, t)}`;
+
+  return (
+    <>
+      <View>
+        <Words
+          header
+          role="display"
+          weight="bold"
+          size={18}
+          line={23}
+          language={name.language}>
+          {name.text}
+        </Words>
+        <Words size={small} line={18} color="soft" language={scriptLanguage(className)}>
+          {line}
+        </Words>
+      </View>
+      {chips}
+      <ChoiceChips
+        testID="quiz-filter"
+        label={t('teacher.filter.by')}
+        value={filter}
+        onChange={setFilter}
+        options={RESULT_FILTERS.map(id => ({
+          id,
+          label: t(`teacher.filter.${id}`, { count: filterResults(rows, id).length }),
+        }))}
+      />
+      <View
+        style={
+          wide
+            ? { flexDirection: 'row', alignItems: 'flex-start', gap: 18 }
+            : { gap: 14 }
+        }>
+        <View testID="quiz-learners" style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+          {shown.length === 0 ? (
+            <PageCard padding={14}>
+              <Words size={15} line={21} color="soft">
+                {t('teacher.filter.nobody')}
+              </Words>
+            </PageCard>
+          ) : (
+            <ListCard>
+              {shown.map(row => (
+                <LearnerRow
+                  key={row.learner.studentid}
+                  row={row}
+                  onPress={() => onLearner(row.learner.studentid)}
+                />
+              ))}
+            </ListCard>
+          )}
+        </View>
+        {quiz.tried > 0 && (
+          <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+            <HardestQuestions quiz={quiz} />
+          </View>
+        )}
+      </View>
+    </>
+  );
+}
+
+const quizId = (quiz: TeacherQuizStanding) => quiz.lessonquizid ?? 'module';
+
+/** A lesson's quizzes, or a module's own quiz: who passed and what went wrong. */
+export default function QuizView({
+  answer,
+  wide,
+  onLearner,
+}: {
+  answer: TeacherQuizAnswer;
+  wide: boolean;
+  onLearner: (studentid: string) => void;
+}) {
+  const { t } = useTranslation();
+  const contentName = useContentName();
+  const [chosen, setChosen] = useState<string>();
+  const quiz = answer.quizzes.find(q => quizId(q) === chosen) ?? answer.quizzes[0];
+
+  // A lesson reached by its address can have no quiz.
+  if (!quiz) {
+    const name = contentName(answer.lesson ?? answer.level, answer.lesson ? 'lessonname' : 'levelname');
+    return (
+      <View style={{ gap: 6 }}>
+        <Words header role="display" weight="bold" size={18} line={23} language={name.language}>
+          {name.text}
+        </Words>
+        <Words size={15} line={21} color="soft">
+          {t('teacher.scores.noQuiz')}
+        </Words>
+      </View>
+    );
+  }
+
+  return (
+    <ChosenQuiz
+      key={quizId(quiz)}
+      quiz={quiz}
+      answer={answer}
+      wide={wide}
+      onLearner={onLearner}
+      chips={
+        answer.quizzes.length > 1 && (
+          <ChoiceChips
+            testID="quiz-choice"
+            label={t('teacher.learner.quizzes')}
+            value={quizId(quiz)}
+            onChange={setChosen}
+            options={answer.quizzes.map(q => {
+              const name = contentName(q, 'lessonquizname');
+              return { id: quizId(q), label: name.text, labelLanguage: name.language };
+            })}
+          />
+        )
+      }
+    />
+  );
+}
