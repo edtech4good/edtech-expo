@@ -99,7 +99,8 @@ export function hardestQuestions(
   if (missed.length > 0) return missed;
   const allRight =
     quiz.questions.length > 0 &&
-    quiz.questions.every(q => q.right === q.tried && q.tried === quiz.tried) &&
+    // None was missed, so each answer counted was right; were all counted?
+    quiz.questions.every(q => q.tried === quiz.tried) &&
     quiz.results.every(result => result.best >= 100);
   return allRight ? missed : null;
 }
