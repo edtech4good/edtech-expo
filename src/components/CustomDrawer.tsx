@@ -33,9 +33,10 @@ import useConfirmedLogout from './ui/LogoutConfirm';
 import { cardLabel } from './cardLabel';
 import { DECORATIVE_IMAGE, HIDE_FROM_SCREEN_READERS } from './ui/a11yHidden';
 
-// Learners reach this drawer in the kids design only; teachers in both
-// designs. It returns an element so that it can be called as a plain function
-// (a drawerContent) while the menu's hooks have a component of their own.
+// Learners and teachers reach this drawer in the kids design only (the
+// corporate design has a tab bar, a rail or a side menu). It returns an element
+// so that it can be called as a plain function (a drawerContent) while the
+// menu's hooks have a component of their own.
 export default function CustomDrawer(props: DrawerContentComponentProps) {
   return <KidsDrawer {...props} />;
 }
