@@ -3,6 +3,8 @@ export interface NavItem {
   icon: string;
   url: string;
   route: string;
+  /** Current only at its own address: other items' pages are below it. */
+  exact?: boolean;
 }
 
 export const studentNavItems: Array<NavItem> = [
@@ -65,10 +67,15 @@ export const kidsStudentNavItems: Array<NavItem> = [
 ];
 
 // Routes with no nav item of their own that belong to one: while the award or
-// certificate detail is open, My progress is the active item in the rail and sidebar.
+// certificate detail is open, My progress is the active item in the rail and
+// sidebar; one learner belongs to Learners, a lesson's scores and the module
+// quiz to Scores.
 const ACTIVE_NAV_ROUTE_ALIAS: Record<string, string> = {
   'progress/award': 'progress/index',
   'progress/certificate': 'progress/index',
+  'learners/[studentid]': 'learners/index',
+  'scores/[lessonid]': 'scores/index',
+  'scores/module/[levelid]': 'scores/index',
 };
 
 /** The navigator route name whose nav item should show as active. */
@@ -80,41 +87,58 @@ export function activeNavRouteName(routeName: string | undefined) {
  * Whether `item` is where the person is, from the current path. A learner's
  * Home covers every screen under /home; other items cover their own route and
  * what is under it, and the award and certificate pages count as My progress.
+ * An `exact` item covers its own route only.
  */
 export function isNavItemCurrent(item: NavItem, pathname: string): boolean {
   const current = activeNavRouteName(pathname.replace(/^\/+|\/+$/g, '')) ?? '';
   const own = item.route.replace(/^\//, '');
   const section = own.startsWith('home/') ? 'home' : own;
+  if (item.exact) return current === section;
   return current === section || current.startsWith(`${section}/`);
 }
 
-export const teacherNavItems: Array<NavItem> = [
-  {
-    title: 'drawer.teacherDashboard',
-    icon: 'home',
-    url: 'teacher/dashboard',
-    route: 'teacher/dashboard',
-  },
-  {
-    title: 'drawer.teacherTestScore',
-    icon: 'home',
-    url: 'teacher/score',
-    route: 'teacher/score',
-  },
-  {
-    title: 'drawer.teacherDownload',
-    icon: 'home',
-    url: 'downloadRpi',
-    route: 'downloadRpi',
-  },
-];
-
-/** What the drawer menu lists for a person: a learner's (role 4) or a teacher's. */
-export function drawerNavItems(schooluserrole: number | undefined): Array<NavItem> {
-  return schooluserrole === 4 ? kidsStudentNavItems : teacherNavItems;
+/**
+ * A teacher's menu: My class (in the corporate design, My cohort), Learners,
+ * Scores, Profile. The corporate phone's tab bar is configured directly in
+ * app/(app)/teacher/_layout.tsx; every other menu reads this list.
+ */
+export function teacherNavItems(isCorporate: boolean): Array<NavItem> {
+  return [
+    {
+      title: isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class',
+      icon: 'home',
+      url: '/teacher',
+      route: '/teacher',
+      // Every other teacher address begins with this one.
+      exact: true,
+    },
+    {
+      title: 'teacher.nav.learners',
+      icon: 'people',
+      url: '/teacher/learners',
+      route: '/teacher/learners',
+    },
+    {
+      title: 'teacher.nav.scores',
+      icon: 'insert-chart-outlined',
+      url: '/teacher/scores',
+      route: '/teacher/scores',
+    },
+    {
+      title: 'drawer.profile',
+      icon: 'account-circle',
+      url: '/teacher/profile',
+      route: '/teacher/profile',
+    },
+  ];
 }
 
-/** The entries of that menu that are pages; "Download" is something to do. */
-export function drawerNavPages(schooluserrole: number | undefined): Array<NavItem> {
-  return drawerNavItems(schooluserrole).filter(item => item.route !== 'downloadRpi');
+/** What the drawer menu lists for a person: a learner's (role 4) or a teacher's. */
+export function drawerNavItems(
+  schooluserrole: number | undefined,
+  isCorporate: boolean,
+): Array<NavItem> {
+  return schooluserrole === 4
+    ? kidsStudentNavItems
+    : teacherNavItems(isCorporate);
 }

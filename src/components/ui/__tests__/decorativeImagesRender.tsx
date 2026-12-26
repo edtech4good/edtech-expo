@@ -34,7 +34,6 @@ const images = { __esModule: true, Images: new Proxy({}, { get: () => ({ uri: 'a
 extra['@/assets_edtech'] = images;
 Object.assign(services, {
   useAuth: () => ({ profile: { schooluserrole: 4, studentfirstname: 'Ann' }, logout: () => undefined }),
-  useSyncContent: () => ({ downloadContentFromRpi: () => undefined }),
 });
 
 const imgs = (r: ReactTestRenderer): ReactTestInstance[] => r.root.findAllByType('img' as any);

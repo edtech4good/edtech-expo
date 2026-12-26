@@ -105,6 +105,8 @@ extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: () => null };
 extra['@/components'] = { __esModule: true, CustomDrawer: () => null, DrawerButton: () => null };
 extra['@/screens/MyProgress/awards/AwardEarnedSheet'] = { __esModule: true, default: () => null };
 extra['@/components/ui/OfflineAnnouncerRegion'] = { __esModule: true, default: () => null };
+// The teacher's layout asks who is signed in; with nobody it draws its navigator.
+extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getProfile: () => undefined };
 services.useNavShell = () => ({ isRail: false, isSidebar: false, isTabs: false, hasPermanentNav: false });
 Object.assign(THEME, { fontSizes: { ...THEME.fontSizes, h4: 20 } });
 state.isCorporate = false;

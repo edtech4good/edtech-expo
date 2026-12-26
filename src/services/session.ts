@@ -12,7 +12,7 @@ import Decoder from '@/utils/decoder/Decoder';
 
 export const LOGIN_ROUTE = '/login';
 export const LEARNER_HOME_ROUTE = '/home';
-export const TEACHER_HOME_ROUTE = '/teacher/dashboard';
+export const TEACHER_HOME_ROUTE = '/teacher';
 
 // schooluserrole 4 is a learner; every other role lands on the teacher side.
 // This is the rule sign-in has always used.

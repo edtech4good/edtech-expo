@@ -7,7 +7,7 @@ import {
   teacherNavItems,
   NavItem,
 } from '@/constants';
-import { useAuth, useSyncContent } from '@/services';
+import { useAuth, useDesign } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { router } from 'expo-router';
@@ -47,13 +47,10 @@ const ROUTE_NAME_BY_ITEM_ROUTE: Record<string, string> = {
   '/library': 'library/index',
   '/progress': 'progress/index',
   '/profile': 'profile/index',
-  'teacher/dashboard': 'teacher/dashboard',
-  // 'teacher/score' has no backing route in this navigator today — it never
-  // matches props.state's route names, so this item never highlights. Kept
-  // here anyway for parity with teacherNavItems.
-  'teacher/score': 'teacher/score',
-  // 'downloadRpi' intentionally omitted — it triggers a download, not a
-  // navigation, so it can never be the active route.
+  '/teacher': 'index',
+  '/teacher/learners': 'learners/index',
+  '/teacher/scores': 'scores/index',
+  '/teacher/profile': 'profile',
 };
 
 const Rail = styled(View)`
@@ -113,7 +110,7 @@ export default function NavRail(props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const { downloadContentFromRpi } = useSyncContent();
+  const { isCorporate } = useDesign();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
@@ -131,20 +128,18 @@ export default function NavRail(props: DrawerContentComponentProps) {
             progressNavItem,
             ...corporateStudentNavItems.filter(item => item.route === '/profile'),
           ]
-        : teacherNavItems,
-    [profile],
+        : teacherNavItems(isCorporate),
+    [profile, isCorporate],
   );
 
   const handleItemPress = (item: NavItem) => {
-    if (item.route.includes('downloadRpi')) {
-      downloadContentFromRpi();
-    } else {
-      router.navigate(item.route);
-    }
+    router.navigate(item.route);
   };
 
   const handleAvatarPress = () => {
-    router.navigate('/profile');
+    router.navigate(
+      profile?.schooluserrole === 4 ? '/profile' : '/teacher/profile',
+    );
   };
 
   return (

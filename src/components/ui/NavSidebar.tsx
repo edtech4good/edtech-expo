@@ -8,7 +8,7 @@ import {
 } from '@/constants';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
-import { useAuth, useFont, useSyncContent } from '@/services';
+import { useAuth, useDesign, useFont } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
 import { router } from 'expo-router';
@@ -39,21 +39,23 @@ const AVATAR_SIZE = 40;
  * The mock also shows Awards and a bell; those features don't exist yet, so
  * they are omitted. Students get Home, Library (the /library route) and My
  * progress (the /progress route); Profile is reached from the profile block pinned to the
- * bottom rather than a list item. Teachers get teacherNavItems. Logout,
+ * bottom rather than a list item. Teachers get teacherNavItems, with Profile
+ * in that block too. Logout,
  * which the rail offers as an icon, is kept as a labelled item above the
  * profile block so nothing the rail offers is lost.
  */
 
 // Maps a nav item's `route` to the react-navigation route name reported by
-// props.state (same table as NavRail; 'downloadRpi' is an action, never
-// active).
+// props.state (same table as NavRail, less the teacher's Profile, which is the
+// block at the bottom).
 const ROUTE_NAME_BY_ITEM_ROUTE: Record<string, string> = {
   '/home/subjects': 'home',
   '/library': 'library/index',
   '/progress': 'progress/index',
   '/profile': 'profile/index',
-  'teacher/dashboard': 'teacher/dashboard',
-  'teacher/score': 'teacher/score',
+  '/teacher': 'index',
+  '/teacher/learners': 'learners/index',
+  '/teacher/scores': 'scores/index',
 };
 
 export interface NavSidebarItem {
@@ -264,7 +266,7 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
-  const { downloadContentFromRpi } = useSyncContent();
+  const { isCorporate } = useDesign();
   const { requestLogout, logoutDialog } = useConfirmedLogout();
 
   const activeRouteName = activeNavRouteName(
@@ -281,16 +283,14 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
             ),
             progressNavItem,
           ]
-        : teacherNavItems,
-    [isStudent],
+        : teacherNavItems(isCorporate).filter(
+            item => item.route !== '/teacher/profile',
+          ),
+    [isStudent, isCorporate],
   );
 
   const handleItemPress = (item: NavItem) => {
-    if (item.route.includes('downloadRpi')) {
-      downloadContentFromRpi();
-    } else {
-      router.navigate(item.route);
-    }
+    router.navigate(item.route);
   };
 
   const items: NavSidebarItem[] = navItems.map(item => ({
@@ -311,7 +311,9 @@ export default function NavSidebar(props: DrawerContentComponentProps) {
       <NavSidebarView
         items={items}
         studentName={displayName}
-        onProfilePress={() => router.navigate('/profile')}
+        onProfilePress={() =>
+          router.navigate(isStudent ? '/profile' : '/teacher/profile')
+        }
         onLogout={requestLogout}
         insetTop={insets.top}
         insetBottom={insets.bottom}

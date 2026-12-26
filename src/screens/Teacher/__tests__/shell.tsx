@@ -1,0 +1,587 @@
+/**
+ * The frame of the teacher's pages:
+ *  - the teacher's menu in each design and shell: its names in order, what each
+ *    entry opens, and the one entry marked at each address;
+ *  - the learner's menus and layout options, which the teacher's share code with;
+ *  - who may be at a teacher address, and where old addresses and sign-in go;
+ *  - Back from a detail page, over the navigator's real history;
+ *  - a teacher's profile page.
+ *
+ * Plain script run by `tsx`. Exits non-zero on the first failure.
+ */
+import {
+  act, assert, check, done, extra, h, render, services, state, THEME, Pass, Box,
+} from '../../../components/ui/__tests__/a11yHarness';
+import type { ReactTestInstance, ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
+import { TabRouter, CommonActions } from '@react-navigation/routers';
+
+let path = '/teacher';
+let profile: Record<string, unknown> | undefined;
+/** Where the router was told to go. */
+let went: string[] = [];
+/** What the navigators and their screens were given. */
+let navigators: Array<{ kind: string; props: any }> = [];
+let screens: Array<{ kind: string; name: string; options: any }> = [];
+let backListeners: Array<() => boolean> = [];
+let navigation: any;
+
+const Module = require('node:module');
+const load = Module._load;
+Module._load = function (request: string, ...rest: unknown[]) {
+  const loaded = load.call(this, request, ...rest);
+  if (request === 'react-native')
+    return new Proxy(loaded, {
+      get: (target, k) =>
+        k === 'BackHandler'
+          ? {
+              addEventListener: (_name: string, fn: () => boolean) => {
+                backListeners.push(fn);
+                return { remove: () => (backListeners = backListeners.filter(x => x !== fn)) };
+              },
+            }
+          : target[k],
+    });
+  return loaded;
+};
+
+const text = (p: any) => h('span', null, p.children);
+const button = (p: any) => h('button', { onClick: p.onPress }, p.children ?? p.label);
+const images = (from: string) => ({
+  __esModule: true,
+  Images: new Proxy({}, { get: (_t, name) => ({ uri: `${from}/${String(name)}` }) }),
+});
+const nav = (kind: string) => {
+  const N: any = ({ children, ...props }: any) => {
+    navigators.push({ kind, props });
+    return h('navigator', null, children);
+  };
+  N.Screen = (p: any) => {
+    screens.push({ kind, name: p.name, options: p.options });
+    return null;
+  };
+  return N;
+};
+const Redirect = (p: any) => h('redirect', { href: p.href });
+extra['expo-router'] = {
+  __esModule: true,
+  Tabs: nav('tabs'),
+  Redirect,
+  usePathname: () => path,
+  router: { navigate: (to: string) => went.push(to), replace: (to: string) => went.push(to) },
+  useNavigation: () => navigation ?? { setOptions: () => undefined },
+  useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
+};
+extra['expo-router/drawer'] = { __esModule: true, Drawer: nav('drawer') };
+extra['@/assets_edtech'] = images('assets_edtech');
+extra['@/assets'] = images('assets');
+extra['@expo/vector-icons'] = { __esModule: true, MaterialIcons: (p: any) => h('icon', p), MaterialCommunityIcons: () => null };
+extra['@react-navigation/drawer'] = {
+  __esModule: true,
+  DrawerContentScrollView: Pass,
+  useDrawerStatus: () => 'open',
+  DrawerStatusContext: require('react').createContext(undefined),
+};
+for (const name of ['./texts/H4', './texts/H5', './texts/H6', './texts/SH3'])
+  extra[name] = { __esModule: true, default: text };
+extra['@/redux/slices'] = { ...(extra['@/redux/slices'] as object), getProfile: () => profile };
+extra['@/screens/MyProgress/awards/AwardEarnedSheet'] = { __esModule: true, default: () => null };
+extra['@/components/ui/OfflineAnnouncerRegion'] = { __esModule: true, default: () => h('announcer') };
+const named = (name: string) => {
+  const c = () => null;
+  Object.defineProperty(c, 'name', { value: name });
+  return c;
+};
+extra['@/components'] = {
+  __esModule: true,
+  get StudentProfileCard() {
+    return require('../../../components/StudentProfileCard').default;
+  },
+  get EyebrowText() {
+    return require('../../../components/ui/EyebrowText').default;
+  },
+  Chip: (p: any) => h('span', null, p.label),
+  LayoutScrollView: Pass,
+  DefaultBackgroundImage: () => null,
+  Container: Pass,
+  SizedBox: Box,
+  OfflineBannerFrame: (p: any) => h('frame', null, p.children),
+  BackButton: (p: any) => h('button', { onClick: p.onPress }, 'back'),
+  CustomDrawer: named('CustomDrawer'),
+  NavRail: named('NavRail'),
+  NavSidebar: named('NavSidebar'),
+  DrawerButton: named('DrawerButton'),
+  LogoutButton: named('LogoutButton'),
+  NAV_RAIL_WIDTH: 88,
+  NAV_SIDEBAR_WIDTH: 248,
+};
+let shell: 'tabs' | 'rail' | 'sidebar' | 'drawer' = 'tabs';
+Object.assign(services, {
+  useAuth: () => ({ profile, logout: () => undefined }),
+  useFont: (weight?: string) => `font-${weight ?? 'normal'}`,
+  useNavShell: () => ({
+    shell,
+    isTabs: shell === 'tabs',
+    isRail: shell === 'rail',
+    isSidebar: shell === 'sidebar',
+    isDrawer: shell === 'drawer',
+    hasPermanentNav: shell === 'rail' || shell === 'sidebar',
+  }),
+});
+Object.assign(THEME, {
+  fontSizes: { ...THEME.fontSizes, h4: 20 },
+  breakpoints: { DEFAULT_MIN_WIDTH: 768 },
+  layouts: { ...THEME.layouts, divider: 1, defaultRadius: 8, defaultComponentSize: 64, xlarge: 24 },
+});
+
+const LEARNER = { schooluserrole: 4, studentfirstname: 'Dara', studentlastname: 'Sok', schoolusername: 'dara.sok', dateofbirth: '', dateofjoin: '2 Jan 2026', contact: '012', schoolname: 'Sunflower School' };
+const TEACHER = { ...LEARNER, schooluserrole: 2, schoolusername: 'teacher.one' };
+
+/** One entry per button that says whether it is selected (wrappers repeat props). */
+const entries = (r: ReactTestRenderer) => {
+  const seen = new Map<string, ReactTestInstance>();
+  r.root
+    .findAll(n => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && typeof n.props.accessibilityLabel === 'string' && typeof n.props.onPress === 'function')
+    .forEach(n => seen.has(n.props.accessibilityLabel) || seen.set(n.props.accessibilityLabel, n));
+  return [...seen.values()];
+};
+const labels = (r: ReactTestRenderer) => entries(r).map(n => n.props.accessibilityLabel);
+const selected = (r: ReactTestRenderer) =>
+  entries(r).filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel);
+const press = (r: ReactTestRenderer, label: string) =>
+  act(() => entries(r).find(n => n.props.accessibilityLabel === label)!.props.onPress());
+
+const drawerMenu = () =>
+  render(h(require('../../../components/CustomDrawer').default, { state: { index: 0, routes: [{ name: 'index' }] } }));
+const rail = (route: string) =>
+  render(h(require('../../../components/ui/NavRail').default, { state: { index: 0, routes: [{ name: route }] } }));
+const sidebar = (route: string) =>
+  render(h(require('../../../components/ui/NavSidebar').default, { state: { index: 0, routes: [{ name: route }] } }));
+
+// ----------------------------------------------------------- the teacher's menu
+const namesFor = (corporate: boolean) => [
+  corporate ? 'teacher.nav.cohort' : 'teacher.nav.class',
+  'teacher.nav.learners',
+  'teacher.nav.scores',
+  'drawer.profile',
+];
+const TARGETS = ['/teacher', '/teacher/learners', '/teacher/scores', '/teacher/profile'];
+/** Address, the navigator's route there, and which of the four entries is marked. */
+const ADDRESSES: Array<[address: string, route: string, marked: number]> = [
+  ['/teacher', 'index', 0],
+  ['/teacher/learners', 'learners/index', 1],
+  ['/teacher/learners/abc', 'learners/[studentid]', 1],
+  ['/teacher/scores', 'scores/index', 2],
+  ['/teacher/scores/abc', 'scores/[lessonid]', 2],
+  ['/teacher/scores/module/abc', 'scores/module/[levelid]', 2],
+  ['/teacher/profile', 'profile', 3],
+];
+
+for (const corporate of [false, true]) {
+  const design = corporate ? 'corporate' : 'kids';
+  check(`${design}: the menu drawer lists the four pages, opens each, and marks exactly one`, () => {
+    state.isCorporate = corporate;
+    profile = TEACHER;
+    const names = namesFor(corporate);
+    for (const [address, , marked] of ADDRESSES) {
+      path = address;
+      const r = drawerMenu();
+      assert.deepEqual(labels(r), [...names, 'drawer.logout']);
+      assert.deepEqual(selected(r), [names[marked]], address);
+    }
+    const r = drawerMenu();
+    went = [];
+    names.forEach(name => press(r, name));
+    assert.deepEqual(went, TARGETS);
+  });
+}
+
+check('the rail lists the four pages, opens each, and marks exactly one; its picture opens the teacher profile', () => {
+  state.isCorporate = true;
+  profile = TEACHER;
+  const names = namesFor(true);
+  for (const [address, route, marked] of ADDRESSES) {
+    const r = rail(route);
+    assert.deepEqual(labels(r).slice(0, 4), names);
+    assert.deepEqual(selected(r), [names[marked]], address);
+  }
+  const r = rail('index');
+  went = [];
+  names.forEach(name => press(r, name));
+  assert.deepEqual(went, TARGETS);
+  // The picture button is the last one named "Profile", and has no selected state.
+  const picture = r.root.findAll(n => n.props.accessibilityLabel === 'drawer.profile' && !n.props.accessibilityState && typeof n.props.onPress === 'function')[0];
+  went = [];
+  act(() => picture.props.onPress());
+  assert.deepEqual(went, ['/teacher/profile']);
+});
+
+check('the side menu lists three pages with Profile in the block at its bottom', () => {
+  state.isCorporate = true;
+  profile = TEACHER;
+  const names = namesFor(true).slice(0, 3);
+  const block = 'Dara Sok, drawer.profileAndSettings';
+  for (const [address, route, marked] of ADDRESSES) {
+    const r = sidebar(route);
+    assert.deepEqual(labels(r), [...names, 'drawer.logout', block]);
+    // As for a learner, the block itself is never marked.
+    assert.deepEqual(selected(r), marked < 3 ? [names[marked]] : [], address);
+  }
+  const r = sidebar('index');
+  went = [];
+  [...names, block].forEach(name => press(r, name));
+  assert.deepEqual(went, TARGETS);
+});
+
+check('the menu button is named after the four pages', () => {
+  extra['./IconButton'] = { __esModule: true, default: (p: any) => h('button', { 'aria-label': p.accessibilityLabel }) };
+  extra['@react-navigation/native'] = { __esModule: true, DrawerActions: {} };
+  state.isCorporate = false;
+  profile = TEACHER;
+  const r = render(h(require('../../../components/buttons/DrawerButton').default));
+  assert.equal(r.root.findByType('button' as any).props['aria-label'], namesFor(false).join(', '));
+});
+
+// -------------------------------------------------------------- the learner's
+check("the learner's menu, rail and side menu are what they were", () => {
+  profile = LEARNER;
+  for (const corporate of [false, true]) {
+    state.isCorporate = corporate;
+    path = '/progress';
+    const r = drawerMenu();
+    assert.deepEqual(labels(r), ['drawer.home', 'screen.myProgress.title', 'drawer.profile', 'drawer.logout']);
+    assert.deepEqual(selected(r), ['screen.myProgress.title']);
+    went = [];
+    labels(r).slice(0, 3).forEach(name => press(r, name));
+    assert.deepEqual(went, ['/home/subjects', '/progress', '/profile']);
+  }
+  const railMenu = rail('progress/award');
+  assert.deepEqual(labels(railMenu), ['drawer.home', 'drawer.library', 'screen.myProgress.title', 'drawer.profile', 'drawer.logout']);
+  assert.deepEqual(selected(railMenu), ['screen.myProgress.title']);
+  went = [];
+  labels(railMenu).slice(0, 4).forEach(name => press(railMenu, name));
+  assert.deepEqual(went, ['/home/subjects', '/library', '/progress', '/profile']);
+  const side = sidebar('library/index');
+  assert.deepEqual(labels(side), ['drawer.home', 'drawer.library', 'screen.myProgress.title', 'drawer.logout', 'Dara Sok, drawer.profileAndSettings']);
+  assert.deepEqual(selected(side), ['drawer.library']);
+  went = [];
+  press(side, 'Dara Sok, drawer.profileAndSettings');
+  assert.deepEqual(went, ['/profile']);
+});
+
+/** Renders a layout in one shell and returns what its navigator was given. */
+function layout(file: string, as: typeof shell) {
+  shell = as;
+  navigators = [];
+  screens = [];
+  const r = render(h(require(file).default));
+  return { r, navigator: navigators[navigators.length - 1], screens };
+}
+const LEARNER_LAYOUT = '../../../../app/(app)/(home)/_layout';
+const TEACHER_LAYOUT = '../../../../app/(app)/teacher/_layout';
+const headers = (l: ReturnType<typeof layout>) =>
+  l.screens.map(s => [s.name, s.options?.headerShown, s.options?.href]);
+
+check("the learner's layout options are what they were", () => {
+  profile = LEARNER;
+  state.isCorporate = true;
+  state.language = 'en';
+  path = '/home';
+  const tabs = layout(LEARNER_LAYOUT, 'tabs');
+  const bar = tabs.navigator.props.screenOptions;
+  assert.deepEqual(tabs.navigator.props.backBehavior, undefined);
+  assert.deepEqual(bar.tabBarStyle, { backgroundColor: THEME.colors.surface, borderTopWidth: 1, borderTopColor: THEME.colors.divider });
+  assert.deepEqual(bar.tabBarLabelStyle, { fontFamily: 'font-semi', fontSize: 10 });
+  assert.equal(bar.headerShown, false);
+  assert.deepEqual(headers(tabs), [
+    ['home', undefined, undefined],
+    ['library/index', undefined, undefined],
+    ['progress/index', true, undefined],
+    ['progress/award', true, null],
+    ['progress/certificate', true, null],
+    ['profile/index', true, undefined],
+  ]);
+  assert.equal(tabs.screens[2].options.headerTitleAlign, 'center');
+  state.language = 'km';
+  const khmer = layout(LEARNER_LAYOUT, 'tabs').navigator.props.screenOptions;
+  assert.deepEqual([khmer.tabBarStyle.height, khmer.tabBarStyle.paddingTop, khmer.tabBarStyle.paddingBottom, khmer.tabBarLabelStyle.fontSize, khmer.tabBarLabelStyle.lineHeight], [64, 8, 6, 13, 18]);
+  state.language = 'en';
+  for (const [as, width, content] of [['rail', 88, 'NavRail'], ['sidebar', 248, 'NavSidebar'], ['drawer', undefined, 'CustomDrawer']] as const) {
+    const l = layout(LEARNER_LAYOUT, as);
+    const o = l.navigator.props.screenOptions;
+    assert.equal(l.navigator.props.drawerContent({}).type.name, content);
+    assert.deepEqual([o.headerTitleAlign, o.drawerPosition, o.drawerType, o.drawerStyle?.width], ['center', width ? 'left' : 'right', width ? 'permanent' : undefined, width]);
+    assert.equal(l.navigator.props.initialRouteName, 'profile/index');
+    assert.equal(l.navigator.props.backBehavior, undefined);
+    assert.deepEqual(headers(l).map(x => x.slice(0, 2)), [
+      ['home', false],
+      ['library/index', !width],
+      ['progress/index', !width],
+      ['progress/award', true],
+      ['progress/certificate', true],
+      ['profile/index', undefined],
+    ]);
+  }
+});
+
+// ------------------------------------------------------- the teacher's layout
+const redirect = (r: ReactTestRenderer) => r.root.findAll(n => n.type === ('redirect' as any)).map(n => n.props.href);
+
+check('a learner at a teacher address goes to /home; a teacher and a missing profile do not', () => {
+  for (const as of ['tabs', 'drawer'] as const) {
+    profile = LEARNER;
+    const l = layout(TEACHER_LAYOUT, as);
+    assert.deepEqual(redirect(l.r), ['/home']);
+    assert.equal(l.navigator, undefined, 'no navigator for a learner');
+    for (const who of [TEACHER, undefined]) {
+      profile = who;
+      const ok = layout(TEACHER_LAYOUT, as);
+      assert.deepEqual(redirect(ok.r), []);
+      assert.ok(ok.navigator, 'the navigator is there');
+      assert.equal(ok.r.root.findAll(n => n.type === ('announcer' as any)).length, 1);
+    }
+  }
+});
+
+check('corporate phone: four tabs in order, the detail pages without one, a header on every page', () => {
+  profile = TEACHER;
+  state.isCorporate = true;
+  path = '/teacher';
+  const l = layout(TEACHER_LAYOUT, 'tabs');
+  assert.equal(l.navigator.kind, 'tabs');
+  assert.equal(l.navigator.props.backBehavior, 'history');
+  const tabs = l.screens.filter(s => s.options.href !== null);
+  assert.deepEqual(
+    tabs.map(s => [s.name, s.options.title, s.options.tabBarAccessibilityLabel, s.options.tabBarTestID, s.options.tabBarIcon({ color: 'c', size: 1 }).props.name]),
+    [
+      ['index', 'teacher.nav.cohort', 'teacher.nav.cohort', 'tab-teacher-class', 'home'],
+      ['learners/index', 'teacher.nav.learners', 'teacher.nav.learners', 'tab-teacher-learners', 'people'],
+      ['scores/index', 'teacher.nav.scores', 'teacher.nav.scores', 'tab-teacher-scores', 'insert-chart-outlined'],
+      ['profile', 'drawer.profile', 'drawer.profile', 'tab-teacher-profile', 'account-circle'],
+    ],
+  );
+  for (const s of tabs) assert.deepEqual([s.options.headerShown, s.options.headerTitleAlign], [true, 'center'], s.name);
+  assert.equal(tabs[3].options.headerRight().type.name, 'LogoutButton');
+  assert.deepEqual(
+    l.screens.filter(s => s.options.href === null).map(s => [s.name, s.options.title, s.options.headerShown, s.options.headerLeft?.().props.parent]),
+    [
+      ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
+      ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
+      ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+      ['[...old]', undefined, undefined, undefined],
+    ],
+  );
+});
+
+check('corporate phone: the tab a detail page belongs to stays lit', () => {
+  profile = TEACHER;
+  state.isCorporate = true;
+  const lit = (address: string) => {
+    path = address;
+    return layout(TEACHER_LAYOUT, 'tabs').screens.filter(s => s.options.tabBarInactiveTintColor === THEME.colors.primary).map(s => s.name);
+  };
+  for (const [address, route] of ADDRESSES) {
+    const expected = route.startsWith('learners/[') ? ['learners/index'] : route.startsWith('scores/') && route !== 'scores/index' ? ['scores/index'] : [];
+    assert.deepEqual(lit(address), expected, address);
+  }
+});
+
+check('the drawer shells: which pages have a header, where the title stands, the menu button', () => {
+  profile = TEACHER;
+  path = '/teacher';
+  for (const [as, corporate, content] of [['drawer', false, 'CustomDrawer'], ['rail', true, 'NavRail'], ['sidebar', true, 'NavSidebar']] as const) {
+    state.isCorporate = corporate;
+    const l = layout(TEACHER_LAYOUT, as);
+    const permanent = as !== 'drawer';
+    const o = l.navigator.props.screenOptions;
+    assert.equal(l.navigator.props.backBehavior, 'history');
+    assert.equal(l.navigator.props.drawerContent({}).type.name, content);
+    assert.deepEqual([o.headerTitleAlign, o.drawerPosition], [corporate ? 'center' : 'left', permanent ? 'left' : 'right']);
+    assert.equal(o.headerRight?.().type.name, permanent ? undefined : 'DrawerButton');
+    assert.equal(o.headerLeft(), null);
+    const myClass = corporate ? 'teacher.nav.cohort' : 'teacher.nav.class';
+    assert.deepEqual(
+      l.screens.map(s => [s.name, s.options.title, s.options.headerShown, s.options.headerLeft?.().props.parent]),
+      [
+        ['index', myClass, !permanent, undefined],
+        ['learners/index', 'teacher.nav.learners', !permanent, undefined],
+        ['scores/index', 'teacher.nav.scores', !permanent, undefined],
+        ['profile', 'drawer.profile', undefined, undefined],
+        ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
+        ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
+        ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+        ['[...old]', undefined, false, undefined],
+      ],
+    );
+  }
+});
+
+// ------------------------------------------------------------------ addresses
+check('each address draws its page inside the offline frame', () => {
+  extra['@/screens'] = new Proxy(
+    { __esModule: true },
+    {
+      get: (target: any, name: string) => {
+        if (name in target) return true;
+        const dir = name === 'StudentProfileScreen' ? '../../StudentProfile' : '..';
+        return require(`${dir}/${name}`).default;
+      },
+    },
+  );
+  profile = TEACHER;
+  for (const [file, testID] of [
+    ['index', 'teacher-my-class'],
+    ['learners/index', 'teacher-learners'],
+    ['learners/[studentid]', 'teacher-learner'],
+    ['scores/index', 'teacher-scores'],
+    ['scores/[lessonid]', 'teacher-quiz-scores'],
+    ['scores/module/[levelid]', 'teacher-quiz-scores'],
+  ]) {
+    const r = render(h(require(`../../../../app/(app)/teacher/${file}`).default));
+    const frame = r.root.findByType('frame' as any);
+    assert.equal(frame.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === testID).length, 1, file);
+  }
+});
+
+check('an old or unknown address below /teacher goes to /teacher', () => {
+  const r = render(h(require('../../../../app/(app)/teacher/[...old]').default));
+  assert.deepEqual(redirect(r), ['/teacher']);
+});
+
+check('sign-in and a restored session take a teacher to /teacher', () => {
+  const { routeForProfile, startRoute } = require('../../../services/session');
+  assert.equal(routeForProfile({ schooluserrole: 2 }), '/teacher');
+  assert.equal(startRoute({ accessToken: 't', profile: { schooluserrole: 2 } }), '/teacher');
+});
+
+// ----------------------------------------------------------------------- Back
+/** A navigator's state kept by React Navigation's own tab router, with history. */
+function history(...visited: string[]) {
+  const routeNames = ADDRESSES.map(a => a[1]);
+  const router = TabRouter({ backBehavior: 'history' });
+  const options = { routeNames, routeParamList: {}, routeGetIdList: {} };
+  let s: any = router.getInitialState(options);
+  // A directly opened page: the history holds that page alone.
+  const first = s.routes.findIndex((r: any) => r.name === visited[0]);
+  s = { ...s, index: first, history: [{ type: 'route', key: s.routes[first].key }] };
+  for (const name of visited.slice(1))
+    s = router.getStateForAction(s, CommonActions.navigate(name), options);
+  return {
+    getState: () => s,
+    goBack: () => {
+      s = router.getStateForAction(s, CommonActions.goBack(), options);
+    },
+    at: () => s.routes[s.index].name,
+  };
+}
+function back(parent: string) {
+  backListeners = [];
+  went = [];
+  const Back = require('../TeacherBackButton').default;
+  return render(h(Back, { parent }));
+}
+const pressBack = (r: ReactTestRenderer) => act(() => r.root.findByType('button' as any).props.onClick());
+
+for (const [visited, parent, expected] of [
+  [['learners/index', 'learners/[studentid]'], '/teacher/learners', 'learners/index'],
+  [['index', 'learners/[studentid]'], '/teacher/learners', 'index'],
+  [['scores/index', 'scores/[lessonid]', 'learners/[studentid]'], '/teacher/learners', 'scores/[lessonid]'],
+] as const) {
+  check(`Back after ${visited.join(' > ')} returns to ${expected}`, () => {
+    for (const android of [false, true]) {
+      navigation = history(...visited);
+      const r = back(parent);
+      if (android) {
+        assert.equal(backListeners.length, 1);
+        // Not handled here: the navigator goes back through the same history.
+        assert.equal(backListeners[0](), false);
+      } else {
+        pressBack(r);
+        assert.equal(navigation.at(), expected);
+      }
+      assert.deepEqual(went, []);
+      act(() => r.unmount());
+      assert.equal(backListeners.length, 0, 'the listener is removed');
+    }
+    navigation = undefined;
+  });
+}
+
+check('Back on a page opened directly goes to its parent', () => {
+  for (const [route, parent] of [['learners/[studentid]', '/teacher/learners'], ['scores/[lessonid]', '/teacher/scores'], ['scores/module/[levelid]', '/teacher/scores']]) {
+    navigation = history(route);
+    pressBack(back(parent));
+    assert.deepEqual(went, [parent]);
+    went = [];
+    assert.equal(backListeners[0](), true, "Android's Back is handled");
+    assert.deepEqual(went, [parent]);
+  }
+  navigation = undefined;
+});
+
+check("an open drawer's history entry is not a page to go back to", () => {
+  const only = history('learners/[studentid]');
+  const state_ = only.getState();
+  navigation = { getState: () => ({ ...state_, history: [...state_.history, { type: 'drawer', status: 'open' }] }), goBack: () => assert.fail('nothing to go back to') };
+  pressBack(back('/teacher/learners'));
+  assert.deepEqual(went, ['/teacher/learners']);
+  navigation = undefined;
+});
+
+// -------------------------------------------------------------------- profile
+/** Every piece of text on the page, in order. */
+const words = (r: ReactTestRenderer) =>
+  r.root.findAll(n => typeof n.type === 'string' && n.children.length === 1 && typeof n.children[0] === 'string').map(n => n.children[0] as string);
+const stops = (r: ReactTestRenderer) =>
+  r.root.findAll(n => typeof n.type === 'string' && typeof n.props['aria-label'] === 'string').map(n => n.props['aria-label']);
+const profilePage = () => render(h(require('../../StudentProfile/StudentProfileScreen').default));
+const P = 'screen.profile.';
+
+check('kids: a teacher sees their id and the grown deer, and first name, last name, school and mobile number', () => {
+  state.isCorporate = false;
+  profile = TEACHER;
+  const r = profilePage();
+  assert.deepEqual(stops(r), [
+    `${P}hiLabel Dara Sok, ${P}teacherIdLabel: teacher.one`,
+    `${P}firstNameLabel, Dara`,
+    `${P}lastNameLabel, Sok`,
+    `${P}schooNameLabel, Sunflower School`,
+    `${P}mobileNumberLabel, 012`,
+  ]);
+  assert.deepEqual(r.root.findAll(n => n.type === ('img' as any)).map(n => n.props.source.uri), ['assets_edtech/SampleProfile']);
+  assert.ok(!words(r).some(w => w.includes('memberSinceLabel') || w.includes('dateOfBirth')));
+});
+
+check("kids: a learner's rows are what they were", () => {
+  state.isCorporate = false;
+  profile = LEARNER;
+  const r = profilePage();
+  assert.deepEqual(stops(r), [
+    `${P}hiLabel Dara Sok, ${P}studentIdLabel: dara.sok, ${P}memberSinceLabel: 2 Jan 2026`,
+    `${P}firstNameLabel, Dara`,
+    `${P}lastNameLabel, Sok`,
+    `${P}dateOfBirthLabel, ${P}n/a`,
+    `${P}mobileNumberLabel, 012`,
+  ]);
+  assert.deepEqual(r.root.findAll(n => n.type === ('img' as any)).map(n => n.props.source.uri), ['assets/Profile']);
+});
+
+for (const [who, p, expected] of [
+  ['a teacher', TEACHER, [
+    `${P}header`, 'Dara Sok', 'DS', `${P}teacherIdLabel`, 'teacher.one', `${P}personalDetailTitle`,
+    `${P}firstNameLabel`, 'Dara', `${P}lastNameLabel`, 'Sok', `${P}schooNameLabel`, 'Sunflower School',
+    `${P}contactDetailTitle`, `${P}mobileNumberLabel`, '012',
+  ]],
+  ['a learner', LEARNER, [
+    `${P}header`, 'Dara Sok', 'DS', 'dara.sok', `${P}memberSinceLabel · 2 Jan 2026`, `${P}personalDetailTitle`,
+    `${P}firstNameLabel`, 'Dara', `${P}lastNameLabel`, 'Sok', `${P}dateOfBirthLabel`, `${P}n/a`,
+    `${P}contactDetailTitle`, `${P}mobileNumberLabel`, '012',
+  ]],
+] as const) {
+  check(`corporate: ${who}'s page says exactly this`, () => {
+    state.isCorporate = true;
+    profile = p;
+    assert.deepEqual(words(profilePage()), expected);
+  });
+}
+
+done();

@@ -151,10 +151,6 @@ function HomeShell() {
       screenOptions={drawerScreenOptions}>
       <Drawer.Screen name="home" options={{ headerShown: false }} />
       <Drawer.Screen
-        name="teacher/dashboard"
-        options={{ headerShown: false }}
-      />
-      <Drawer.Screen
         name="library/index"
         // headerShown: false only for the corporate permanent nav (rail or
         // sidebar) — LibraryScreen renders its own "Library" title there, and

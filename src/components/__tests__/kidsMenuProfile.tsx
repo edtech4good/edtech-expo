@@ -93,7 +93,6 @@ extra['@/components'] = {
 Object.assign(services, {
   useFont: (weight?: string) => `font-${weight ?? 'normal'}`,
   useAuth: () => ({ profile, logout: () => (logouts += 1) }),
-  useSyncContent: () => ({ downloadContentFromRpi: () => did.push('download') }),
 });
 
 const LEARNER = { schooluserrole: 4, studentfirstname: 'Dara', studentlastname: 'Sok', schoolusername: 'dara.sok' };
@@ -141,12 +140,12 @@ for (const [at, label] of [
   });
 }
 
-check("a teacher's menu keeps its three items and marks the one shown", () => {
+check("a teacher's menu lists their four pages and marks the one shown", () => {
   profile = TEACHER;
-  path = '/teacher/score';
+  path = '/teacher/scores';
   const r = drawer();
-  assert.deepEqual(menu(r).map(n => n.props.accessibilityLabel), ['drawer.teacherDashboard', 'drawer.teacherTestScore', 'drawer.teacherDownload', 'drawer.logout']);
-  assert.deepEqual(current(r), ['drawer.teacherTestScore']);
+  assert.deepEqual(menu(r).map(n => n.props.accessibilityLabel), ['teacher.nav.class', 'teacher.nav.learners', 'teacher.nav.scores', 'drawer.profile', 'drawer.logout']);
+  assert.deepEqual(current(r), ['teacher.nav.scores']);
 });
 
 for (const [who, p] of [['learner', LEARNER], ['teacher', TEACHER]] as const) {
@@ -172,8 +171,7 @@ for (const [who, p] of [['learner', LEARNER], ['teacher', TEACHER]] as const) {
 
 for (const [who, p, expected] of [
   ['learner', LEARNER, ['page /home/subjects', 'page /progress', 'page /profile']],
-  // "Download" is something to do, not a page to open.
-  ['teacher', TEACHER, ['page teacher/dashboard', 'page teacher/score', 'download']],
+  ['teacher', TEACHER, ['page /teacher', 'page /teacher/learners', 'page /teacher/scores', 'page /teacher/profile']],
 ] as const) {
   check(`${who}: each menu row does its own thing when pressed`, () => {
     profile = p;
@@ -249,7 +247,7 @@ check('corporate teachers get the same menu, and Logout asks first', () => {
 
 for (const [who, p, name] of [
   ['a learner', LEARNER, 'drawer.home, screen.myProgress.title, drawer.profile'],
-  ['a teacher', TEACHER, 'drawer.teacherDashboard, drawer.teacherTestScore'],
+  ['a teacher', TEACHER, 'teacher.nav.class, teacher.nav.learners, teacher.nav.scores, drawer.profile'],
 ] as const) {
   check(`the menu button of ${who} is named after the pages in the menu`, () => {
     profile = p;
@@ -281,8 +279,8 @@ check('a teacher keeps their own picture, in the menu and on their page, in both
     state.isCorporate = corporate;
     const [menuPicture, ...more] = pictures(drawer());
     assert.deepEqual([menuPicture.source.uri, menuPicture.style, more.length], ['assets_edtech/SampleProfile', undefined, 0]);
-    const card = render(h(require('../TeacherProfileCard').default));
-    assert.deepEqual(pictures(card).map(p => p.source.uri), ['assets_edtech/SampleProfile']);
+    // The corporate page shows initials, not a picture.
+    if (!corporate) assert.deepEqual(pictures(profileScreen()).map(p => p.source.uri), ['assets_edtech/SampleProfile']);
   }
   state.isCorporate = false;
 });

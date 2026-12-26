@@ -73,9 +73,9 @@ async function main() {
     assert.equal(LEARNER_HOME_ROUTE, '/home');
   });
 
-  await check('a token with a teacher profile goes to the teacher dashboard', () => {
+  await check('a token with a teacher profile goes to the teacher home', () => {
     assert.equal(startRoute({ accessToken: 't', profile: teacher }), TEACHER_HOME_ROUTE);
-    assert.equal(TEACHER_HOME_ROUTE, '/teacher/dashboard');
+    assert.equal(TEACHER_HOME_ROUTE, '/teacher');
   });
 
   await check('no token goes to login, with or without a remembered profile', () => {
@@ -98,14 +98,14 @@ async function main() {
 
   await check('only a cold start\'s entry routes may be moved on', () => {
     for (const p of ['/', '/login', '', undefined, null]) assert.equal(isEntryPath(p as any), true, String(p));
-    for (const p of ['/home', '/home/subjects', '/teacher/dashboard', '/library']) {
+    for (const p of ['/home', '/home/subjects', '/teacher', '/library']) {
       assert.equal(isEntryPath(p), false, p);
     }
   });
 
   // --- the guard: nobody signed in, on a protected path -------------------
   await check('no token on a protected path needs login (a tab opened on /home, a late navigation after eviction)', () => {
-    for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher/dashboard']) {
+    for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher', '/teacher/learners', '/teacher/scores/abc']) {
       assert.equal(needsLogin({ accessToken: '', pathname: p }), true, p);
       assert.equal(needsLogin({ accessToken: null, pathname: p }), true, p);
       assert.equal(needsLogin({ accessToken: undefined, pathname: p }), true, p);
@@ -113,7 +113,7 @@ async function main() {
   });
 
   await check('a signed-in user never needs login, wherever they are', () => {
-    for (const p of ['/home', '/home/result', '/teacher/dashboard', '/login', '/']) {
+    for (const p of ['/home', '/home/result', '/teacher', '/login', '/']) {
       assert.equal(needsLogin({ accessToken: 't', pathname: p }), false, p);
     }
   });
