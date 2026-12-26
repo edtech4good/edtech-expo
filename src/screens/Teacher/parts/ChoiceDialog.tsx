@@ -23,6 +23,24 @@ export interface ChoiceOption {
   detailLanguage?: string;
 }
 
+/**
+ * The list opens while Enter is still down on the field, and the key goes on
+ * repeating on the chosen row: without this, letting it go would choose that
+ * row and close the list. A browser's alone; a phone never calls it.
+ */
+const heldEnter = {
+  onKeyDownCapture: (event: {
+    key: string;
+    repeat: boolean;
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  }) => {
+    if (event.key !== 'Enter' || !event.repeat) return;
+    event.preventDefault();
+    event.stopPropagation();
+  },
+};
+
 function OptionRow({
   option,
   chosen,
@@ -140,7 +158,11 @@ export default function ChoiceDialog({
           {title}
         </Text>
         <ScrollView style={{ flexGrow: 0, flexShrink: 1 }}>
-          <View accessibilityRole="radiogroup" accessibilityLabel={title} style={{ gap: 4 }}>
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel={title}
+            style={{ gap: 4 }}
+            {...heldEnter}>
             {options.map(option => {
               const chosen = option.id === chosenId;
               return (

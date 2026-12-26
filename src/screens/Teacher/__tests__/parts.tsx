@@ -213,6 +213,24 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.deepEqual(chosen, ['s2']);
     assert.equal(dialogOpen(r), false);
 
+    // Enter, still down from opening the list, repeats on the chosen row: the
+    // repeats are stopped before the row hears them.
+    r = render(h(ClassHarness));
+    press(r, 'class-choice');
+    const list = hosts(r, p => p.role === 'radiogroup')[0];
+    const held = r.root.findAll(n => n.type === RN.View && !!n.props.onKeyDownCapture)[0];
+    assert.ok(held.findAll(n => n === list).length, 'around the rows');
+    for (const [key, repeat, stopped] of [['Enter', true, true], ['Enter', false, false], ['Tab', true, false]] as const) {
+      let calls = '';
+      held.props.onKeyDownCapture({
+        key,
+        repeat,
+        preventDefault: () => (calls += 'p'),
+        stopPropagation: () => (calls += 's'),
+      });
+      assert.equal(calls, stopped ? 'ps' : '', `${key} ${repeat}`);
+    }
+
     state.os = 'android';
     r = render(h(ClassHarness));
     press(r, 'class-choice');
