@@ -215,6 +215,25 @@ check('with nothing to show it says why, and keeps the chooser', () => {
   page.close();
 });
 
+for (const look of ['kids', 'corporate'] as const) {
+  check(`${look}: a first name two learners of the class share is followed by the username`, () => {
+    start(look);
+    // The namesake needs no look: the whole class tells the two apart.
+    overview({ learners: 3 }, [
+      learner('Anna', { username: 'anna.k', reasons: [notStarted] }),
+      learner('Anna', { studentid: 'id-other', username: 'anna.s' }),
+      learner('Bela', { reasons: [notStarted] }),
+    ]);
+    const page = show(Screen);
+    const reason = t('teacher.reason.notStarted');
+    assert.deepEqual(page.rows('teacher-look-'), [`Anna, anna.k, ${reason}`, `Bela, ${reason}`]);
+    const shown = page.texts();
+    assert.ok(shown.includes('anna.k'));
+    assert.ok(!shown.includes('bela.u') && !shown.includes('anna.s'));
+    page.close();
+  });
+}
+
 check('a kept answer that could not be asked for again stays, under a note', () => {
   start();
   overview({ learners: 1 }, [learner('Anna')]);

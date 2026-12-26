@@ -127,6 +127,7 @@ export default function MyClassScreen() {
           const needs = (
             <NeedsALook
               learners={look}
+              everybody={overview.learners}
               length={SHORT}
               link={link}
               now={answer.now}

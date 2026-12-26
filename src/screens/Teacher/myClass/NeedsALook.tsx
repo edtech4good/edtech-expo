@@ -5,21 +5,29 @@ import { cardLabel } from '@/components/cardLabel';
 import usePageText from '@/components/ui/usePageText';
 import type { TeacherOverviewLearner } from '@/models';
 
-import { scriptLanguage, shownName } from '../logic/people';
+import { listNames, scriptLanguage, type ListName } from '../logic/people';
 import { reasonText } from '../logic/words';
-import { LearnerAvatar, ListCard, ListRow, PageHeading, useSmallSize } from '../parts';
+import {
+  LearnerAvatar,
+  ListCard,
+  ListRow,
+  PageHeading,
+  PersonName,
+  useSmallSize,
+} from '../parts';
 
 function LookRow({
   learner,
+  called: { name, username },
   now,
   onOpen,
 }: {
   learner: TeacherOverviewLearner;
+  called: ListName;
   now: Date;
   onOpen: (studentid: string) => void;
 }) {
   const { t } = useTranslation();
-  const { name } = shownName(learner);
   const { text: nameText } = usePageText(scriptLanguage(name));
   const { text, theme } = usePageText();
   const small = useSmallSize();
@@ -27,10 +35,14 @@ function LookRow({
   return (
     <ListRow
       testID={`teacher-look-${learner.studentid}`}
-      spoken={cardLabel(name, reason)}
+      spoken={cardLabel(name, username, reason)}
       leading={<LearnerAvatar learner={learner} />}
       onPress={() => onOpen(learner.studentid)}>
-      <Text style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}>{name}</Text>
+      <PersonName
+        name={name}
+        username={username}
+        style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}
+      />
       <Text style={text('body', 'normal', small, theme.colors.onSurfaceVariant, 18)}>{reason}</Text>
     </ListRow>
   );
@@ -39,10 +51,12 @@ function LookRow({
 /**
  * The learners to check on. `learners` are all of them, in the order to show
  * (logic/order needsLook); the first `length` get a row. With `link`, "See all"
- * stands beside the heading.
+ * stands beside the heading. `everybody` is the whole class, among whom a
+ * shared first name is told apart.
  */
 export default function NeedsALook({
   learners,
+  everybody,
   length,
   link,
   now,
@@ -50,6 +64,7 @@ export default function NeedsALook({
   onSeeAll,
 }: {
   learners: readonly TeacherOverviewLearner[];
+  everybody: readonly TeacherOverviewLearner[];
   length: number;
   link: boolean;
   now: Date;
@@ -58,6 +73,7 @@ export default function NeedsALook({
 }) {
   const { t } = useTranslation();
   const { text, theme } = usePageText();
+  const names = listNames(everybody);
   return (
     <View testID="teacher-look" style={{ gap: 8 }}>
       <PageHeading
@@ -79,7 +95,13 @@ export default function NeedsALook({
           learners
             .slice(0, length)
             .map(learner => (
-              <LookRow key={learner.studentid} learner={learner} now={now} onOpen={onOpen} />
+              <LookRow
+                key={learner.studentid}
+                learner={learner}
+                called={names.get(learner.studentid) as ListName}
+                now={now}
+                onOpen={onOpen}
+              />
             ))
         )}
       </ListCard>
