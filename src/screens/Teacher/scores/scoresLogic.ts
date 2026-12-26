@@ -9,6 +9,7 @@ import type {
   TeacherPerson,
   TeacherQuestion,
   TeacherQuestionStanding,
+  TeacherQuizStanding,
   TeacherResult,
   TeacherStanding,
 } from '@/models';
@@ -84,6 +85,24 @@ export const filterResults = <T extends { state: ResultState }>(
 export const missedQuestions = (
   questions: readonly TeacherQuestionStanding[],
 ): TeacherQuestionStanding[] => questions.filter(q => q.right < q.tried);
+
+/**
+ * What "Hardest questions" has to say: the missed questions, or none of them
+ * when everybody who tried got every question right. null when there is
+ * nothing true to say, for example after the quiz's questions were replaced.
+ */
+export function hardestQuestions(
+  quiz: Pick<TeacherQuizStanding, 'tried' | 'questions' | 'results'>,
+): TeacherQuestionStanding[] | null {
+  if (quiz.tried === 0) return null;
+  const missed = missedQuestions(quiz.questions);
+  if (missed.length > 0) return missed;
+  const allRight =
+    quiz.questions.length > 0 &&
+    quiz.questions.every(q => q.right === q.tried && q.tried === quiz.tried) &&
+    quiz.results.every(result => result.best >= 100);
+  return allRight ? missed : null;
+}
 
 export type QuestionWords = ContentText & {
   /** As a screen reader says it: a blank is a pause, not underscores. */

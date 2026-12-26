@@ -240,6 +240,24 @@ main(async () => {
     assert.equal(q.label('quiz-filter-notTried'), 'Not tried 6');
   });
 
+  await check('"everybody right" only when it is true; else no such part', async () => {
+    const right = [question(1, 2, 2), question(2, 2, 2)];
+    const best = [result('a', 100), result('b', 100)];
+    for (const [why, over] of [
+      ['a best under 100', { results: [result('a', 100), result('b', 80)], questions: right }],
+      ['no answers counted', { results: best, questions: [question(1, 0, 0)] }],
+      ['fewer answers than tries', { results: best, questions: [question(1, 2, 2), question(2, 1, 1)] }],
+      ['no questions', { results: best, questions: [] }],
+    ] as const) {
+      begin();
+      serveLesson([standing({ tried: 2, passed: 2, ...(over as object) })]);
+      const p = await lessonPage();
+      assert.equal(p.has('quiz-questions'), false, why);
+      assert.ok(!p.texts().includes('Hardest questions'), why);
+      assert.ok(p.has('quiz-learner-a'), why);
+    }
+  });
+
   await check('a sentence with blanks: shown with short lines, spoken as pauses, never translated', async () => {
     for (const language of ['en', 'km'] as const) {
       begin('corporate', language);

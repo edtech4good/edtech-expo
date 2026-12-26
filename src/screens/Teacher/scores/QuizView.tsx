@@ -6,7 +6,11 @@ import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
 import PageCard from '@/components/ui/PageCard';
 import usePageText from '@/components/ui/usePageText';
-import type { TeacherQuizAnswer, TeacherQuizStanding } from '@/models';
+import type {
+  TeacherQuestionStanding,
+  TeacherQuizAnswer,
+  TeacherQuizStanding,
+} from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
@@ -27,7 +31,7 @@ import { moveFocusTo } from '../parts/focus';
 import {
   filterResults,
   learnerResults,
-  missedQuestions,
+  hardestQuestions,
   questionWords,
   RESULT_FILTERS,
   standingText,
@@ -98,12 +102,12 @@ function LearnerRow({
   );
 }
 
-function HardestQuestions({ quiz }: { quiz: TeacherQuizStanding }) {
+/** `missed` empty: everybody who tried got every question right. */
+function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const small = useSmallSize();
   const [all, setAll] = useState(false);
-  const missed = missedQuestions(quiz.questions);
   // "Show all" goes away: the focus goes on to the first of the rows it brought.
   const firstNew = useRef<View>(null);
   useEffect(() => {
@@ -206,6 +210,7 @@ function ChosenQuiz({
   const small = useSmallSize();
   const [filter, setFilter] = useState<ResultFilter>('all');
   const rows = learnerResults(answer.learners, quiz.results);
+  const missed = hardestQuestions(quiz);
   const shown = filterResults(rows, filter);
   // Everybody who takes the module, whatever is filtered away.
   const names = listNames(answer.learners);
@@ -270,9 +275,9 @@ function ChosenQuiz({
             </ListCard>
           )}
         </View>
-        {quiz.tried > 0 && (
+        {!!missed && (
           <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
-            <HardestQuestions quiz={quiz} />
+            <HardestQuestions missed={missed} />
           </View>
         )}
       </View>
