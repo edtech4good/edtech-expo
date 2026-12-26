@@ -3,7 +3,12 @@
 // hooks/useTeacherPage.ts wires it to the real store.
 import { TeacherChoiceActions } from '@/redux/slices/TeacherChoiceSlice';
 import { teacherKeys, TeacherPagesActions } from '@/redux/slices/TeacherPagesSlice';
-import type { TeacherClassesAnswer } from '@/models';
+import type {
+  TeacherClassesAnswer,
+  TeacherLearnerAnswer,
+  TeacherOverviewAnswer,
+} from '@/models';
+import { knownCertificates, knownReasons } from '@/screens/Teacher/logic/known';
 import { failureReason, isGone, type ListUnavailableReason } from './api/listFailure';
 
 /** A kept answer younger than this is not asked for again when a page opens. */
@@ -100,6 +105,26 @@ export function isCompleteTeacherAnswer(key: string, data: unknown): boolean {
   return !!test && isObject(data) && typeof data.asof === 'string' && test(data);
 }
 
+/** A complete answer without the kinds of things this app does not know. */
+const KNOWN: Record<string, (data: unknown) => unknown> = {
+  overview: data => {
+    const answer = data as TeacherOverviewAnswer;
+    return {
+      ...answer,
+      learners: answer.learners.map(l => ({ ...l, reasons: knownReasons(l.reasons) })),
+      newcertificates: knownCertificates(answer.newcertificates),
+    };
+  },
+  learner: data => {
+    const answer = data as TeacherLearnerAnswer;
+    return {
+      ...answer,
+      reasons: knownReasons(answer.reasons),
+      certificates: knownCertificates(answer.certificates),
+    };
+  },
+};
+
 type Outcome =
   | { kind: 'ok'; data: unknown }
   | { kind: 'gone' }
@@ -113,7 +138,8 @@ function read(key: string, response: unknown): Outcome {
   if (!answer?.ok) return failed(response);
   const data = answer.data?.data;
   if (answer.data?.error || !isCompleteTeacherAnswer(key, data)) return failed(null);
-  return { kind: 'ok', data };
+  const known = KNOWN[key.split('/')[0]];
+  return { kind: 'ok', data: known ? known(data) : data };
 }
 
 // ----------------------------------------------------------------- asking

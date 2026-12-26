@@ -82,6 +82,34 @@ main(async () => {
     assert.equal(page.now.now.getTime(), Date.parse(ASOF) + 3_600_000);
   });
 
+  await check('reasons and certificates of kinds the app does not know are dropped on arrival', async () => {
+    restart();
+    const data = answers.overview('s1') as any;
+    const stray = { reason: 'something_new' };
+    data.learners[0].reasons = [stray, { reason: 'not_started' }, { reason: 'toString' }];
+    data.newcertificates = [
+      { studentid: 'st1', scope: 'level', scopeid: 'a' },
+      { studentid: 'st1', scope: 'school', scopeid: 'b' },
+    ];
+    serve(PATH('s1'), ok(data));
+    const page = mount(useOverview, 's1');
+    await settle();
+    assert.deepEqual(page.now.data.learners[0].reasons, [{ reason: 'not_started' }]);
+    assert.deepEqual(page.now.data.newcertificates.map((c: any) => c.scopeid), ['a']);
+
+    const one = answers.learner() as any;
+    one.reasons = [stray];
+    one.certificates = [{ scope: 'school', scopeid: 'b' }, { scope: 'curriculum', scopeid: 'c' }];
+    serve('teacher/learners/st1', ok(one));
+    const learnerPage = mount(
+      (id: string) => useTeacherPage(`learner/${id}`, () => api.fetchTeacherLearner(id)),
+      'st1',
+    );
+    await settle();
+    assert.deepEqual(learnerPage.now.data.reasons, []);
+    assert.deepEqual(learnerPage.now.data.certificates.map((c: any) => c.scopeid), ['c']);
+  });
+
   await check('a second visit within 15 s shows what is kept and asks nothing', async () => {
     const first = await answered();
     first.unmount();
