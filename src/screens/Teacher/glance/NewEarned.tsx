@@ -10,16 +10,16 @@ import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
 import { awardRows, certificateRows } from '../learner/rows';
-import { scriptLanguage, shownName } from '../logic/people';
+import { listNames, scriptLanguage, type ListName } from '../logic/people';
 import ListCard, { ListRow } from '../parts/ListCard';
 import PageHeading from '../parts/PageHeading';
+import PersonName from '../parts/PersonName';
 import { useSmallSize } from '../parts/sizes';
 import { newest } from './gridLogic';
 
-interface Earned {
+interface Earned extends ListName {
   key: string;
   studentid: string;
-  name: string;
   what: { text: string; language?: string };
 }
 
@@ -38,7 +38,7 @@ function Row({
   return (
     <ListRow
       testID={`glance-earned-${row.key}`}
-      spoken={cardLabel(row.name, row.what.text)}
+      spoken={cardLabel(row.name, row.username, row.what.text)}
       onPress={() => onOpen(row.studentid)}
       arrow={false}
       leading={
@@ -49,7 +49,11 @@ function Row({
           color={theme.colors.primary}
         />
       }>
-      <Text style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}>{row.name}</Text>
+      <PersonName
+        name={row.name}
+        username={row.username}
+        style={nameText('body', 'semi', 15, theme.colors.onBackground, 21)}
+      />
       <Text style={text('body', 'normal', small, theme.colors.onSurfaceVariant, 18)}>
         {row.what.text}
       </Text>
@@ -102,9 +106,7 @@ export function newEarned(
   t: (key: string, options?: Record<string, unknown>) => string,
   language: string,
 ) {
-  const names = new Map(
-    overview.learners.map(learner => [learner.studentid, shownName(learner).name]),
-  );
+  const names = listNames(overview.learners);
   const awards = overview.newawards.filter(a => names.has(a.studentid));
   const certificates = overview.newcertificates.filter(c => names.has(c.studentid));
   return [
@@ -115,7 +117,7 @@ export function newEarned(
       rows: newest(awards, a => a.earnedat).map(award => ({
         key: `${award.studentid}-${award.level.levelid}`,
         studentid: award.studentid,
-        name: names.get(award.studentid) as string,
+        ...(names.get(award.studentid) as ListName),
         what: awardRows([{ ...award, approximate: false }], t, language)[0].name,
       })),
     },
@@ -126,7 +128,7 @@ export function newEarned(
       rows: newest(certificates, c => c.issuedat).map(certificate => ({
         key: `${certificate.studentid}-${certificate.scope}-${certificate.scopeid}`,
         studentid: certificate.studentid,
-        name: names.get(certificate.studentid) as string,
+        ...(names.get(certificate.studentid) as ListName),
         what: certificateRows([certificate], t, language)[0].name,
       })),
     },

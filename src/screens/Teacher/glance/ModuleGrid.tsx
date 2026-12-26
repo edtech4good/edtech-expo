@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
+import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
 import type { TeacherModuleAnswer } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getSelectedLanguage } from '@/redux/slices';
 
-import { scriptLanguage, shownName } from '../logic/people';
+import { listNames, scriptLanguage, type ListName } from '../logic/people';
 import { useTextSize } from '../parts/sizes';
 import useContentName from '../scores/useContentName';
 import Words from '../scores/Words';
@@ -76,6 +77,9 @@ export default function ModuleGrid({
       })),
     [columns, contentName, t],
   );
+  // A name two of the module's learners share is followed by the username.
+  const names = useMemo(() => listNames(module.learners), [module]);
+  const nameOf = (studentid: string) => names.get(studentid) as ListName;
   const cells = useMemo(
     () => module.learners.map(l => columns.map(column => gridCell(column, l.studentid))),
     [module, columns],
@@ -89,7 +93,7 @@ export default function ModuleGrid({
   const khmer =
     interfaceLanguage === 'km' ||
     heads.some(head => head.name?.language === 'km') ||
-    module.learners.some(l => scriptLanguage(shownName(l).name) === 'km');
+    [...names.values()].some(n => scriptLanguage(n.name) === 'km');
   const heights = gridHeights(khmer ? Math.round(size * 1.6) : 18, fontScale ?? 1);
   const width = columnWidth(tableWidth, columns.length);
   const total = module.learners.length;
@@ -105,7 +109,11 @@ export default function ModuleGrid({
   ));
   const cellsOf = (index: number) => (
     <CellRow
-      learner={rows[index]}
+      studentid={rows[index].studentid}
+      name={cardLabel(
+        nameOf(rows[index].studentid).name,
+        nameOf(rows[index].studentid).username,
+      )}
       columns={heads}
       cells={cells[index]}
       width={width}
@@ -143,7 +151,8 @@ export default function ModuleGrid({
               {...role('row')}
               style={ruled(heights.row)}>
               <NameCell
-                learner={learner}
+                studentid={learner.studentid}
+                {...nameOf(learner.studentid)}
                 height={heights.row}
                 onOpen={onLearner}
                 style={PINNED}
@@ -164,7 +173,8 @@ export default function ModuleGrid({
           {rows.map(learner => (
             <NameCell
               key={learner.studentid}
-              learner={learner}
+              studentid={learner.studentid}
+              {...nameOf(learner.studentid)}
               height={heights.row}
               onOpen={onLearner}
             />

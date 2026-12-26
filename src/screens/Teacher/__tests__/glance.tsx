@@ -116,6 +116,21 @@ const MODULE: TeacherModuleAnswer = moduleAnswer(
 
 const cell = (learner: string, column: string) => `glance-cell-${learner}-${column}`;
 
+const overviewWith = (awards: number, certificates = 0) => ({
+  newawards: Array.from({ length: awards }, (_, i) => ({
+    studentid: `st${(i % 3) + 1}`,
+    earnedat: `2026-12-${10 + i}T00:00:00.000Z`,
+    level: { levelid: `aw${i}`, levelname: i === 0 ? null : `Module ${i}`, levelorder: 1 },
+  })),
+  newcertificates: Array.from({ length: certificates }, (_, i) => ({
+    studentid: 'st2',
+    issuedat: ASOF,
+    scope: 'level' as const,
+    scopeid: `c${i}`,
+    name: 'Adding certificate',
+  })),
+});
+
 main(async () => {
   await check('the columns share the width, never narrower than 96', () => {
     assert.equal(columnWidth(750, 4), 150);
@@ -201,6 +216,57 @@ main(async () => {
     });
   }
 
+  await check('two learners with one first name are told apart in the table and the new lists', async () => {
+    const learners = [
+      { studentid: 'st1', firstname: 'Kid', username: 'kid.one' },
+      { studentid: 'st2', firstname: 'kid ', username: 'kid.two' },
+      person('st3', 'Alone'),
+    ];
+    const p = await wide({
+      learners,
+      module: moduleAnswer(MODULE.lessons, { learners }),
+      overview: overviewWith(3),
+    });
+    assert.deepEqual(p.textsIn('glance-name-st1'), ['Kid', 'kid.one']);
+    assert.deepEqual(p.textsIn('glance-name-st3'), ['Alone']);
+    assert.equal(p.label('glance-name-st2'), 'kid, kid.two');
+    assert.equal(said(p, cell('st1', 'ls1')), 'Kid, kid.one, Lesson 1: Passed');
+    assert.deepEqual(p.textsIn('glance-earned-st1-aw0').slice(0, 2), ['Kid', 'kid.one']);
+    assert.ok(p.label('glance-earned-st2-aw1').startsWith('kid, kid.two, '));
+    assert.ok(p.label('glance-earned-st3-aw2').startsWith('Alone, '));
+    assert.ok(!p.textsIn('glance-earned-st3-aw2').includes('st3.k'));
+  });
+
+  await check('a shared name is told apart only among those who take the module', async () => {
+    const learners = [
+      { studentid: 'st1', firstname: 'Kid', username: 'kid.one' },
+      { studentid: 'st2', firstname: 'Kid', username: 'kid.two' },
+    ];
+    const p = await wide({ learners, module: moduleAnswer(MODULE.lessons, { learners: [learners[0]] }) });
+    assert.deepEqual(p.textsIn('glance-name-st1'), ['Kid']);
+  });
+
+  await check('a Khmer name of a learner or a lesson has room for its lowest signs', async () => {
+    const learners = [person('st1', 'ស្រីពៅ')];
+    const module = moduleAnswer(
+      [lesson(1, 'ការដកលេខ', [quiz('c')]), lesson(2, 'Plain', [quiz('d')])],
+      { learners },
+    );
+    for (const fontScale of [1, 2]) {
+      const p = await wide({ learners, module, fontScale });
+      const padding = (id: string, words: string) => {
+        const node = p
+          .host(id)
+          .findAll(n => typeof n.type === 'string' && n.children.includes(words))[0];
+        const flat = Object.assign({}, ...[node.props.style].flat(9).filter(Boolean));
+        return parseFloat(flat.paddingBottom ?? '0');
+      };
+      assert.ok(padding('glance-head-ls1', 'ការដកលេខ') >= fontScale, 'lesson');
+      assert.equal(padding('glance-head-ls2', 'Plain'), 0);
+      assert.ok(padding('glance-name-st1', 'ស្រីពៅ') > 0, 'learner');
+    }
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');
@@ -250,21 +316,6 @@ main(async () => {
     assert.ok(gridHeights(22, 2).head >= 3 * 22 * 2);
     assert.ok(gridHeights(22, 2).foot >= 2 * 22 * 2);
     assert.equal(gridHeights(18, 1).row, 47);
-  });
-
-  const overviewWith = (awards: number, certificates = 0) => ({
-    newawards: Array.from({ length: awards }, (_, i) => ({
-      studentid: `st${(i % 3) + 1}`,
-      earnedat: `2026-12-${10 + i}T00:00:00.000Z`,
-      level: { levelid: `aw${i}`, levelname: i === 0 ? null : `Module ${i}`, levelorder: 1 },
-    })),
-    newcertificates: Array.from({ length: certificates }, (_, i) => ({
-      studentid: 'st2',
-      issuedat: ASOF,
-      scope: 'level' as const,
-      scopeid: `c${i}`,
-      name: 'Adding certificate',
-    })),
   });
 
   for (const count of [0, 1, 6]) {
