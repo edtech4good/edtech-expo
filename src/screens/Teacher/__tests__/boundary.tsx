@@ -1,0 +1,475 @@
+/**
+ * A teacher's page that cannot be drawn from what it was given takes only
+ * itself away: the real route files of the six pages, with their real screens,
+ * the app's reducers and data hooks, and something beside them standing for the
+ * header, the menu and sign-out. An error nothing catches takes the whole tree
+ * with it, that too.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import {
+  act,
+  assert,
+  begin,
+  check,
+  h,
+  lesson,
+  main,
+  module_,
+  moduleAnswer,
+  ok,
+  open,
+  paths,
+  person,
+  quiz,
+  quizAnswer,
+  route,
+  serve,
+  server,
+  settle,
+  standing,
+  store,
+  answers,
+  ASOF,
+  went,
+} from './support/scoresWorld';
+import { extra as stand, real } from '../../../components/ui/__tests__/a11yHarness';
+import { disk, Focus, reboot, release, written } from './support/teacherWorld';
+
+stand['@/screens'] = {
+  __esModule: true,
+  MyClassScreen: real('../../../screens/Teacher/MyClassScreen'),
+  LearnersScreen: real('../../../screens/Teacher/LearnersScreen'),
+  LearnerScreen: real('../../../screens/Teacher/LearnerScreen'),
+  ScoresScreen: real('../../../screens/Teacher/ScoresScreen'),
+  QuizScoresScreen: real('../../../screens/Teacher/QuizScoresScreen'),
+};
+
+// The search field's glass is drawn with it.
+stand['react-native-svg'] = {
+  __esModule: true,
+  default: (p: any) => h('svg', p, p.children),
+  Circle: () => null,
+  Line: () => null,
+  Path: () => null,
+};
+
+// react-native-web's TextInput asks which element has the focus.
+(globalThis as any).document ??= { activeElement: null };
+
+const React = require('react');
+const APP = '../../../../app/(app)/teacher';
+const KEY = 'persist:teacherPages';
+const Outside = () => h('button', { 'data-testid': 'sign-out' });
+
+const overview = () => answers.overview('s1', [module_('lv1', 1, 'Counting')]);
+
+/** Every request of the six pages, answered well. */
+function serveAll() {
+  serve(paths.classes, ok(answers.classes()));
+  serve(paths.overview(), ok(overview()));
+  serve(
+    paths.module('lv1'),
+    ok(moduleAnswer([lesson(1, 'Count to five', [quiz('a')])])),
+  );
+  serve('teacher/learners/st1', ok(answers.learner()));
+  const second = answers.learner();
+  second.learner = { ...second.learner, studentid: 'st2', firstname: 'Second' };
+  serve('teacher/learners/st2', ok(second));
+  const questions = quizAnswer(
+    [standing({ lessonquizname: 'Count the dots', tried: 1 })],
+    [person('st1', 'Testa')],
+  );
+  serve(paths.lesson('ls1'), ok(questions));
+  serve(paths.moduleQuiz('lv1'), ok(questions));
+}
+
+const damaged = <T,>(data: T, damage: (data: any) => void): T => {
+  damage(data);
+  return data;
+};
+
+interface Page {
+  name: string;
+  route: string;
+  params?: Record<string, string>;
+  /** What the good page says. */
+  says: string;
+  /** The requests of a first visit. */
+  asks: string[];
+  /** The answer that is damaged, complete enough to be kept. */
+  key: string;
+  path: string;
+  bad: () => unknown;
+  detail?: boolean;
+}
+
+const PAGES: Page[] = [
+  {
+    name: 'My class',
+    route: 'index',
+    says: 'Quizzes passed',
+    asks: [paths.classes, paths.overview()],
+    key: 'overview/s1',
+    path: paths.overview(),
+    bad: () => damaged(overview(), d => (d.modules = [null])),
+  },
+  {
+    name: 'Learners',
+    route: 'learners/index',
+    says: 'Testa',
+    asks: [paths.classes, paths.overview()],
+    key: 'overview/s1',
+    path: paths.overview(),
+    bad: () => damaged(overview(), d => (d.learners[0].firstname = { first: 'Testa' })),
+  },
+  {
+    name: 'a learner',
+    route: 'learners/[studentid]',
+    params: { studentid: 'st1' },
+    says: 'testa.k',
+    asks: ['teacher/learners/st1'],
+    key: 'learner/st1',
+    path: 'teacher/learners/st1',
+    bad: () => damaged(answers.learner(), d => (d.modules = [null])),
+    detail: true,
+  },
+  {
+    name: 'Scores',
+    route: 'scores/index',
+    says: 'Count to five',
+    asks: [paths.classes, paths.overview(), paths.module('lv1')],
+    key: 'module/s1/lv1',
+    path: paths.module('lv1'),
+    bad: () =>
+      damaged(moduleAnswer([lesson(1, 'Count to five', [quiz('a')])]), d => {
+        // Complete enough to be kept; it cannot be made into text.
+        d.lessons[0].lessonid = { toString: 0, valueOf: 0 };
+      }),
+  },
+  {
+    name: 'a lesson’s scores',
+    route: 'scores/[lessonid]',
+    params: { lessonid: 'ls1' },
+    says: 'Class 1A · 0 of 1 passed',
+    asks: [paths.classes, paths.lesson('ls1')],
+    key: 'lesson/s1/ls1',
+    path: paths.lesson('ls1'),
+    bad: () =>
+      damaged(quizAnswer([standing({ tried: 1 })], []), d => (d.quizzes[0].questions = [null])),
+    detail: true,
+  },
+  {
+    name: 'a module quiz’s scores',
+    route: 'scores/module/[levelid]',
+    params: { levelid: 'lv1' },
+    says: 'Class 1A · 0 of 1 passed',
+    asks: [paths.classes, paths.moduleQuiz('lv1')],
+    key: 'quiz/s1/lv1',
+    path: paths.moduleQuiz('lv1'),
+    bad: () =>
+      damaged(quizAnswer([standing({ tried: 1 })], []), d => (d.quizzes[0].questions = [null])),
+    detail: true,
+  },
+];
+
+const byName = (name: string) => PAGES.find(p => p.name === name)!;
+
+/** Whether the page under this is the one looked at. */
+let looked = true;
+const draw = (...pages: Array<[Page, boolean?]>) =>
+  open(() =>
+    h(
+      React.Fragment,
+      null,
+      h(Outside),
+      ...pages.map(([page, shown]) =>
+        h(
+          Focus.Provider,
+          { key: page.route, value: shown ?? looked },
+          h(require(`${APP}/${page.route}`).default),
+        ),
+      ),
+    ),
+  );
+
+function start(page?: Page) {
+  begin();
+  looked = true;
+  server.hold = false;
+  serveAll();
+  route.params = page?.params ?? {};
+}
+
+/** A server that keeps sending this; past a dozen it stops, so a loop ends. */
+function badly(path: string, data: unknown) {
+  let asked = 0;
+  serve(path, () => {
+    asked += 1;
+    if (asked > 12) server.hold = true;
+    return ok(data);
+  });
+}
+
+const count = (path: string) => server.requests.filter(r => r === path).length;
+const unavailable = 'teacher-unavailable';
+
+/** Keep the damaged answer of `page`, as if it had come. */
+function keep(page: Page) {
+  const { TeacherPagesActions } = require('../../../redux/slices/TeacherPagesSlice');
+  act(() => {
+    store.dispatch(
+      TeacherPagesActions.save({
+        ownerId: 'teacher-1',
+        key: page.key,
+        data: page.bad(),
+        savedAt: Date.now(),
+      }),
+    );
+  });
+}
+
+/** Keep what `page` would have kept, with one answer damaged, and close the app. */
+async function keptDamaged(page: Page) {
+  const first = await draw([page]);
+  assert.ok(first.texts().join("|").includes(page.says), `${page.name} first draws`);
+  act(() => first.r.unmount());
+  keep(page);
+  await written();
+  await reboot();
+  assert.ok(disk.get(KEY)?.includes(ASOF), 'it is on the device');
+  server.requests = [];
+}
+
+const quietly = async (run: () => Promise<void>) => {
+  // React prints every error a boundary catches.
+  const { error } = console;
+  console.error = process.env.SHOW ? error : () => undefined;
+  try {
+    await run();
+  } finally {
+    console.error = error;
+  }
+};
+
+const one = (name: string, run: () => Promise<void>) => check(name, () => quietly(run));
+
+main(async () => {
+  for (const page of PAGES) {
+    await one(`${page.name}: a damaged answer from the device is forgotten and the page is asked for again`, async () => {
+      start(page);
+      await keptDamaged(page);
+      server.hold = true;
+      const p = await draw([page]);
+      await written();
+      assert.ok(p.has('sign-out'), 'what is outside the page stays');
+      assert.ok(p.has('teacher-loading'), 'drawn again by itself, as a first visit');
+      assert.ok(!p.has(unavailable));
+      assert.ok(!disk.has(KEY), 'nothing kept on the device');
+      for (let i = 0; i < page.asks.length; i += 1) {
+        await release();
+      }
+      server.hold = false;
+      await settle();
+      assert.ok(p.texts().join('|').includes(page.says));
+      for (const path of page.asks) assert.equal(count(path), 1, path);
+      act(() => p.r.unmount());
+    });
+  }
+
+  await one('a damaged list of classes from the device: the same', async () => {
+    const page = byName('My class');
+    start();
+    await keptDamaged({
+      ...page,
+      key: 'classes',
+      bad: () => damaged(answers.classes(), d => (d.classes = [null])),
+    });
+    server.hold = true;
+    const p = await draw([page]);
+    assert.ok(p.has('sign-out'));
+    assert.ok(!p.has(unavailable));
+    server.hold = false;
+    await release();
+    assert.ok(p.texts().includes(page.says));
+    act(() => p.r.unmount());
+  });
+
+  for (const page of PAGES) {
+    await one(`${page.name}: a fresh answer that cannot be drawn: it says so, asks once, and Retry asks again`, async () => {
+      start(page);
+      badly(page.path, page.bad());
+      const p = await draw([page]);
+      for (let i = 0; i < 3; i += 1) await p.rerender();
+      await written();
+      assert.ok(p.has('sign-out'), 'what is outside the page stays');
+      assert.ok(p.has(unavailable));
+      assert.ok(p.has(`${unavailable}-retry`));
+      assert.equal(p.has(`${unavailable}-back`), !!page.detail, 'Back on a detail page');
+      assert.equal(count(page.path), 1, 'asked once, not again and again');
+      assert.ok(!disk.has(KEY), 'nothing kept on the device');
+
+      // The same answer again: the same state, one request more.
+      await p.press(`${unavailable}-retry`);
+      await settle();
+      assert.ok(p.has(unavailable));
+      assert.equal(count(page.path), 2);
+
+      serveAll();
+      // What has been kept since, as by another page, is forgotten first.
+      keep(page);
+      await p.press(`${unavailable}-retry`);
+      await settle();
+      assert.ok(!p.has(unavailable));
+      assert.ok(p.texts().join('|').includes(page.says));
+      act(() => p.r.unmount());
+    });
+  }
+
+  await one('Back of a detail page that cannot be shown leaves it', async () => {
+    const page = byName('a learner');
+    start(page);
+    badly(page.path, page.bad());
+    const p = await draw([page]);
+    await p.press(`${unavailable}-back`);
+    assert.deepEqual(went, ['/teacher/learners']);
+    act(() => p.r.unmount());
+  });
+
+  await one('a kept damaged answer, then a damaged one from the server: drawn again once, not twice', async () => {
+    const page = byName('a learner');
+    start(page);
+    await keptDamaged(page);
+    badly(page.path, page.bad());
+    const p = await draw([page]);
+    for (let i = 0; i < 3; i += 1) await p.rerender();
+    assert.ok(p.has(unavailable));
+    assert.equal(count(page.path), 1);
+    act(() => p.r.unmount());
+  });
+
+  await one('a page that failed tries again when it is looked at again: another learner', async () => {
+    const page = byName('a learner');
+    start(page);
+    badly(page.path, page.bad());
+    const p = await draw([page]);
+    assert.ok(p.has(unavailable));
+    looked = false;
+    await p.rerender();
+    assert.ok(p.has(unavailable), 'leaving it changes nothing');
+    looked = true;
+    route.params = { studentid: 'st2' };
+    await p.rerender();
+    assert.ok(!p.has(unavailable));
+    assert.ok(p.texts().join('|').includes('st1') || p.has('teacher-learner'));
+    assert.equal(count('teacher/learners/st2'), 1);
+    assert.equal(count(page.path), 1, 'the failed one is not asked for');
+    act(() => p.r.unmount());
+  });
+
+  await one('a page that fails as it is opened waits for Retry', async () => {
+    const [mine, learners] = [byName('My class'), byName('Learners')];
+    start();
+    // Learners draws this well: only the modules are wrong, and it reads none.
+    badly(paths.overview(), mine.bad());
+    let opened: Array<[Page, boolean?]> = [[learners]];
+    const p = await open(() =>
+      h(
+        React.Fragment,
+        null,
+        ...opened.map(([page, shown]) =>
+          h(
+            Focus.Provider,
+            { key: page.route, value: shown ?? true },
+            h(require(`${APP}/${page.route}`).default),
+          ),
+        ),
+      ),
+    );
+    assert.ok(p.texts().includes(learners.says));
+    server.requests = [];
+    opened = [[learners, false], [mine]];
+    await p.rerender();
+    assert.ok(p.has(`${unavailable}-retry`));
+    assert.equal(server.requests.length, 0, server.requests.join());
+    act(() => p.r.unmount());
+  });
+
+  await one('two mounted pages that share an answer: no page asks again and again', async () => {
+    const [mine, learners] = [byName('My class'), byName('Learners')];
+    start();
+    const bad = damaged(overview(), d => {
+      d.modules = [null];
+      d.learners[0].firstname = { first: 'Testa' };
+    });
+    badly(paths.overview(), bad);
+    // My class is behind Learners.
+    const p = await draw([mine, false], [learners]);
+    assert.ok(p.has('sign-out'));
+    // Each page fails once. The one behind fails first and has everything
+    // forgotten, so the one looked at asks once more; then both stand.
+    const asked = server.requests.length;
+    for (let i = 0; i < 5; i += 1) await p.rerender();
+    assert.equal(server.requests.length, asked, server.requests.join());
+    assert.equal(count(paths.classes), 2);
+    assert.equal(count(paths.overview()), 2);
+    assert.equal(p.ids(`${unavailable}-retry`).length, 2);
+    act(() => p.r.unmount());
+  });
+
+  await one('a hidden page that fails does not set the one looked at asking in a circle', async () => {
+    const [mine, learners] = [byName('My class'), byName('Learners')];
+    start();
+    // Only My class reads the modules: Learners draws this well.
+    badly(paths.overview(), mine.bad());
+    const p = await draw([mine, false], [learners]);
+    for (let i = 0; i < 5; i += 1) await p.rerender();
+    assert.ok(p.texts().includes('Testa'), 'the page looked at is shown');
+    // Once, and once more after the hidden one had everything forgotten.
+    assert.equal(count(paths.overview()), 2);
+    assert.equal(count(paths.classes), 2);
+    assert.equal(p.ids(`${unavailable}-retry`).length, 1);
+    act(() => p.r.unmount());
+  });
+
+  await one('a page that failed behind another tries again when it is first looked at', async () => {
+    const [mine, learners] = [byName('My class'), byName('Learners')];
+    start();
+    badly(paths.overview(), mine.bad());
+    let learnersShown = true;
+    const p = await open(() =>
+      h(
+        React.Fragment,
+        null,
+        ...[mine, learners].map(page =>
+          h(
+            Focus.Provider,
+            { key: page.route, value: (page === learners) === learnersShown },
+            h(require(`${APP}/${page.route}`).default),
+          ),
+        ),
+      ),
+    );
+    assert.equal(p.ids(`${unavailable}-retry`).length, 1);
+    serveAll();
+    learnersShown = false;
+    await p.rerender();
+    assert.equal(p.ids(`${unavailable}-retry`).length, 0);
+    assert.ok(p.texts().includes(mine.says));
+    act(() => p.r.unmount());
+  });
+
+  await one('only the teacher’s pages that show answers have the boundary', async () => {
+    const root = path.join(__dirname, '../../../../app');
+    const using = (readdirSync(root, { recursive: true }) as string[])
+      .filter(file => /\.tsx$/.test(file))
+      .filter(file => readFileSync(path.join(root, file), 'utf8').includes('TeacherPageBoundary'))
+      .map(file => file.split(path.sep).join('/'))
+      .sort();
+    assert.deepEqual(
+      using,
+      PAGES.map(p => `(app)/teacher/${p.route}.tsx`).sort(),
+    );
+  });
+});

@@ -3,7 +3,7 @@ import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback } from 'react';
 import { BackHandler } from 'react-native';
 
-type TeacherParent = '/teacher/learners' | '/teacher/scores';
+export type TeacherParent = '/teacher/learners' | '/teacher/scores';
 
 /**
  * Back from a teacher's detail page: to the page the teacher came from, and to
