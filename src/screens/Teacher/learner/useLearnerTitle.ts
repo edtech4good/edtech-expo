@@ -3,8 +3,8 @@ import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from 'styled-components/native';
 
-import { hasKhmer, khmerRoom } from '@/components/ui/khmerRoom';
-
+import { useHeaderTitleSize } from '@/components/ui/barText';
+import { hasKhmer } from '@/components/ui/khmerRoom';
 import type { TeacherClassesAnswer, TeacherOverviewAnswer } from '@/models';
 import { useAppSelector } from '@/redux';
 import { getProfile, getTeacherChoice, getTeacherEntry, teacherKeys } from '@/redux/slices';
@@ -43,16 +43,16 @@ export default function useLearnerTitle(
   const known = person ?? kept;
   const title = known ? headerName(known) : t('teacher.nav.learners');
   const fontFamily = useFont('semi', 'body', scriptLanguage(title));
-  const fontSize = theme.fontSizes.h4;
   const color = theme.colors.customHeaderTitle;
-  // A header title is one line: in Khmer it needs room below for the lowest signs.
-  const khmer = hasKhmer(title);
+  // As the shell's own titles: larger with the system's text, and in Khmer with
+  // room below for the lowest signs.
+  const size = useHeaderTitleSize(hasKhmer(title));
 
   // Before the page is painted: another learner's name must never show.
   useLayoutEffect(() => {
-    const headerTitleStyle = { fontFamily, fontSize, color, ...(khmer ? khmerRoom(fontSize) : {}) };
+    const headerTitleStyle = { fontFamily, color, ...size };
     navigation.setOptions({ title, headerTitleStyle });
-  }, [navigation, title, fontFamily, fontSize, color, khmer]);
+  }, [navigation, title, fontFamily, color, size]);
 
   return title;
 }

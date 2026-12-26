@@ -571,6 +571,28 @@ async function main() {
     assert.equal(header.headerTitleStyle.paddingBottom, undefined);
   });
 
+  await check('the header title grows with the system\'s text as the shell\'s titles do, up to 1.3 times', () => {
+    const base = answers.learner().learner;
+    const size = (THEME.fontSizes as any).h4;
+    const held = state.window;
+    for (const [fontScale, times] of [[1, 1], [1.3, 1.3], [2, 1.3]]) {
+      state.window = { width: 390, height: 800, fontScale };
+      for (const firstname of ['សុខា', 'Testa']) {
+        open(learner({ learner: { ...base, firstname } }));
+        const khmer = firstname !== 'Testa';
+        // Below 1.3 the room follows the system's size by itself.
+        const room = khmer ? khmerRoom(size * times, undefined, 1, times === 1) : undefined;
+        const { fontSize, paddingBottom, marginBottom } = header.headerTitleStyle;
+        assert.deepEqual(
+          { fontSize, paddingBottom, marginBottom },
+          { fontSize: size * times, paddingBottom: room?.paddingBottom, marginBottom: room?.marginBottom },
+          `${firstname} at ${fontScale}`,
+        );
+      }
+    }
+    state.window = held;
+  });
+
   await check('no first name: the username is the title', () => {
     const base = answers.learner().learner;
     open(learner({ learner: { ...base, firstname: '' } }));
