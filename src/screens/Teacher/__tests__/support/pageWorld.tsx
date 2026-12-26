@@ -173,6 +173,9 @@ export function show(Screen: React.ComponentType) {
       hosts(p => p.role === 'button' && String(p['data-testid']).startsWith(prefix)).map(
         n => n.props['aria-label'] as string,
       ),
+    /** The host nodes drawn inside the node with this testID. */
+    inside: (id: string) =>
+      hosts(p => p['data-testid'] === id)[0].findAll(n => typeof n.type === 'string').length,
     update: () => act(() => r.update(h(Screen))),
     press: (id: string) => {
       const node = r.root.findAll(

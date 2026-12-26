@@ -194,6 +194,8 @@ check('loading is blocks spoken as one "Loading"', () => {
   const page = show(Screen);
   assert.equal(page.byId('teacher-loading').length, 1);
   assert.ok(page.texts().includes(t('teacher.loading')));
+  // Blocks shaped as the page: the chooser, three cards and a list.
+  assert.ok(page.inside('teacher-loading') > 10, String(page.inside('teacher-loading')));
   assert.equal(page.byId('teacher-look').length, 0);
   page.close();
 });

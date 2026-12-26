@@ -201,6 +201,7 @@ check('loading, nothing to show, a kept answer and no classes', () => {
   world.overview = answered(undefined, { loading: true });
   let page = show(Screen);
   assert.equal(page.byId('teacher-loading').length, 1);
+  assert.ok(page.inside('teacher-loading') > 10, String(page.inside('teacher-loading')));
   assert.equal(page.byId('teacher-search').length, 0);
   page.close();
 
