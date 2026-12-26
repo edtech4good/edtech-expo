@@ -1092,6 +1092,9 @@ check('each address draws its page inside the offline frame', () => {
     useTeacherClass: () => ({ answer: loading, classes: [], choose: () => undefined }),
     useTeacherOverview: () => loading,
     useTeacherLearner: () => loading,
+    useTeacherModule: () => loading,
+    useTeacherModuleChoice: () => ({ choose: () => undefined }),
+    useTeacherQuiz: () => loading,
   });
   extra['@/redux/slices'] = {
     ...(extra['@/redux/slices'] as object),
