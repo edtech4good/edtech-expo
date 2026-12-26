@@ -184,18 +184,23 @@ export function askTeacher(
       env.dispatch(
         TeacherPagesActions.save({ ownerId, key, data: outcome.data, savedAt: sent }),
       );
-      // A class that is gone from the list is no longer the chosen one.
-      const chosen = env.chosenClassId();
-      if (key === teacherKeys.classes && chosen) {
+      // A class that is gone from the list takes what was kept about it, and is
+      // no longer the chosen one.
+      if (key === teacherKeys.classes) {
         const { classes } = outcome.data as TeacherClassesAnswer;
-        if (!classes.some(c => c.standardid === chosen)) {
+        const classIds = classes.map(c => c?.standardid);
+        env.dispatch(TeacherPagesActions.keepClasses({ ownerId, classIds }));
+        const chosen = env.chosenClassId();
+        if (chosen && !classIds.includes(chosen)) {
           env.dispatch(TeacherChoiceActions.chooseClass(null));
         }
       }
       setStatus(id, IDLE);
     } else if (outcome.kind === 'gone') {
-      env.dispatch(TeacherPagesActions.forget({ ownerId, key }));
+      // Gone before it is forgotten: a page that loses an answer asks again,
+      // unless there is nothing to ask for.
       setStatus(id, { asking: false, failure: null, gone: true });
+      env.dispatch(TeacherPagesActions.forget({ ownerId, key }));
     } else {
       setStatus(id, { asking: false, failure: outcome.reason, gone: false });
     }

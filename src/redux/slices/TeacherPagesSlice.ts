@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { TeacherLearnerAnswer } from '@/models';
 import type { RootState } from '../Store';
 import { clearAllData } from '../CommonAction';
 import { AuthenticationActions } from './AuthenticationSlice';
@@ -95,6 +96,23 @@ export const teacherPagesSlice = createSlice({
     forget: (state, action: PayloadAction<{ ownerId: string; key: string }>) => {
       const { ownerId, key } = action.payload;
       if (state.ownerId === ownerId) delete state.entries[key];
+    },
+    /**
+     * The teacher's classes are these now: what is kept about any other goes. An
+     * answer's class is in its key, a learner's in the answer.
+     */
+    keepClasses: (state, action: PayloadAction<{ ownerId: string; classIds: string[] }>) => {
+      const { ownerId, classIds } = action.payload;
+      if (state.ownerId !== ownerId) return;
+      Object.entries(state.entries).forEach(([key, entry]) => {
+        if (key === teacherKeys.classes) return;
+        const [kind, inKey] = key.split('/');
+        const classId =
+          kind === 'learner'
+            ? (entry.data as Partial<TeacherLearnerAnswer>).learner?.class?.standardid
+            : inKey;
+        if (classId !== undefined && !classIds.includes(classId)) delete state.entries[key];
+      });
     },
     /** Nobody is signed in: whatever was kept goes. */
     drop: state => (state.ownerId === null ? state : emptied(state)),

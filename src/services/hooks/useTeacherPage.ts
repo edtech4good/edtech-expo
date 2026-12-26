@@ -1,4 +1,4 @@
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { store, useAppDispatch, useAppSelector } from '@/redux';
@@ -95,9 +95,11 @@ export default function useTeacherPage<T extends { asof: string }>(
   }, []);
 
   const shownKey = useRef<string>();
+  const lookedAt = useRef(false);
   useFocusEffect(
     useCallback(() => {
       if (!key || !ownerId || !id) return;
+      lookedAt.current = true;
       const changed = shownKey.current !== undefined && shownKey.current !== key;
       shownKey.current = key;
       // What opening the page and coming back to it both do.
@@ -119,9 +121,22 @@ export default function useTeacherPage<T extends { asof: string }>(
       const front = AppState.addEventListener('change', state => {
         if (state === 'active') askIfDue();
       });
-      return () => front?.remove();
+      return () => {
+        lookedAt.current = false;
+        front?.remove();
+      };
     }, [id, key, ownerId, dispatch, refresh]),
   );
+
+  // An answer can be taken away while its page is looked at (a class that is
+  // gone): it is asked for again. A page not looked at asks when it is.
+  const hasEntry = !!entry;
+  const heldFor = useRef<string | null>(null);
+  useEffect(() => {
+    const taken = !hasEntry && heldFor.current === id;
+    heldFor.current = hasEntry ? id : null;
+    if (taken && lookedAt.current && !teacherStatus(id).gone) refresh();
+  }, [hasEntry, id, refresh]);
 
   // Asks again when the connection comes back.
   const { isOffline } = useListState(false, refresh);
