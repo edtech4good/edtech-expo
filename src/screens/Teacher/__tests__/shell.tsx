@@ -1086,15 +1086,21 @@ check('each address draws its page inside the offline frame', () => {
     },
   );
   profile = TEACHER;
-  // The pages' data: a school that is still being read.
-  const loading = { now: new Date(), loading: true, unavailable: null, refresh: async () => undefined };
-  services.useTeacherClass = () => ({ answer: loading, classes: [], choose: () => undefined });
-  services.useTeacherOverview = () => loading;
+  // The pages' data: nothing has been answered yet.
+  const loading = { now: new Date(0), loading: true, stale: false, unavailable: null, refresh: async () => undefined };
+  Object.assign(services, {
+    useTeacherClass: () => ({ answer: loading, classes: [], choose: () => undefined }),
+    useTeacherOverview: () => loading,
+    useTeacherLearner: () => loading,
+  });
   extra['@/redux/slices'] = {
     ...(extra['@/redux/slices'] as object),
     getTeacherChoice: () => ({ sort: 'name' }),
     TeacherChoiceActions: {},
+    getTeacherEntry: () => () => undefined,
+    teacherKeys: { classes: 'classes', overview: (id: string) => id },
   };
+  extra['expo-router'] = { ...(extra['expo-router'] as object), useLocalSearchParams: () => ({ studentid: 'abc' }) };
   for (const [file, testID] of [
     ['index', 'teacher-my-class'],
     ['learners/index', 'teacher-learners'],
