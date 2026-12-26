@@ -602,6 +602,8 @@ check('on a phone the room is whole pixels, enough for the text at the system si
           const raw = Math.fround(Math.fround(got.paddingBottom) * density);
           const pixels = Math.floor(raw);
           assert.ok(raw - pixels < 0.01, `${where}: ${raw} is not just above a pixel`);
+          // Above the pixel, not on it: a float a hair below would lose it.
+          assert.ok(got.paddingBottom * density - pixels > 1e-4, where);
           assert.equal(got.marginBottom, -got.paddingBottom, where);
           assert.equal(pixels, Math.min(Math.ceil(needed - 1e-6), Math.floor(limit + 1e-6)), where);
         }
