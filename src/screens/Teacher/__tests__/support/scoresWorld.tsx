@@ -44,7 +44,7 @@ import type {
 } from '../../../../models/Teacher';
 import { answers, ASOF, module_ } from './answers';
 
-export { act, assert, h, ok, serve, server, settle, store, answers, ASOF, module_ };
+export { act, assert, h, state, ok, serve, server, settle, store, answers, ASOF, module_ };
 export * from './checks';
 
 export const shell = { wide: false };
@@ -67,6 +67,14 @@ const navigation = {
 };
 Module._load = function (request: string, ...rest: unknown[]) {
   const loaded = load.call(this, request, ...rest);
+  // A test of a phone sets state.os. react-native-web cannot name a node there,
+  // so the node is given the focus directly.
+  if (request === '../parts/focus') {
+    return {
+      moveFocusTo: (node: { focus: () => void } | null) =>
+        state.os === 'web' ? loaded.moveFocusTo(node) : node?.focus(),
+    };
+  }
   if (request !== 'expo-router') return loaded;
   return {
     ...loaded,
@@ -119,6 +127,7 @@ export function begin(look: Look = 'kids', language: 'en' | 'km' = 'en') {
   restart();
   Object.assign(THEME, look === 'kids' ? kidsTokens : corporateTokens);
   state.isCorporate = look === 'corporate';
+  state.os = 'web';
   store.dispatch(SettingActions.changeLanguageAction(language));
   shell.wide = false;
   route.params = {};

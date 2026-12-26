@@ -5,6 +5,7 @@
  */
 import {
   act,
+  state,
   TeacherChoiceActions,
   store,
   C2,
@@ -177,6 +178,28 @@ main(async () => {
       p.all(x => x.role === 'heading').some(n => n.children.includes('Adding to ten')),
       'the lesson is a heading',
     );
+  });
+
+  await check('a phone meets each question once, the first new one too, and that takes the focus', async () => {
+    begin();
+    state.os = 'android';
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    serveLesson([standing({ tried: 4, results: RESULTS, questions: many })]);
+    const p = await lessonPage();
+    await p.press('quiz-questions-all');
+    // What a screen reader stops on: labelled and accessible, under nothing hidden.
+    const met = p.r.root
+      .findAll(n => n.props.accessible === true && /^Question \d/.test(String(n.props.accessibilityLabel)))
+      .filter(node => {
+        for (let up = node.parent; up; up = up.parent) {
+          if (up.props.accessibilityElementsHidden) return false;
+        }
+        return true;
+      })
+      .map(node => String(node.props.accessibilityLabel).split(',')[0]);
+    assert.deepEqual(met, many.map((_, i) => `Question ${i + 1}`));
+    assert.equal(focused.length, 1);
+    assert.equal(focused[0]['data-testid'], 'quiz-questions-first-new');
   });
 
   await check('exactly five questions: all shown, no "Show all"', async () => {

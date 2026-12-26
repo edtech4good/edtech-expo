@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import PageCard from '@/components/ui/PageCard';
 import usePageText from '@/components/ui/usePageText';
 import type {
@@ -166,15 +167,23 @@ function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
             );
             if (index !== QUESTIONS_AT_FIRST) return row;
             // A row is no button: something around it takes the focus.
+            const own = {
+              key: item.question.questionid,
+              ref: firstNew,
+              testID: 'quiz-questions-first-new',
+            };
+            if (Platform.OS === 'web') {
+              return (
+                <View {...own} key={own.key} tabIndex={-1} style={{ outlineOffset: -2 } as object}>
+                  {row}
+                </View>
+              );
+            }
+            // A phone: this is the one element a screen reader meets, not the
+            // row's own sentence again.
             return (
-              <View
-                key={item.question.questionid}
-                ref={firstNew}
-                testID="quiz-questions-first-new"
-                {...(Platform.OS === 'web'
-                  ? { tabIndex: -1 as const, style: { outlineOffset: -2 } as object }
-                  : { accessible: true, accessibilityLabel: spoken })}>
-                {row}
+              <View {...own} key={own.key} accessible accessibilityLabel={spoken}>
+                <View {...HIDE_FROM_SCREEN_READERS}>{row}</View>
               </View>
             );
           })}
