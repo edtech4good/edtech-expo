@@ -336,7 +336,7 @@ export default function QuizView({
     />
   );
 
-  // A lesson reached by its address can have no quiz.
+  // A lesson can have no quiz.
   if (!quiz) {
     const name = contentName(answer.lesson ?? answer.level, answer.lesson ? 'lessonname' : 'levelname');
     return (

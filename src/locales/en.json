@@ -546,8 +546,8 @@
     "loading": "Loading",
     "refresh": "Refresh",
     "preview": {
-      "openLesson": "Open this lesson as learners see it",
-      "openQuiz": "Open this quiz as learners see it",
+      "openLesson": "See this lesson as learners do",
+      "openQuiz": "See this quiz as learners do",
       "openQuestion": "Opens this question as learners see it",
       "note": "This is what learners see. Nothing is saved."
     }

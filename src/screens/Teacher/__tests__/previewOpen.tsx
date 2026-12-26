@@ -22,6 +22,7 @@ import {
   route,
   serve,
   serveClass,
+  shell,
   standing,
   went,
 } from './support/scoresWorld';
@@ -52,7 +53,7 @@ main(async () => {
     await check(`${look}: a lesson's page has a second-rank button that opens the lesson`, async () => {
       begin(look);
       const page = await lessonPage();
-      assert.equal(button(page).label, 'Open this lesson as learners see it');
+      assert.equal(button(page).label, 'See this lesson as learners do');
       assert.equal(button(page).variant, 'secondary');
       // The label is longer than a narrow screen's line.
       assert.equal(
@@ -65,10 +66,33 @@ main(async () => {
     });
   }
 
+  await check('the button takes the whole width on a phone and its own on a wide window', async () => {
+    for (const wide of [false, true]) {
+      begin();
+      shell.wide = wide;
+      const page = await lessonPage();
+      assert.equal(button(page).fullWidth, !wide);
+    }
+  });
+
+  await check('a hard question of a lesson\'s second quiz opens that quiz', async () => {
+    begin();
+    const second = standing({ lessonquizid: 'z2', lessonquizname: 'Second', tried: 4, results: [result('a', 50)], questions: [question(3, 1, 4)] });
+    const page = await lessonPage([QUIZ, second]);
+    await page.press('quiz-choice-z2');
+    await page.press('quiz-question-3');
+    assert.deepEqual(went, [
+      {
+        pathname: '/teacher/preview/quiz',
+        params: { lessonid: 'ls7', lessonquizid: 'z2', name: 'Second', start: question(3, 1, 4).question.questionid },
+      },
+    ]);
+  });
+
   await check('a lesson without a quiz can be opened too', async () => {
     begin();
     const page = await lessonPage([]);
-    assert.equal(button(page).label, 'Open this lesson as learners see it');
+    assert.equal(button(page).label, 'See this lesson as learners do');
   });
 
   await check('a module\'s page opens its quiz', async () => {
@@ -80,7 +104,7 @@ main(async () => {
     );
     route.params = { levelid: 'lv1' };
     const page = await open(() => h(QuizScoresScreen, { kind: 'module' }));
-    assert.equal(button(page).label, 'Open this quiz as learners see it');
+    assert.equal(button(page).label, 'See this quiz as learners do');
     await page.press('quiz-preview');
     await page.press('quiz-question-3');
     assert.deepEqual(went, [
