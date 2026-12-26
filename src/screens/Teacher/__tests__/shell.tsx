@@ -1086,6 +1086,15 @@ check('each address draws its page inside the offline frame', () => {
     },
   );
   profile = TEACHER;
+  // The pages' data: a school that is still being read.
+  const loading = { now: new Date(), loading: true, unavailable: null, refresh: async () => undefined };
+  services.useTeacherClass = () => ({ answer: loading, classes: [], choose: () => undefined });
+  services.useTeacherOverview = () => loading;
+  extra['@/redux/slices'] = {
+    ...(extra['@/redux/slices'] as object),
+    getTeacherChoice: () => ({ sort: 'name' }),
+    TeacherChoiceActions: {},
+  };
   for (const [file, testID] of [
     ['index', 'teacher-my-class'],
     ['learners/index', 'teacher-learners'],
