@@ -174,12 +174,12 @@ for (const look of ['kids', 'corporate'] as const) {
     }
   });
 
-  check(`${look}: Space chooses a chip and a row of the list on the web, once, without scrolling`, () => {
+  check(`${look}: Space chooses a chip and a row of the list on the web when it comes up, without scrolling`, () => {
     const log: string[] = [];
-    const key = (testID: string) => given(r, p => p.testID === testID && !!p.onKeyDown).onKeyDown;
-    const space = (testID: string, extra: object = {}) => {
+    const send = (testID: string, handler: 'onKeyDown' | 'onKeyUp', key = ' ') => {
       let prevented = false;
-      act(() => key(testID)({ key: ' ', preventDefault: () => (prevented = true), ...extra }));
+      const on = given(r, p => p.testID === testID && !!p.onKeyDown)[handler];
+      act(() => on({ key, preventDefault: () => (prevented = true) }));
       return prevented;
     };
     state.os = 'web';
@@ -192,19 +192,24 @@ for (const look of ['kids', 'corporate'] as const) {
         testID: 'sort',
       }),
     );
-    assert.equal(space('sort-look'), true, 'the page stays where it is');
+    // Held down: the key repeats, and nothing is chosen yet.
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(send('sort-look', 'onKeyDown'), true, 'the page stays where it is');
+    }
+    assert.deepEqual(log, []);
+    send('sort-look', 'onKeyUp');
     assert.deepEqual(log, ['look']);
-    assert.equal(space('sort-look', { repeat: true }), true);
-    assert.deepEqual(log, ['look'], 'holding the key chooses once');
-    let prevented = false;
-    act(() => key('sort-look')({ key: 'Tab', preventDefault: () => (prevented = true) }));
-    assert.equal(prevented, false, 'other keys are left alone');
+    assert.equal(send('sort-look', 'onKeyDown', 'Tab'), false, 'other keys are left alone');
+    send('sort-look', 'onKeyUp', 'Tab');
     assert.deepEqual(log, ['look']);
 
     const chosen: string[] = [];
     r = render(h(ClassHarness, { log: chosen }));
     press(r, 'class-choice');
-    space('class-choice-dialog-option-s2');
+    send('class-choice-dialog-option-s2', 'onKeyDown');
+    assert.deepEqual(chosen, [], 'the list stays open while the key is down');
+    assert.equal(dialogOpen(r), true);
+    send('class-choice-dialog-option-s2', 'onKeyUp');
     assert.deepEqual(chosen, ['s2']);
     assert.equal(dialogOpen(r), false);
 
@@ -214,6 +219,7 @@ for (const look of ['kids', 'corporate'] as const) {
     // The row as it was written: nothing given for a key.
     const row = given(r, p => p.testID === 'class-choice-dialog-option-s2' && p.accessibilityRole === 'radio');
     assert.equal(row.onKeyDown, undefined);
+    assert.equal(row.onKeyUp, undefined);
     state.os = 'web';
   });
 
