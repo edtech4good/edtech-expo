@@ -1,6 +1,6 @@
 import { MaterialIcons } from '@expo/vector-icons';
 import { Children, isValidElement, ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
@@ -73,7 +73,8 @@ export interface ListRowProps {
   onPress?: () => void;
   /** An avatar, a picture or a number, before the text. */
   leading?: ReactNode;
-  /** After the text: a percent, a tag. */
+  /** After the text: a percent, a tag. Where the text would be squeezed, it
+   * goes to a line of its own below, at the end of the row. */
   trailing?: ReactNode;
   /** The arrow of a row that leads somewhere; left out, pressable rows have it. */
   arrow?: boolean;
@@ -81,6 +82,8 @@ export interface ListRowProps {
   children: ReactNode;
   testID?: string;
 }
+
+const TEXT_MIN = 90;
 
 /** A row of a ListCard. */
 export function ListRow({
@@ -93,6 +96,9 @@ export function ListRow({
   testID,
 }: ListRowProps) {
   const theme = useTheme();
+  const { fontScale } = useWindowDimensions();
+  // The least width of the text before what follows it moves below.
+  const textBasis = TEXT_MIN * Math.max(1, fontScale ?? 1);
   const layout = {
     flexDirection: 'row',
     alignItems: 'center',
@@ -104,8 +110,25 @@ export function ListRow({
   const content = (
     <>
       {leading}
-      <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
-      {trailing}
+      {trailing ? (
+        <View
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: 12,
+            rowGap: 6,
+          }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: textBasis, minWidth: 0 }}>
+            {children}
+          </View>
+          <View style={{ marginLeft: 'auto' }}>{trailing}</View>
+        </View>
+      ) : (
+        <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
+      )}
       {arrow && (
         <MaterialIcons
           {...HIDE_FROM_SCREEN_READERS}

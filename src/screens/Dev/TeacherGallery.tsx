@@ -109,14 +109,26 @@ function Learner({ learner }: { learner: (typeof LEARNERS)[number] }) {
       onPress={() => undefined}
       arrow={false}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}>
-        <Text style={[nameText('body', 'semi', 15, theme.colors.onBackground, 21), { flexShrink: 1 }]}>
+        <Text
+          style={[
+            nameText('body', 'semi', 15, theme.colors.onBackground, 21),
+            { flexShrink: 1, maxWidth: '100%' },
+          ]}>
           {name}
         </Text>
-        {username && <Text style={[muted, { flexShrink: 1 }]}>{username}</Text>}
+        {/* A long name or username breaks instead of leaving the row. */}
+        {username && <Text style={[muted, { flexShrink: 1, maxWidth: '100%' }]}>{username}</Text>}
         <Text style={[muted, { marginLeft: 'auto' }]}>{when}</Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 5 }}>
-        <View style={{ flex: 1 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 12,
+          marginTop: 5,
+        }}>
+        <View style={{ flexGrow: 1, flexBasis: 80 }}>
           <ProgressBar progress={lessonShare(learner.done, 12).progress} height={barHeight(6)} />
         </View>
         <Text style={muted}>{lessons}</Text>

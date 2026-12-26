@@ -25,7 +25,8 @@ export default function StatCard({
   const { text, theme } = usePageText();
   const small = useSmallSize();
   return (
-    <PageCard padding={12} style={style}>
+    // It fills its cell, so that cards side by side are of one height.
+    <PageCard padding={12} style={[{ flexGrow: 1 }, style]}>
       <Spoken testID={testID} sentence={spoken ?? `${value} ${label}`}>
         <Text style={text('display', 'bold', 26, theme.colors.onBackground, 30)}>{value}</Text>
         <Text style={text('body', 'normal', small, theme.colors.onSurfaceVariant, 18)}>

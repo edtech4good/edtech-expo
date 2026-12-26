@@ -10,7 +10,7 @@ export { default as ListCard, ListRow, ListRowFrame, type ListRowProps } from '.
 export { default as ModuleChoice, type ModuleOption } from './ModuleChoice';
 export { default as PageHeading } from './PageHeading';
 export { default as ResultTag, RESULT_KEYS } from './ResultTag';
-export { useSmallSize } from './sizes';
+export { useSmallSize, useTextSize } from './sizes';
 export { default as Spoken } from './Spoken';
 export { default as StatCard, StatRow } from './StatCard';
 export {

@@ -526,6 +526,45 @@ check('kids type: nothing under its caption size; the small print of these pages
   assert.deepEqual(sizes, [14, 12.5]);
 });
 
+check('what follows a row\'s text moves below it rather than squeeze it', () => {
+  const basisOf = (fontScale: number) => {
+    state.window = { width: 390, height: 800, fontScale };
+    const r = render(
+      h(P.ListRow, { spoken: 's', trailing: h(RN.Text, null, 'tag') }, h(RN.Text, null, 'words')),
+    );
+    const wrap = hosts(r, p => !!p.style && RN.StyleSheet.flatten(p.style)?.flexWrap === 'wrap');
+    assert.equal(wrap.length, 1);
+    const column = hosts(r, p => !!p.style && RN.StyleSheet.flatten(p.style)?.flexBasis !== undefined);
+    return styleOf(column[0]).flexBasis;
+  };
+  assert.equal(basisOf(1), '90px');
+  assert.equal(basisOf(2), '180px');
+  state.window = undefined;
+});
+
+check('kids tags and chips are 14, corporate 13', () => {
+  const sizes = () => {
+    const tag = render(h(P.ResultTag, { state: 'passed' }));
+    const chips = render(
+      h(P.ChoiceChips, { label: 'l', options: [{ id: 'a', label: 'A' }], value: 'a', onChange: () => 0 }),
+    );
+    return [
+      styleOf(hosts(tag, p => !!p.style && !!RN.StyleSheet.flatten(p.style)?.fontSize)[0]).fontSize,
+      styleOf(hosts(chips, p => !!p.style && !!RN.StyleSheet.flatten(p.style)?.fontSize)[0]).fontSize,
+    ];
+  };
+  design('kids');
+  assert.deepEqual(sizes(), ['14px', '14px']);
+  design('corporate');
+  assert.deepEqual(sizes(), ['13px', '13px']);
+});
+
+check('stat cards fill their cells, so that a row is of one height', () => {
+  const r = render(h(P.StatRow, null, h(P.StatCard, { value: '1', label: 'a' })));
+  const cards = hosts(r, p => !!p.style && RN.StyleSheet.flatten(p.style)?.borderTopWidth === '1px');
+  assert.equal(styleOf(cards[0]).flexGrow, 1);
+});
+
 check('the card and the bar height follow the design', () => {
   const heights: number[] = [];
   const Bar = () => {

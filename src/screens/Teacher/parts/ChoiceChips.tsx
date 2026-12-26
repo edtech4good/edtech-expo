@@ -3,6 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 import usePageText from '@/components/ui/usePageText';
 import { useDesign } from '@/services';
 
+import { useTextSize } from './sizes';
+
 /**
  * A row of choices of which one is always chosen (how to sort, which results
  * to show): radio buttons in a named group. The chosen one has a tint and a
@@ -24,6 +26,7 @@ export default function ChoiceChips<T extends string>({
 }) {
   const { text, theme } = usePageText();
   const { isCorporate } = useDesign();
+  const size = useTextSize(13);
   return (
     <View
       testID={testID}
@@ -71,7 +74,7 @@ export default function ChoiceChips<T extends string>({
                   : theme.colors.primaryLight
                 : theme.colors.surface,
             }}>
-            <Text style={text('body', 'semi', 13, color, 18)}>{option.label}</Text>
+            <Text style={text('body', 'semi', size, color, 18)}>{option.label}</Text>
           </Pressable>
         );
       })}

@@ -6,6 +6,7 @@ import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import usePageText from '@/components/ui/usePageText';
 
 import type { ResultState } from '../logic/results';
+import { useTextSize } from './sizes';
 
 const ICONS = {
   passed: 'check',
@@ -30,6 +31,7 @@ export default function ResultTag({
 }) {
   const { t } = useTranslation();
   const { text, theme } = usePageText();
+  const size = useTextSize(13);
   const color = {
     passed: theme.colors.successText,
     notYet: theme.colors.warningText,
@@ -38,7 +40,7 @@ export default function ResultTag({
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <MaterialIcons {...HIDE_FROM_SCREEN_READERS} name={ICONS[state]} size={18} color={color} />
-      <Text style={[text('body', 'semi', 13, color, 17), { flexShrink: 1 }]}>
+      <Text style={[text('body', 'semi', size, color, 18), { flexShrink: 1 }]}>
         {t(RESULT_KEYS[state])}
       </Text>
     </View>
