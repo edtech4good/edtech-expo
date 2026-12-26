@@ -151,7 +151,7 @@ for (const look of ['kids', 'corporate'] as const) {
     const r = render(h(ClassHarness, { log }));
     for (const close of [
       () => press(r, 'class-choice-dialog-cancel'),
-      () => press(r, 'class-choice-dialog-scrim'),
+      () => act(() => given(r, p => p.testID === 'class-choice-dialog-scrim').onResponderRelease()),
       () => act(() => r.root.findByType('modal' as any).props.onRequestClose()),
     ]) {
       press(r, 'class-choice');
@@ -160,6 +160,60 @@ for (const look of ['kids', 'corporate'] as const) {
       assert.equal(dialogOpen(r), false);
     }
     assert.deepEqual(log, []);
+  });
+
+  check(`${look}: the background beside the list takes a tap and can never have the focus`, () => {
+    const r = render(h(ClassHarness));
+    press(r, 'class-choice');
+    const beside = given(r, p => p.testID === 'class-choice-dialog-scrim');
+    assert.equal(beside.onStartShouldSetResponder(), true);
+    // Nothing that a browser would focus: a control, or anything with a tab stop.
+    for (const prop of ['onPress', 'tabIndex', 'focusable', 'accessibilityRole', 'role']) {
+      assert.equal(beside[prop], undefined, prop);
+    }
+  });
+
+  check(`${look}: Space chooses a chip and a row of the list on the web, once, without scrolling`, () => {
+    const log: string[] = [];
+    const key = (testID: string) => given(r, p => p.testID === testID && !!p.onKeyDown).onKeyDown;
+    const space = (testID: string, extra: object = {}) => {
+      let prevented = false;
+      act(() => key(testID)({ key: ' ', preventDefault: () => (prevented = true), ...extra }));
+      return prevented;
+    };
+    state.os = 'web';
+    let r = render(
+      h(P.ChoiceChips, {
+        label: 'Sort by',
+        options: [{ id: 'name', label: 'Name' }, { id: 'look', label: 'Needs a look' }],
+        value: 'name',
+        onChange: (id: string) => log.push(id),
+        testID: 'sort',
+      }),
+    );
+    assert.equal(space('sort-look'), true, 'the page stays where it is');
+    assert.deepEqual(log, ['look']);
+    assert.equal(space('sort-look', { repeat: true }), true);
+    assert.deepEqual(log, ['look'], 'holding the key chooses once');
+    let prevented = false;
+    act(() => key('sort-look')({ key: 'Tab', preventDefault: () => (prevented = true) }));
+    assert.equal(prevented, false, 'other keys are left alone');
+    assert.deepEqual(log, ['look']);
+
+    const chosen: string[] = [];
+    r = render(h(ClassHarness, { log: chosen }));
+    press(r, 'class-choice');
+    space('class-choice-dialog-option-s2');
+    assert.deepEqual(chosen, ['s2']);
+    assert.equal(dialogOpen(r), false);
+
+    state.os = 'android';
+    r = render(h(ClassHarness));
+    press(r, 'class-choice');
+    // The row as it was written: nothing given for a key.
+    const row = given(r, p => p.testID === 'class-choice-dialog-option-s2' && !!p.onPress);
+    assert.equal(row.onKeyDown, undefined);
+    state.os = 'web';
   });
 
   check(`${look}: one class is plain text, not a button; no class, nothing`, () => {
@@ -195,12 +249,38 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.equal(byRole(r, 'radiogroup')[0].props['aria-label'], 'Sort by');
     const radios = byRole(r, 'radio');
     assert.deepEqual(radios.map(n => n.props['aria-checked']), [true, false]);
-    assert.equal(styleOf(radios[0]).borderTopWidth, '2px');
-    assert.equal(styleOf(radios[1]).borderTopWidth, '1.5px');
-    assert.notEqual(styleOf(radios[0]).backgroundColor, styleOf(radios[1]).backgroundColor);
-    assert.equal(given(r, p => p.testID === 'sort-look' && p.hitSlop).hitSlop.top, 6);
+    // The chip is drawn inside the control.
+    const [on, off] = radios.map(
+      n => n.findAll(c => typeof c.type === 'string' && !!styleOf(c).borderTopWidth)[0],
+    );
+    assert.equal(styleOf(on).borderTopWidth, '2px');
+    assert.equal(styleOf(off).borderTopWidth, '1.5px');
+    assert.notEqual(styleOf(on).backgroundColor, styleOf(off).backgroundColor);
     press(r, 'sort-look');
     assert.deepEqual(log, ['look']);
+  });
+
+  check(`${look}: a chip is 36 high on screen in a target of 48, and takes no more room`, () => {
+    state.os = 'web';
+    const r = render(
+      h(P.ChoiceChips, { label: 'l', options: [{ id: 'a', label: 'A' }], value: 'a', onChange: () => 0 }),
+    );
+    const target = styleOf(byRole(r, 'radio')[0]);
+    const chip = styleOf(byRole(r, 'radio')[0].findAll(c => typeof c.type === 'string' && !!styleOf(c).borderTopWidth)[0]);
+    const row = styleOf(byRole(r, 'radiogroup')[0]);
+    assert.equal(target.minHeight, '48px');
+    assert.equal(chip.minHeight, '36px');
+    // 6 above and below, given back by the row: rows of chips are 12 apart.
+    assert.equal(target.paddingTop, '6px');
+    assert.equal(target.paddingBottom, '6px');
+    assert.equal(row.marginTop, '-6px');
+    assert.equal(row.marginBottom, '-6px');
+    assert.equal(row.rowGap, '0px');
+    // 4 to each side, given back by the chip itself.
+    assert.equal(target.paddingLeft, '4px');
+    assert.equal(target.marginLeft, '-4px');
+    assert.equal(target.paddingRight, '4px');
+    assert.equal(target.marginRight, '-4px');
   });
 
   check(`${look}: the avatar is hidden decoration on the learner's own tint`, () => {

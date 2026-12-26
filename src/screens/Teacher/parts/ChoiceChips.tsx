@@ -1,5 +1,6 @@
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
+import { spaceKey } from '@/components/ui/spaceKey';
 import usePageText from '@/components/ui/usePageText';
 import { useDesign } from '@/services';
 
@@ -19,6 +20,12 @@ function ChipLabel({
   const { text } = usePageText(language);
   return <Text style={text('body', 'semi', size, color, 18)}>{label}</Text>;
 }
+
+// The chip is 36 high in a target of 48. The target reaches this far above and
+// below it, and SIDE to each side (half the gap between two chips); the same
+// negative margins keep every chip and everything around the row in its place.
+const RIM = 6;
+const SIDE = 4;
 
 /**
  * A row of choices of which one is always chosen (how to sort, which results
@@ -43,12 +50,20 @@ export default function ChoiceChips<T extends string>({
   const { theme } = usePageText();
   const { isCorporate } = useDesign();
   const size = useTextSize(13);
+  const radius = isCorporate ? theme.radii.pill : theme.radii.card;
   return (
     <View
       testID={testID}
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 12 }}>
+      // Rows of targets touch, so that rows of chips are 12 apart.
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        columnGap: 8,
+        rowGap: 0,
+        marginVertical: -RIM,
+      }}>
       {options.map(option => {
         const chosen = option.id === value;
         const edge = chosen ? 2 : 1.5;
@@ -66,36 +81,47 @@ export default function ChoiceChips<T extends string>({
             // What a web screen reader is told.
             aria-checked={chosen}
             accessibilityLabel={option.label}
-            // 36 high on screen, 48 to the finger.
-            hitSlop={{ top: 6, bottom: 6 }}
             onPress={() => onChange(option.id)}
+            {...spaceKey(() => onChange(option.id))}
             style={{
-              minHeight: 36,
+              minHeight: 48,
               justifyContent: 'center',
-              // The same size chosen or not, whatever the edge.
-              paddingHorizontal: 12.5 - edge,
-              paddingVertical: 4 - edge,
-              borderRadius: isCorporate ? theme.radii.pill : theme.radii.card,
-              borderWidth: edge,
-              borderColor: chosen
-                ? isCorporate
-                  ? theme.colors.selectionText
-                  : theme.colors.primary
-                : isCorporate
-                  ? theme.colors.outline
-                  : theme.colors.placeholder,
-              backgroundColor: chosen
-                ? isCorporate
-                  ? theme.colors.cards[2].primary
-                  : theme.colors.primaryLight
-                : theme.colors.surface,
+              paddingVertical: RIM,
+              paddingHorizontal: SIDE,
+              marginHorizontal: -SIDE,
+              borderRadius: radius,
+              // The keyboard's focus ring, drawn at the chip and not the target.
+              ...(Platform.OS === 'web' ? ({ outlineOffset: -SIDE } as object) : null),
             }}>
-            <ChipLabel
-              label={option.label}
-              language={option.labelLanguage}
-              size={size}
-              color={color}
-            />
+            <View
+              style={{
+                minHeight: 36,
+                justifyContent: 'center',
+                // The same size chosen or not, whatever the edge.
+                paddingHorizontal: 12.5 - edge,
+                paddingVertical: 4 - edge,
+                borderRadius: radius,
+                borderWidth: edge,
+                borderColor: chosen
+                  ? isCorporate
+                    ? theme.colors.selectionText
+                    : theme.colors.primary
+                  : isCorporate
+                    ? theme.colors.outline
+                    : theme.colors.placeholder,
+                backgroundColor: chosen
+                  ? isCorporate
+                    ? theme.colors.cards[2].primary
+                    : theme.colors.primaryLight
+                  : theme.colors.surface,
+              }}>
+              <ChipLabel
+                label={option.label}
+                language={option.labelLanguage}
+                size={size}
+                color={color}
+              />
+            </View>
           </Pressable>
         );
       })}

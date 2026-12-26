@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import AppButton from '@/components/ui/AppButton';
 import ScrimModal from '@/components/ui/ScrimModal';
+import { spaceKey } from '@/components/ui/spaceKey';
 import usePageText from '@/components/ui/usePageText';
 import { cardLabel } from '@/components/cardLabel';
 
@@ -47,6 +48,7 @@ function OptionRow({
       aria-checked={chosen}
       accessibilityLabel={cardLabel(option.label, option.detail)}
       onPress={onPress}
+      {...spaceKey(onPress)}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -109,14 +111,16 @@ export default function ChoiceDialog({
       visible={visible}
       onRequestClose={onClose}
       onShow={() => moveFocusTo(chosenRow.current)}>
-      <Pressable
+      {/* A tap beside the card closes it. A View, not a control: the web
+          dialog keeps focus inside, and would hand it to a Pressable first,
+          whatever its tabIndex. */}
+      <View
         testID={`${testID}-scrim`}
         accessible={false}
-        // Not a stop for the keyboard either (web).
-        {...({ tabIndex: -1 } as object)}
         importantForAccessibility="no"
         style={StyleSheet.absoluteFill}
-        onPress={onClose}
+        onStartShouldSetResponder={() => true}
+        onResponderRelease={onClose}
       />
       <View
         testID={testID}
