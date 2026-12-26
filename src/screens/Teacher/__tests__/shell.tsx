@@ -333,6 +333,34 @@ const TEACHER_LAYOUT = '../../../../app/(app)/teacher/_layout';
 const headers = (l: ReturnType<typeof layout>) =>
   l.screens.map(s => [s.name, s.options?.headerShown, s.options?.href]);
 
+check("a held Enter is watched over while a teacher's pages are open, not a learner's", () => {
+  const listeners = new Set<unknown>();
+  const held = (globalThis as any).document;
+  (globalThis as any).document = {
+    addEventListener: (type: string, fn: unknown) => type === 'keydown' && listeners.add(fn),
+    removeEventListener: (_type: string, fn: unknown) => listeners.delete(fn),
+  };
+  try {
+    state.isCorporate = true;
+    state.language = 'en';
+    for (const [who, at, file, expected] of [
+      [LEARNER, '/home', LEARNER_LAYOUT, 0],
+      [TEACHER, '/teacher', TEACHER_LAYOUT, 1],
+    ] as const) {
+      profile = who;
+      path = at;
+      for (const as of ['tabs', 'sidebar'] as const) {
+        const { r } = layout(file, as);
+        assert.equal(listeners.size, expected, `${file} ${as}`);
+        act(() => r.unmount());
+        assert.equal(listeners.size, 0);
+      }
+    }
+  } finally {
+    (globalThis as any).document = held;
+  }
+});
+
 check("the learner's layout options are what they were", () => {
   profile = LEARNER;
   state.isCorporate = true;

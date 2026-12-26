@@ -213,24 +213,6 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.deepEqual(chosen, ['s2']);
     assert.equal(dialogOpen(r), false);
 
-    // Enter, still down from opening the list, repeats on the chosen row: the
-    // repeats are stopped before the row hears them.
-    r = render(h(ClassHarness));
-    press(r, 'class-choice');
-    const list = hosts(r, p => p.role === 'radiogroup')[0];
-    const held = r.root.findAll(n => n.type === RN.View && !!n.props.onKeyDownCapture)[0];
-    assert.ok(held.findAll(n => n === list).length, 'around the rows');
-    for (const [key, repeat, stopped] of [['Enter', true, true], ['Enter', false, false], ['Tab', true, false]] as const) {
-      let calls = '';
-      held.props.onKeyDownCapture({
-        key,
-        repeat,
-        preventDefault: () => (calls += 'p'),
-        stopPropagation: () => (calls += 's'),
-      });
-      assert.equal(calls, stopped ? 'ps' : '', `${key} ${repeat}`);
-    }
-
     state.os = 'android';
     r = render(h(ClassHarness));
     press(r, 'class-choice');
@@ -864,6 +846,62 @@ check('while a number is not there, its words are not drawn, whatever the colour
       assert.equal(around.alignSelf, 'flex-start');
       assert.equal(around.opacity, undefined);
     }
+  }
+});
+
+check('a held Enter presses only what it was first pressed on, while a teacher\'s page is open', () => {
+  const useHeldEnter = require('../parts/useHeldEnter').default;
+  const listeners = new Set<(event: object) => void>();
+  const held = (globalThis as any).document;
+  (globalThis as any).document = {
+    // Heard before the element's own listeners: the capture phase.
+    addEventListener: (type: string, fn: (event: object) => void, capture?: boolean) => {
+      assert.deepEqual([type, capture], ['keydown', true]);
+      listeners.add(fn);
+    },
+    removeEventListener: (_type: string, fn: (event: object) => void, capture?: boolean) => {
+      assert.equal(capture, true);
+      listeners.delete(fn);
+    },
+  };
+  /** 'ps' when the key was stopped, '' when it went on. */
+  const down = (target: string, repeat: boolean, key = 'Enter') => {
+    let calls = '';
+    listeners.forEach(fn =>
+      fn({ key, repeat, target, preventDefault: () => (calls += 'p'), stopPropagation: () => (calls += 's') }),
+    );
+    return calls;
+  };
+  const Page = () => {
+    useHeldEnter();
+    return null;
+  };
+  try {
+    const r = render(h(Page));
+    assert.equal(listeners.size, 1);
+    // A repeat of a key that was down before the page was there.
+    assert.equal(down('field', true), 'ps');
+    assert.equal(down('field', false), '');
+    // Its focus stays: it goes on being pressed.
+    assert.equal(down('field', true), '');
+    // The press moved the focus.
+    assert.equal(down('row', true), 'ps');
+    assert.equal(down('row', true), 'ps');
+    // Let go and pressed again.
+    assert.equal(down('row', false), '');
+    assert.equal(down('row', true), '');
+    // Other keys are left alone, and do not count as the press.
+    assert.equal(down('cancel', false, 'Tab'), '');
+    assert.equal(down('cancel', true, 'Tab'), '');
+    assert.equal(down('cancel', true, ' '), '');
+    assert.equal(down('row', true), '');
+    act(() => r.unmount());
+    assert.equal(listeners.size, 0);
+    // A phone has no document.
+    delete (globalThis as any).document;
+    render(h(Page));
+  } finally {
+    (globalThis as any).document = held;
   }
 });
 

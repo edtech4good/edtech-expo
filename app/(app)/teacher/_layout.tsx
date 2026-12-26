@@ -3,6 +3,7 @@ import { useNavShellOptions } from '@/components/ui/navShellOptions';
 import OfflineAnnouncerRegion from '@/components/ui/OfflineAnnouncerRegion';
 import { useAppSelector } from '@/redux';
 import { getProfile } from '@/redux/slices';
+import useHeldEnter from '@/screens/Teacher/parts/useHeldEnter';
 import TeacherBackButton from '@/screens/Teacher/TeacherBackButton';
 import { useDesign } from '@/services';
 import { LEARNER_HOME_ROUTE, routeForProfile } from '@/services/session';
@@ -48,6 +49,8 @@ function TeacherShell() {
     appBarStyle,
   } = useNavShellOptions();
   const pathname = usePathname();
+  // For all of the teacher's pages, and gone with them.
+  useHeldEnter();
   const myClass = t(isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class');
 
   // As in the learner's layout: every hook is above this branch, and a swap of
