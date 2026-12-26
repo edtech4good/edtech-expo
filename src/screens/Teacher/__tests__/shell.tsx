@@ -34,7 +34,9 @@ Module._load = function (request: string, ...rest: unknown[]) {
   if (request === 'react-native')
     return new Proxy(loaded, {
       get: (target, k) =>
-        k === 'BackHandler'
+        k === 'PixelRatio'
+          ? { get: () => state.density ?? 1, getFontScale: () => state.fontScale ?? 1 }
+          : k === 'BackHandler'
           ? {
               addEventListener: (_name: string, fn: () => boolean) => {
                 backListeners.push(fn);
@@ -565,6 +567,55 @@ check('the room below a Khmer text: by size, line height and lines', () => {
   }
   assert.equal(hasKhmer(KHMER_NAME), true);
   assert.equal(hasKhmer('Dara Sok'), false);
+});
+
+/** Every pair of sizes the app asks room for: size, line height, lines. */
+const SIZES: Array<[number, number | undefined, number]> = [
+  // Header titles and the tab label.
+  [28, undefined, 1], [18, undefined, 1], [13, 18, 1],
+  // The side menu and the tier chip.
+  [16, 26, 1], [15, 24, 1], [13, 21, 1], [13, 20, 1],
+  // Buttons (two lines) and the small certificate's name.
+  [15, 22, 2], [16, 24, 2], [18, 26, 2], [16, 28, 2], [18, 30, 2], [24, 40, 2],
+];
+
+check('on a phone the room is whole pixels, enough for the text at the system size, and no line below shows', () => {
+  const { khmerRoom } = require('../../../components/ui/khmerRoom');
+  state.os = 'android';
+  for (const density of [1, 1.33125, 1.5, 2, 2.625, 2.75, 3, 3.5]) {
+    for (const fontScale of [0.85, 1, 1.3, 2]) {
+      Object.assign(state, { density, fontScale });
+      for (const [size, line, lines] of SIZES) {
+        for (const follows of [true, false]) {
+          const where = `${size}/${line} x${lines} at density ${density}, text ${fontScale}, follows ${follows}`;
+          const scale = follows ? fontScale : 1;
+          const s = size * scale;
+          const l = (line ?? 1.36 * size) * scale;
+          const needed = Math.ceil(0.96 * s - l / 2) * density;
+          const limit = lines > 1 ? (l / 2 - 0.61 * s) * density : Infinity;
+          const got = khmerRoom(size, line, lines, follows);
+          if (needed <= 0 || limit < 1) {
+            assert.equal(got, undefined, where);
+            continue;
+          }
+          // What React Native makes of it: a 32-bit float in pixels, rounded down.
+          const raw = Math.fround(Math.fround(got.paddingBottom) * density);
+          const pixels = Math.floor(raw);
+          assert.ok(raw - pixels < 0.01, `${where}: ${raw} is not just above a pixel`);
+          assert.equal(got.marginBottom, -got.paddingBottom, where);
+          assert.equal(pixels, Math.min(Math.ceil(needed - 1e-6), Math.floor(limit + 1e-6)), where);
+        }
+      }
+    }
+  }
+  // The case seen on a device: 4 points are 10.5 pixels.
+  Object.assign(state, { density: 2.625, fontScale: 1 });
+  assert.equal(Math.floor(khmerRoom(13, 18).paddingBottom * 2.625), 11);
+  // On the web the density and the text size are not asked.
+  Object.assign(state, { os: 'web', density: 2.625, fontScale: 2 });
+  assert.deepEqual(khmerRoom(13, 18), { paddingBottom: 4, marginBottom: -4 });
+  assert.deepEqual(khmerRoom(18, 32, 2), { paddingBottom: 2, marginBottom: -2 });
+  Object.assign(state, { density: undefined, fontScale: undefined });
 });
 
 check('the side menu gives its three kinds of one-line text room when they are Khmer', () => {
