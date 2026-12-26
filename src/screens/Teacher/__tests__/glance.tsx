@@ -531,8 +531,10 @@ main(async () => {
   });
 
   await check('on a phone system the head and the last row are as high beside the names as in the cells', async () => {
-    const p = await wide({ os: 'android', fontScale: 1.5, learners: LEARNERS, module: MODULE });
-    const heights = gridHeights(18, 1.5);
+    // At the usual text size the head, a row and the last row all differ.
+    const p = await wide({ os: 'android', learners: LEARNERS, module: MODULE });
+    const heights = gridHeights(18, 1);
+    assert.equal(new Set([heights.head, heights.row, heights.foot]).size, 3);
     const heightOf = (n: any) => parseFloat(flatOf(n).height);
     const inCells = p.host('glance-scroll').findAll(n => typeof n.type === 'string');
     const rowOf = (id: string) =>
@@ -545,7 +547,6 @@ main(async () => {
       assert.equal(rows.length, 1, id);
       assert.equal(heightOf(rows[0]), height, id);
     }
-    assert.ok(heights.head !== heights.foot);
   });
 
   // Khmer lines are higher than Latin ones, also on a page in English.
@@ -576,6 +577,11 @@ main(async () => {
     assert.equal(p.ids('glance-row-').length, 12);
     await p.press('glance-module');
     await p.press('glance-module-dialog-option-lv1');
+    assert.equal(p.ids('glance-row-').length, 10);
+    // Back to a module whose answer is still at hand: no grey rows in between.
+    await p.press('glance-show-all');
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv2');
     assert.equal(p.ids('glance-row-').length, 10);
   });
 
