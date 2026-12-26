@@ -11,7 +11,6 @@ export * from './ListCacheSlice';
 export * from './LevelStepsSlice';
 export * from './ResultSlice';
 export * from './SelectionSlice';
-export * from './StandardSlice';
 export * from './PendingResultSlice';
 export * from './ActivityProgressSlice';
 export * from './LibrarySlice';

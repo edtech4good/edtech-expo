@@ -31,9 +31,3 @@ export interface VideoProgressPayload {
   // current timestamp
   date: number;
 }
-
-export interface TeacherStudentProgressPayload {
-  pageindex: number;
-  pagesize: number;
-  teacherScoreRequestFilterList: Record<string, string>[];
-}

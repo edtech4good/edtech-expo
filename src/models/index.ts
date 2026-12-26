@@ -11,8 +11,6 @@ export * from './Lesson';
 export * from './Practice';
 export * from './Modal';
 export * from './Animation';
-export * from './Standard';
-export * from './Curriculum';
 export * from './Library';
 export * from './ProgressSummary';
 export * from './Content';

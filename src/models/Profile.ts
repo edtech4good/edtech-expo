@@ -39,34 +39,3 @@ export interface Profile {
 export interface StudentProgress {
   data: number;
 }
-
-export interface TeacherProfile {
-  averagestudentusage: number;
-  numberofstudents: number;
-  teacher: {
-    logintime: string;
-    rpiuseraccesses: { logintime: string }[];
-    schoolname: string;
-    schooluserid: string;
-    schoolusername: string;
-  };
-}
-
-export interface StudentOverallProgress {
-  scores: number;
-  resultpercentage: number;
-  marks: number;
-  ispass: number;
-  totalquestions: number;
-}
-
-export interface StudentProfile {
-  studentid: string;
-  studentfirstname: string;
-  studentlastname: string;
-  schooluserid: string;
-  studentlessonsprogresses: [];
-  studentprogress: StudentOverallProgress;
-  index: number;
-  schooluser: { schoolusername: string };
-}

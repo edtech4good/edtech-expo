@@ -1,5 +1,4 @@
 import { Course } from './Course';
-import { Curriculum } from './Curriculum';
 import { RawProgressSummary } from './ProgressSummary';
 import {
   Lesson,
@@ -12,12 +11,6 @@ import {
 } from './Lesson';
 import { Level } from './Level';
 import { LibraryCurriculum } from './Library';
-import {
-  StudentOverallProgress,
-  StudentProfile,
-  TeacherProfile,
-} from './Profile';
-import { Standard } from './Standard';
 import { Subject } from './Subject';
 import { Unit } from './Unit';
 
@@ -61,10 +54,6 @@ export interface LessonResponse {
   data: Lesson;
 }
 
-export interface LessonListResponse {
-  data: Lesson[];
-}
-
 export interface LessonLearningResponse {
   data: LessonLearningResource;
 }
@@ -92,14 +81,6 @@ export interface LevelStepsResponse {
   error: boolean;
 }
 
-export interface StandardResponse {
-  data: Standard[];
-}
-
-export interface CurriculumResponse {
-  data: Curriculum[];
-}
-
 // GET level/library — every level the learner has access to, grouped by
 // curriculum → grade. See src/models/Library.ts for the nested shapes.
 export interface LibraryResponse {
@@ -113,19 +94,4 @@ export interface LibraryResponse {
 export interface ProgressSummaryResponse {
   data: RawProgressSummary;
   error: boolean;
-}
-
-export interface TeacherProfileResponse {
-  data: TeacherProfile;
-}
-
-export interface TeacherStudentProgress {
-  data: StudentProfile[];
-  total: number;
-  pageindex: number;
-  pagesize: number;
-}
-
-export interface TeacherStudentProgressResponse {
-  data: TeacherStudentProgress;
 }

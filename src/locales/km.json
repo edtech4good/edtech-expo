@@ -99,10 +99,6 @@
   "drawer": {
     "home": "ទំព័រដើម",
     "profile": "ប្រវត្តិរូប",
-    "teacherDashboard": "ប្រវត្តិរូប",
-    "teacherTestScore": "ពិន្ទុសិស្ស",
-    "teacherStudentList": "រាយបញ្ចីរសិស្ស",
-    "teacherDownload": "ទាញទិន្នន័យ",
     "logout": "ចាកចេញ",
     "library": "បណ្ណាល័យ",
     "profileAndSettings": "ប្រវត្តិរូប និងការកំណត់"
@@ -144,11 +140,6 @@
       "mobileNumberLabel": "លេខទូរសព្ទ",
       "n/a": "មិនមានចម្លើយ",
       "schooNameLabel": "ឈ្មោះសាលា",
-      "classDetailTitle": "ពត៌មានថ្នាក់រៀន",
-      "classNameLabel": "ថ្នាក់",
-      "numOfStudentLabel": "ចំនួនសិស្ស",
-      "avgTimeSpentLabel": "ពេលវេលាប្រើប្រាស់ជាមធ្យម",
-      "lastLoginLabel": "ការចូលចុងក្រោយ",
       "logoutConfirmTitle": "ចាកចេញពីគណនីមែនទេ?",
       "logoutConfirmMessage": "ដើម្បីចូលគណនីម្តងទៀត អ្នកនឹងត្រូវការឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់របស់អ្នក។"
     },

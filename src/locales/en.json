@@ -99,10 +99,6 @@
   "drawer": {
     "home": "Home",
     "profile": "Profile",
-    "teacherDashboard": "Dashboard",
-    "teacherTestScore": "Test Scores",
-    "teacherStudentList": "Students",
-    "teacherDownload": "Download",
     "logout": "Logout",
     "library": "Library",
     "profileAndSettings": "Profile & settings"
@@ -145,11 +141,6 @@
       "mobileNumberLabel": "Mobile Number",
       "n/a": "N/A",
       "schooNameLabel": "School Name",
-      "classDetailTitle": "Detail",
-      "classNameLabel": "Class Name",
-      "numOfStudentLabel": "No. of Student",
-      "avgTimeSpentLabel": "Average Time Spent",
-      "lastLoginLabel": "Last Login",
       "logoutConfirmTitle": "Log out?",
       "logoutConfirmMessage": "To log in again, you will need your username and password."
     },

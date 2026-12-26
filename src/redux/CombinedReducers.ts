@@ -7,7 +7,6 @@ import {
   librarySlice,
   selectionSlice,
   settingSlice,
-  standardSlice,
   subjectSlice,
   unitSlice,
 } from './slices';
@@ -50,7 +49,6 @@ export const buildReducers = (
     [unitSlice.name]: unitSlice.reducer,
     [resultSlice.name]: resultSlice.reducer,
     [selectionSlice.name]: selectionSlice.reducer,
-    [standardSlice.name]: standardSlice.reducer,
     [pendingResultSlice.name]: pendingResultSlice.reducer,
     [activityProgressSlice.name]: activityProgressSlice.reducer,
     [levelStepsSlice.name]: levelStepsSlice.reducer,

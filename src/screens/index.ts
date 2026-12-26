@@ -12,9 +12,6 @@ export { default as UnitSelectionScreen } from './UnitSelection/UnitSelectionScr
 export { default as LevelSelectionScreen } from './LevelSelection/LevelSelectionScreen';
 export { default as LibraryScreen } from './Library/LibraryScreen';
 export { default as StartScreen } from './Start/StartScreen';
-export { default as TeacherDashboardScreen } from './TeacherDashboard/TeacherDashboardScreen';
-export { default as TeacherTestScoreScreen } from './TeacherTestScore/TeacherTestScoreScreen';
-export { default as TeacherStudentListScreen } from './TeacherStudentList/TeacherStudentListScreen';
 export { default as MyClassScreen } from './Teacher/MyClassScreen';
 export { default as LearnersScreen } from './Teacher/LearnersScreen';
 export { default as LearnerScreen } from './Teacher/LearnerScreen';
