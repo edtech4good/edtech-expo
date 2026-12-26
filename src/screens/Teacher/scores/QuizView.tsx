@@ -192,23 +192,26 @@ function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
   );
 }
 
-/** Everything about the chosen quiz. Another quiz starts it anew. */
+/** Everything about the chosen quiz. */
 function ChosenQuiz({
   quiz,
   answer,
   wide,
   chips,
+  filter,
+  onFilter,
   onLearner,
 }: {
   quiz: TeacherQuizStanding;
   answer: TeacherQuizAnswer;
   wide: boolean;
   chips: React.ReactNode;
+  filter: ResultFilter;
+  onFilter: (filter: ResultFilter) => void;
   onLearner: (studentid: string) => void;
 }) {
   const { t } = useTranslation();
   const small = useSmallSize();
-  const [filter, setFilter] = useState<ResultFilter>('all');
   const rows = learnerResults(answer.learners, quiz.results);
   const missed = hardestQuestions(quiz);
   const shown = filterResults(rows, filter);
@@ -243,7 +246,7 @@ function ChosenQuiz({
         testID="quiz-filter"
         label={t('teacher.filter.by')}
         value={filter}
-        onChange={setFilter}
+        onChange={onFilter}
         options={RESULT_FILTERS.map(id => ({
           id,
           label: t(`teacher.filter.${id}`, { count: filterResults(rows, id).length }),
@@ -277,7 +280,8 @@ function ChosenQuiz({
         </View>
         {!!missed && (
           <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
-            <HardestQuestions missed={missed} />
+            {/* Another quiz's questions are five again. */}
+            <HardestQuestions key={quizId(quiz)} missed={missed} />
           </View>
         )}
       </View>
@@ -300,6 +304,8 @@ export default function QuizView({
   const { t } = useTranslation();
   const contentName = useContentName();
   const [chosen, setChosen] = useState<string>();
+  // The filter is one quiz's: another quiz starts at "All".
+  const [filtered, setFiltered] = useState<{ quiz: string; filter: ResultFilter }>();
   const quiz = answer.quizzes.find(q => quizId(q) === chosen) ?? answer.quizzes[0];
 
   // A lesson reached by its address can have no quiz.
@@ -318,9 +324,11 @@ export default function QuizView({
   }
 
   return (
+    // No key: rebuilding the choice of quizzes would drop the keyboard focus.
     <ChosenQuiz
-      key={quizId(quiz)}
       quiz={quiz}
+      filter={filtered?.quiz === quizId(quiz) ? filtered.filter : 'all'}
+      onFilter={filter => setFiltered({ quiz: quizId(quiz), filter })}
       answer={answer}
       wide={wide}
       onLearner={onLearner}
@@ -330,7 +338,10 @@ export default function QuizView({
             testID="quiz-choice"
             label={t('teacher.learner.quizzes')}
             value={quizId(quiz)}
-            onChange={setChosen}
+            onChange={id => {
+              setChosen(id);
+              setFiltered(undefined);
+            }}
             options={answer.quizzes.map(q => {
               const name = contentName(q, 'lessonquizname');
               return { id: quizId(q), label: name.text, labelLanguage: name.language };

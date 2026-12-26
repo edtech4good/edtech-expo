@@ -171,6 +171,27 @@ main(async () => {
     assert.ok(p.has('quiz-question-9'));
   });
 
+  await check('choosing a quiz keeps the chips it was chosen with, so the focus stays', async () => {
+    begin();
+    const many = Array.from({ length: 7 }, (_, i) => question(i + 1, 1, 4));
+    const of = (id: string) => standing({ lessonquizid: id, lessonquizname: id, tried: 4, results: RESULTS, questions: many });
+    serveLesson([of('q1'), of('q2')]);
+    const p = await lessonPage();
+    // The node behind a host element stays while it is only drawn again.
+    const node = () => (p.host('quiz-choice-q2') as any)._fiber.stateNode;
+    const before = node();
+    await p.press('quiz-filter-passed');
+    await p.press('quiz-questions-all');
+    await p.press('quiz-choice-q2');
+    assert.equal(node(), before);
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-question-').length, 5);
+    // And the first quiz, chosen again, starts anew too.
+    await p.press('quiz-choice-q1');
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-question-').length, 5);
+  });
+
   await check('one quiz: no choice of quizzes', async () => {
     begin();
     serveLesson();
