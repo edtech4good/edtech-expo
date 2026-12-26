@@ -41,7 +41,7 @@ import type {
   TeacherOverviewAnswer,
   TeacherPerson,
 } from '../../../models/Teacher';
-import { columnWidth, gridHeights, newest } from '../glance/gridLogic';
+import { columnWidth, gridHeights, nameWidth, newest, SIDE } from '../glance/gridLogic';
 
 const Screen = require('../MyClassScreen').default;
 const ModuleChoice = require('../parts/ModuleChoice').default;
@@ -136,9 +136,91 @@ const overviewWith = (awards: number, certificates = 0) => ({
 
 main(async () => {
   await check('the columns share the width, never narrower than 96', () => {
-    assert.equal(columnWidth(750, 4), 150);
-    assert.equal(columnWidth(400, 4), 96);
-    assert.equal(columnWidth(0, 0), 96);
+    assert.equal(columnWidth(750, 4, 1), 150);
+    assert.equal(columnWidth(400, 4, 1), 96);
+    assert.equal(columnWidth(0, 0, 1), 96);
+    // A smaller text than usual narrows nothing.
+    assert.equal(columnWidth(400, 4, 0.85), 96);
+  });
+
+  // The widths of the table's words in the app's fonts, as shares of the font
+  // size, measured in a browser. A Khmer line may break between these words.
+  const WIDTHS = {
+    en: {
+      kids: { ' ': 0.24, of: 0.98, Lesson: 3.46, Module: 3.77, quiz: 2.1, one: 0.55, n200: 1.87, percent: 2 },
+      corporate: { ' ': 0.18, of: 1.04, Lesson: 3.41, Module: 3.64, quiz: 1.97, one: 0.55, n200: 2.03, percent: 2.18 },
+    },
+    km: { ' ': 0.26, part: 1.33, among: 3.18, lesson: 3.19, test: 1.92, module: 2.28, one: 0.58, n200: 1.73, percent: 2.03, two: 1.15 },
+  };
+  /** How many lines words take in a width; a word wider than it takes too many. */
+  const lines = (words: Array<[number, boolean]>, size: number, width: number, space: number) => {
+    let count = 1;
+    let used = 0;
+    for (const [word, spaced] of words) {
+      const w = word * size;
+      if (w > width) return 99;
+      const gap = used && spaced ? space * size : 0;
+      if (used + gap + w > width) {
+        count += 1;
+        used = w;
+      } else used += gap + w;
+    }
+    return count;
+  };
+
+  await check('with larger text every word of the table still fits the lines of its row', () => {
+    for (const look of ['kids', 'corporate'] as const) {
+      for (const language of ['en', 'km'] as const) {
+        for (const fontScale of [1, 1.3, 1.5, 1.8, 2]) {
+          for (const columns of [5, 9]) {
+            for (const learners of [7, 200]) {
+              const at = `${look} ${language} ${fontScale}x ${columns} columns ${learners}`;
+              const size = (look === 'kids' ? 14 : 13) * fontScale;
+              const width = columnWidth(900, columns, fontScale);
+              const km = language === 'km';
+              const en = WIDTHS.en[look];
+              const space = km ? WIDTHS.km[' '] : en[' '];
+              const count = km ? WIDTHS.km : en;
+              const n = learners === 200 ? count.n200 : count.one;
+              const of = (a: number, b: number): Array<[number, boolean]> =>
+                km
+                  ? [[a, false], [WIDTHS.km.part, true], [WIDTHS.km.among, false], [b, true]]
+                  : [[a, false], [en.of, true], [b, true]];
+              const fits = (words: Array<[number, boolean]>, side: number, most: number, what: string) =>
+                assert.ok(lines(words, size, width - 2 * side, space) <= most, `${at}: ${what}`);
+              fits(of(n, n), SIDE.foot, 2, 'the last row');
+              fits(of(count.one, count.one), SIDE.mark, 2, '"1 of 2"');
+              fits([[count.percent, false]], SIDE.mark, 1, 'a percent');
+              fits(
+                km
+                  ? [[WIDTHS.km.lesson, false], [WIDTHS.km.two, true]]
+                  : [[en.Lesson, false], [2 * en.one, true]],
+                SIDE.head, 1, '"Lesson 12"',
+              );
+              fits(
+                km
+                  ? [[WIDTHS.km.test, false], [WIDTHS.km.module, false]]
+                  : [[en.Module, false], [en.quiz, true]],
+                SIDE.head, 2, '"Module quiz"',
+              );
+              const line = km ? Math.round((look === 'kids' ? 14 : 13) * 1.6) : 18;
+              const heights = gridHeights(line, fontScale);
+              for (const [height, held] of [[heights.row, 2], [heights.foot, 2], [heights.head, 3]]) {
+                assert.ok(height > held * line * fontScale + 1, `${at}: ${held} lines in ${height}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  await check("the names' column grows with the text, up to one and a half times", () => {
+    assert.deepEqual(
+      [0.85, 1, 1.3, 1.5, 1.8, 2].map(nameWidth).map(Math.round),
+      [150, 150, 195, 225, 225, 225],
+    );
+    assert.equal(columnWidth(1225, 5, 2), 200);
   });
 
   await check('at most five new things, the newest first', () => {
@@ -350,6 +432,22 @@ main(async () => {
         assert.equal(heightOf(head), heights.head);
       });
     }
+  }
+
+  for (const os of ['web', 'android'] as const) {
+    await check(`${os} at text size 2: the drawn columns take the larger widths`, async () => {
+      const p = await wide({ os, fontScale: 2, learners: LEARNERS, module: MODULE });
+      const widthOf = (n: any) =>
+        parseFloat(Object.assign({}, ...[n.props.style].flat(9).filter(Boolean)).width);
+      const byRole = (role: string) => p.all(n => n.role === role);
+      for (const id of ['glance-head-ls1']) {
+        const head = byRole('columnheader').find(n => n.findAll(c => c.props['data-testid'] === id).length);
+        assert.equal(widthOf(head), 192);
+      }
+      for (const name of byRole('rowheader')) assert.equal(widthOf(name), 225);
+      assert.equal(widthOf(byRole('columnheader')[0]), 225);
+      if (os === 'android') assert.equal(widthOf(p.host('glance-names')), 225);
+    });
   }
 
   await check('the rows grow with the text size and hold two lines', () => {

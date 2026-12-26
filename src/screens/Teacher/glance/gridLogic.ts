@@ -10,9 +10,11 @@ import { resultPercent } from '../logic/results';
 
 /** As many learners as are shown before "Show all". */
 export const SHOWN = 10;
-export const NAME_WIDTH = 150;
-export const COLUMN_MIN = 96;
+const NAME_WIDTH = 150;
+const COLUMN_MIN = 96;
 export const NEW_EARNED = 5;
+/** What stands left and right of the words in a column: a head, a mark, the last row. */
+export const SIDE = { head: 4, mark: 6, foot: 4 };
 
 export interface GridColumn {
   key: string;
@@ -72,10 +74,20 @@ export const passedCount = (
 ): number =>
   learners.filter(l => gridCell(column, l.studentid).kind === 'passed').length;
 
-/** The columns beside the names share the width, none narrower than the least. */
-export function columnWidth(tableWidth: number, columns: number): number {
-  if (columns < 1) return COLUMN_MIN;
-  return Math.max(COLUMN_MIN, (tableWidth - NAME_WIDTH) / columns);
+const larger = (fontScale: number) => Math.max(1, fontScale);
+
+/** The names' column grows with the device's text size, up to 1.5 times. */
+export const nameWidth = (fontScale: number): number =>
+  NAME_WIDTH * Math.min(larger(fontScale), 1.5);
+
+/**
+ * The columns beside the names share the width of the table; none is narrower
+ * than the least, which grows with the text size so that its words still fit.
+ */
+export function columnWidth(tableWidth: number, columns: number, fontScale: number): number {
+  const least = COLUMN_MIN * larger(fontScale);
+  if (columns < 1) return least;
+  return Math.max(least, (tableWidth - nameWidth(fontScale)) / columns);
 }
 
 /**

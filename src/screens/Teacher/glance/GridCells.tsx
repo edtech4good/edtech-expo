@@ -15,7 +15,7 @@ import PersonName from '../parts/PersonName';
 import { useTextSize } from '../parts/sizes';
 import Spoken from '../parts/Spoken';
 import Words from '../scores/Words';
-import { NAME_WIDTH, type GridCell } from './gridLogic';
+import { nameWidth, SIDE, type GridCell } from './gridLogic';
 
 /** A role React Native's types do not list; a browser reads it. */
 export const role = (name: string) => ({ role: name }) as object;
@@ -37,9 +37,16 @@ export function useFootGround(): string {
 
 const line = (color: string) => ({ borderTopWidth: 1, borderTopColor: color });
 
+/** The width of the names' column at the device's text size. */
+function useNameWidth(): number {
+  const { fontScale } = useWindowDimensions();
+  return nameWidth(fontScale ?? 1);
+}
+
 /** The words above the names. */
 export function LearnerHead({ height, style }: { height: number; style?: ViewStyle }) {
   const { t } = useTranslation();
+  const width = useNameWidth();
   const size = useTextSize(13);
   const theme = useTheme();
   return (
@@ -47,7 +54,7 @@ export function LearnerHead({ height, style }: { height: number; style?: ViewSty
       {...role('columnheader')}
       style={[
         {
-          width: NAME_WIDTH,
+          width,
           height,
           justifyContent: 'flex-end',
           paddingHorizontal: 14,
@@ -107,7 +114,7 @@ export const HeadCell = memo(function HeadCell({
           margin: 3,
           alignItems: 'center',
           justifyContent: 'flex-end',
-          paddingHorizontal: 1,
+          paddingHorizontal: SIDE.head - 3,
           paddingBottom: 4,
         }}>
         <Words
@@ -142,13 +149,14 @@ export const NameCell = memo(function NameCell({
 }) {
   const theme = useTheme();
   const size = useTextSize(13);
+  const width = useNameWidth();
   const { text } = usePageText(scriptLanguage(name));
   return (
     <View
       {...role('rowheader')}
       style={[
         {
-          width: NAME_WIDTH,
+          width,
           height,
           backgroundColor: theme.colors.surface,
           ...line(theme.colors.divider),
@@ -190,7 +198,7 @@ function Mark({ cell }: { cell: GridCell }) {
         minWidth: 64,
         maxWidth: '100%',
         minHeight: 32,
-        paddingHorizontal: 6,
+        paddingHorizontal: SIDE.mark,
         borderRadius: 7,
         alignItems: 'center',
         justifyContent: 'center',
@@ -277,6 +285,7 @@ export const CellRow = memo(function CellRow({
 /** "Passed", under the names. */
 export function PassedHead({ height, style }: { height: number; style?: ViewStyle }) {
   const { t } = useTranslation();
+  const width = useNameWidth();
   const theme = useTheme();
   const ground = useFootGround();
   const size = useTextSize(13);
@@ -285,7 +294,7 @@ export function PassedHead({ height, style }: { height: number; style?: ViewStyl
       {...role('rowheader')}
       style={[
         {
-          width: NAME_WIDTH,
+          width,
           height,
           justifyContent: 'center',
           paddingHorizontal: 14,
@@ -335,7 +344,7 @@ export function PassedRow({
                 lesson: column.label,
                 result: of,
               })}
-              style={[centred, { height, paddingHorizontal: 4 }]}>
+              style={[centred, { height, paddingHorizontal: SIDE.foot }]}>
               <Words
                 size={size}
                 line={18}

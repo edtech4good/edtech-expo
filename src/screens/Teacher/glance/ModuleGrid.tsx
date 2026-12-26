@@ -29,15 +29,13 @@ import {
   gridCell,
   gridColumns,
   gridHeights,
-  NAME_WIDTH,
+  nameWidth,
   passedCount,
   SHOWN,
 } from './gridLogic';
 
 // On web the names stay at the left of their own rows while the rows scroll.
 const PINNED = { position: 'sticky', left: 0, zIndex: 1 } as unknown as ViewStyle;
-// A column head reached by keyboard is not left under the names.
-const CLEAR_OF_NAMES = { scrollPaddingLeft: NAME_WIDTH } as unknown as ViewStyle;
 
 /**
  * Who passed which quiz of a module. On web it is one table whose names stay
@@ -96,7 +94,8 @@ export default function ModuleGrid({
     heads.some(head => head.name?.language === 'km') ||
     [...names.values()].some(n => scriptLanguage(n.name) === 'km');
   const heights = gridHeights(khmer ? Math.round(size * 1.6) : 18, fontScale ?? 1);
-  const width = columnWidth(tableWidth, columns.length);
+  const width = columnWidth(tableWidth, columns.length, fontScale ?? 1);
+  const namesWidth = nameWidth(fontScale ?? 1);
   const total = module.learners.length;
   const rows = all ? module.learners : module.learners.slice(0, SHOWN);
   // The button goes away with the press: the focus moves on to the first name
@@ -143,11 +142,12 @@ export default function ModuleGrid({
       <ScrollView
         testID="glance-scroll"
         horizontal
-        style={[{ flexGrow: 0 }, CLEAR_OF_NAMES]}>
+        // A column head brought into view is not left under the names.
+        style={[{ flexGrow: 0 }, { scrollPaddingLeft: namesWidth } as unknown as ViewStyle]}>
         <View
           {...role('table')}
           accessibilityLabel={label}
-          style={{ width: NAME_WIDTH + width * columns.length }}>
+          style={{ width: namesWidth + width * columns.length }}>
           <View {...role('row')} style={ruled(heights.head)}>
             <LearnerHead height={heights.head} style={PINNED} />
             {headCells}
@@ -177,7 +177,7 @@ export default function ModuleGrid({
       </ScrollView>
     ) : (
       <View style={{ flexDirection: 'row' }}>
-        <View testID="glance-names" style={{ width: NAME_WIDTH }}>
+        <View testID="glance-names" style={{ width: namesWidth }}>
           <LearnerHead height={heights.head} />
           {rows.map((learner, index) => (
             <NameCell
