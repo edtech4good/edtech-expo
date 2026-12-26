@@ -13,6 +13,7 @@ import {
 import { useEffect } from 'react';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { goBackOrHome } from '@/screens/goBackOrHome';
+import { useLearnerRoutes } from '@/screens/learnerRoutes';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import LessonItem from './components/LessonItem';
@@ -39,18 +40,13 @@ import { getRemoteResourceUrl } from '@/utils';
 import { ActivityType, lessonPlan } from './lessonPlan';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const routers = {
-  learning: 'home/lessons/1',
-  practice: 'home/practices/1',
-  quiz: 'home/quizzes/1',
-};
-
 export default function LessonSelectionScreen() {
   const theme = useTheme();
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const routes = useLearnerRoutes();
 
   const params = useLocalSearchParams<{ lessonid?: string }>();
   const selectedLesson = useAppSelector(getSelectedLesson);
@@ -112,16 +108,16 @@ export default function LessonSelectionScreen() {
   ) => {
     // await dispatch(SelectionActions.selectModule(mod));
     await selectModule(mod);
-    router.navigate(routers[type]);
+    router.navigate(routes[type]);
   };
 
-  if (!lessonId) return <Redirect href="/home/subjects" />;
+  if (!lessonId) return <Redirect href={routes.home} />;
 
   if (_.isEmpty(lesson) && unavailable)
     return (
       <ContentUnavailable
         reason={unavailable}
-        onBack={() => goBackOrHome(navigation)}
+        onBack={() => goBackOrHome(navigation, routes.leave)}
         onRetry={() => fetch()}
       />
     );

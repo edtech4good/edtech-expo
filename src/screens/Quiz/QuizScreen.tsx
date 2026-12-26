@@ -49,6 +49,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTheme } from 'styled-components/native';
+import { useLearnerRoutes, withParams } from '@/screens/learnerRoutes';
 import ResultPopUpModal from '../Practice/Components/ResultPopUpModal';
 import _ from 'lodash';
 import { toLevelQuizQuestionResult, toQuizQuestionResult } from '@/transforms';
@@ -74,6 +75,7 @@ export default function QuizScreen() {
   // The kids counter is in the type scale's eyebrow size (see PracticeScreen).
   const kidsCounter = useTypeRole('eyebrow');
   const navigation = useNavigation();
+  const routes = useLearnerRoutes();
   const { width: windowWidth } = useWindowDimensions();
   const { isRail, isSidebar } = useNavShell();
 
@@ -88,7 +90,16 @@ export default function QuizScreen() {
   // kind=level and the levelid (the URL survives a browser reload on web; the
   // selected unit covers a path that arrives without params). Its questions
   // are scored at the end only: nothing says right or wrong along the way.
-  const params = useLocalSearchParams<{ kind?: string; levelid?: string }>();
+  const params = useLocalSearchParams<{
+    kind?: string;
+    levelid?: string;
+    start?: string;
+  }>();
+  // Opened at one question: from there on only a part of the quiz is asked.
+  const startAt =
+    routes.opensAtQuestion && typeof params.start === 'string'
+      ? params.start
+      : undefined;
   const selectedUnit = useAppSelector(getSelectedUnit);
   const isLevelQuiz = params.kind === 'level';
   const levelId = isLevelQuiz
@@ -100,7 +111,13 @@ export default function QuizScreen() {
     isLevelQuiz ? levelId : (selectedModule as LessonQuiz)?.lessonquizid ?? '',
     isLevelQuiz ? 'level' : 'lesson',
   );
-  const [question, setQuestion] = useState(0);
+  // Until a question has been answered: the one named, else the first.
+  const [reached, setQuestion] = useState<number>();
+  const question =
+    reached ??
+    (startAt
+      ? Math.max(0, questions.findIndex(q => q.questionid === startAt))
+      : 0);
   const currentQuestion = useMemo(
     () => questions[question],
     [questions, question],
@@ -240,24 +257,25 @@ export default function QuizScreen() {
     if (navigation.canGoBack()) {
       router.back();
     } else if (isLevelQuiz) {
-      router.replace({
-        pathname: '/home/levels',
-        params: levelId ? { levelid: levelId } : undefined,
-      });
+      if (routes.leave) routes.leave();
+      else
+        router.replace({
+          pathname: routes.levels,
+          params: levelId ? { levelid: levelId } : undefined,
+        });
     } else {
       const params = selectedLesson
         ? { lessonid: selectedLesson.lessonid }
         : undefined;
-      router.replace({
-        pathname: '/home/lessons',
-        params,
-      });
+      router.replace(withParams(routes.lessons, params));
     }
   };
 
   const handleModalPress = async () => {
     setModal(val => ({ ...val, isVisible: false }));
-    if (question < questions.length - 1) setQuestion(val => val + 1);
+    if (question < questions.length - 1) setQuestion(question + 1);
+    // No result: it would count only the part that was asked.
+    else if (startAt) handleGoBack();
     else {
       const quizResult = {
         starttime: methods.getValues('starttime'),
@@ -302,10 +320,10 @@ export default function QuizScreen() {
       await calculateResult(methods.getValues('result'));
       if (isLevelQuiz)
         router.replace({
-          pathname: '/home/result',
+          pathname: routes.result,
           params: { kind: 'level', levelid: levelId },
         });
-      else router.replace('/home/result');
+      else router.replace(routes.lessonResult);
       if (!synced)
         notifyResultQueued(
           t('screen.practice.resultQueuedTitle'),

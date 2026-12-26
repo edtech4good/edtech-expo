@@ -33,6 +33,9 @@ export default function Teacher() {
 
 const backToLearners = () => <TeacherBackButton parent="/teacher/learners" />;
 const backToScores = () => <TeacherBackButton parent="/teacher/scores" />;
+// The learner's pages seen by a teacher (preview/_layout): they have their own
+// header, and start anew each time they are opened.
+const preview = { headerShown: false, unmountOnBlur: true };
 
 function TeacherShell() {
   const theme = useTheme();
@@ -103,6 +106,7 @@ function TeacherShell() {
               'insert-chart-outlined',
             ),
             ...lit('/teacher/scores/', 'insert-chart-outlined'),
+            ...lit('/teacher/preview', 'insert-chart-outlined'),
           }}
         />
         <Tabs.Screen
@@ -131,6 +135,7 @@ function TeacherShell() {
           name="scores/module/[levelid]"
           options={detail(t('screen.level.moduleQuiz.chip'), backToScores)}
         />
+        <Tabs.Screen name="preview" options={{ href: null, ...preview }} />
         <Tabs.Screen name="[...old]" options={{ href: null }} />
       </Tabs>
     );
@@ -182,6 +187,7 @@ function TeacherShell() {
         name="scores/module/[levelid]"
         options={detail(t('screen.level.moduleQuiz.chip'), backToScores)}
       />
+      <Drawer.Screen name="preview" options={preview} />
       <Drawer.Screen name="[...old]" options={{ headerShown: false }} />
     </Drawer>
   );

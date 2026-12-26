@@ -55,10 +55,20 @@ export const nav = {
   options: {} as Record<string, any>,
   /** What the notice of a result kept on the device was told. */
   notices: 0,
+  offline: false,
 };
 export const video = { props: null as any };
 
+/** The teacher's navigator, as the preview's layout sees it: what it was told. */
+export const around = { history: 0, stacked: 0, did: [] as unknown[] };
 const navigation = {
+  getState: () => ({
+    index: 0,
+    routes: [{ state: { index: around.stacked } }],
+    history: [...Array(around.history).fill({ type: 'route' }), { type: 'drawer' }],
+  }),
+  goBack: () => around.did.push('goBack'),
+  reset: (to: unknown) => around.did.push(['reset', to]),
   setOptions: (options: object) => Object.assign(nav.options, options),
   canGoBack: () => nav.canGoBack,
   addListener: () => () => undefined,
@@ -81,6 +91,10 @@ extra['expo-router'] = {
   Redirect: (p: any) => h('redirect', { href: p.href }),
   useNavigation: () => navigation,
   useLocalSearchParams: () => nav.params,
+  useGlobalSearchParams: () => nav.params,
+  Stack: Object.assign((p: any) => h('stack', p, p.children), {
+    Screen: (p: any) => h('stack-screen', p),
+  }),
   useFocusEffect: (effect: () => void | (() => void)) => React.useEffect(effect, [effect]),
 };
 extra['react-hook-form'] = {
@@ -133,6 +147,7 @@ const components: Record<string, unknown> = {
   GenericModal,
   BackButton,
   LayoutScrollView: Pass,
+  EyebrowText: Pass,
   BlackVeil: Pass,
   Expanded: Pass,
   DefaultBackgroundImage: () => null,
@@ -141,6 +156,9 @@ const components: Record<string, unknown> = {
   AppButton: (p: any) => h(RN.View, { testID: p.testID, onPress: p.onPress, accessibilityLabel: p.label }),
 };
 extra['@/components'] = components;
+extra['@/components/kit'] = { __esModule: true, QuestionColumn: Pass };
+extra['./ResultIllustration'] = { __esModule: true, default: () => null, hasResultIllustration: () => false, MASCOT_GAP: 0 };
+extra['@/components/buttons/BackButton'] = { __esModule: true, default: BackButton };
 extra['@/components/ui'] = {
   ...(extra['@/components/ui'] as object),
   AppButton: components.AppButton,
@@ -178,7 +196,8 @@ state.window = { width: 390, height: 800, fontScale: 1 };
 services.useNavShell = () => ({ isRail: false, isSidebar: false, hasPermanentNav: false });
 services.useFont = () => 'font';
 services.useTypeRole = () => ({ fontFamily: 'type', fontSize: 16, lineHeight: 24 });
-services.useConnectivity = () => ({ isOffline: false });
+// Read when called: a module takes '@/services' as it is when it loads.
+services.useConnectivity = () => ({ isOffline: nav.offline });
 services.setVideoFullScreen = () => undefined;
 services.OfflineBannerHeightContext = require('../../../../services/offlineBannerHeight').OfflineBannerHeightContext;
 services.notifyResultQueued = () => {
@@ -192,6 +211,7 @@ for (const [name, path] of [
   ['useLearning', 'useLearning'],
   ['useResult', 'useResult'],
   ['useLesson', 'useLesson'],
+  ['useSelection', 'useSelection'],
   ['useQuizPrefetch', 'useQuizPrefetch'],
   ['useActivityProgress', 'useActivityProgress'],
 ]) {
@@ -230,7 +250,8 @@ export function begin(who: keyof typeof ROLE, look: Look = 'corporate', id: stri
   server.requests = [];
   server.routes.clear();
   calls.length = 0;
-  Object.assign(nav, { went: [], canGoBack: true, params: {}, options: {}, notices: 0 });
+  Object.assign(nav, { went: [], canGoBack: true, params: {}, options: {}, notices: 0, offline: false });
+  Object.assign(around, { history: 0, stacked: 0, did: [] });
   video.props = null;
   serveContent();
 }

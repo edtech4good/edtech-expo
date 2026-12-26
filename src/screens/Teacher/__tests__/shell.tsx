@@ -447,6 +447,7 @@ check('corporate phone: four tabs in order, the detail pages without one, a head
       ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
       ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
       ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+      ['preview', undefined, false, undefined],
       ['[...old]', undefined, undefined, undefined],
     ],
   );
@@ -1095,6 +1096,7 @@ check('the drawer shells: which pages have a header, where the title stands, the
         ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
         ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
         ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+        ['preview', undefined, false, undefined],
         ['[...old]', undefined, false, undefined],
       ],
     );
