@@ -40,7 +40,7 @@
     "test:content": "tsx src/i18n/__tests__/contentText.ts && tsx src/transforms/__tests__/content.ts && tsx src/redux/__tests__/contentSelectors.ts && tsx src/screens/Practice/Corporate/__tests__/mcqTextRender.tsx && tsx src/services/api/__tests__/contentTranslationsHeader.ts",
     "test:orientation": "tsx src/services/__tests__/orientationPolicy.ts && tsx src/services/__tests__/navShell.ts && tsx src/services/__tests__/navShellHook.ts",
     "test:fullscreen": "tsx src/screens/Lesson/__tests__/fullScreenButton.tsx && tsx src/screens/Lesson/__tests__/fullScreenLayout.ts && tsx src/screens/Lesson/__tests__/inlinePlayerLayout.ts && tsx src/screens/Lesson/__tests__/noMediaCompletion.ts && tsx src/screens/Lesson/__tests__/unmountSave.ts && tsx src/screens/Lesson/__tests__/fullScreenCleanup.ts && tsx src/screens/Lesson/__tests__/videoControl.tsx && tsx src/screens/Lesson/__tests__/lessonScreen.tsx",
-    "test:session": "tsx src/services/__tests__/session.ts",
+    "test:session": "tsx src/services/__tests__/session.ts && tsx src/services/__tests__/startLayout.tsx",
     "test:login": "tsx src/screens/Login/__tests__/loginErrorMessage.ts",
     "test:tierchip": "tsx src/components/ui/__tests__/tierChip.tsx",
     "test:awards": "tsx src/screens/MyProgress/awards/__tests__/awards.ts",

@@ -59,7 +59,11 @@ export function khmerRoom(
   if (Platform.OS !== 'android' || lines > 1 || lineHeight === undefined) {
     return padding;
   }
-  const linePixels = Math.ceil(line * density - FLOAT_SLACK);
+  // Counted in 32-bit numbers, as Android counts it: the fuller ones used here
+  // can land a hair over a whole pixel, and a box one pixel too tall is clipped.
+  const linePixels = Math.ceil(
+    Math.fround(Math.fround(lineHeight) * Math.fround(density * scale)),
+  );
   return { ...padding, minHeight: above(linePixels + units) };
 }
 

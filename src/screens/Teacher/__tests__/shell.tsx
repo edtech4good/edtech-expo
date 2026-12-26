@@ -666,6 +666,9 @@ check('larger system text: titles and tab labels stop at 1.3 times, the bars gro
           );
           assert.equal(props.minimumFontScale, 1 / Math.min(bars.at, 1.3), where);
           assert.deepEqual(flatStyle(props.style), { textAlign: 'center', ...tabs.tabBarLabelStyle, color: 'from-bar' }, where);
+          // Beside its icon it keeps the margins the navigator gives a label there.
+          const beside = flatStyle(tabBarLabel({ color: 'from-bar', position: 'beside-icon', children: 'A tab' }).props.style);
+          assert.deepEqual(beside, { ...flatStyle(props.style), marginLeft: 20, marginTop: 3 }, where);
         });
       }
     }
@@ -785,19 +788,32 @@ const SIZES: Array<[number, number | undefined, number]> = [
   // The side menu and the tier chip.
   [16, 26, 1], [15, 24, 1], [13, 21, 1], [13, 20, 1],
   // Buttons: two lines in Khmer, one otherwise.
-  [14, 24, 2], [14, 22, 2], [13, 23, 2], [18, 32, 2], [14, 25, 2], [16, 27, 2], [14, 23, 2], [15, 20, 1],
+  [14, 24, 2], [13, 23, 2], [16, 28, 2], [18, 32, 2], [14, 25, 2], [16, 27, 2], [14, 23, 2], [15, 20, 1],
   // The small certificate's name.
   [18, 30, 2], [24, 40, 2],
   // Not a pair the app asks for: one where the next line's limit is reached.
   [15, 22, 2],
 ];
 
+/**
+ * A line's height in pixels as Android counts it: by line height, then for the
+ * densities 1.5, 2.4, 2.625 and 3, each at the text sizes 1, 1.1, 1.2, 1.3 and 2.
+ */
+const LINE_PIXELS: Record<number, number[][]> = {
+  18: [[27, 30, 33, 36, 54], [44, 48, 52, 57, 87], [48, 52, 57, 62, 95], [54, 60, 65, 71, 108]],
+  20: [[30, 33, 36, 39, 60], [48, 53, 58, 63, 96], [53, 58, 63, 69, 105], [60, 66, 72, 78, 120]],
+  21: [[32, 35, 38, 41, 63], [51, 56, 61, 66, 101], [56, 61, 67, 72, 111], [63, 70, 76, 82, 126]],
+  24: [[36, 40, 44, 47, 72], [58, 64, 70, 75, 116], [63, 70, 76, 82, 126], [72, 80, 87, 94, 144]],
+  26: [[39, 43, 47, 51, 78], [63, 69, 75, 82, 125], [69, 76, 82, 89, 137], [78, 86, 94, 102, 156]],
+};
+
 check('on Android a one-line text with room is as tall as its line and the room, in whole pixels', () => {
   const { khmerRoom } = require('../../../components/ui/khmerRoom');
   const { useHeaderTitleSize } = require('../../../components/ui/barText');
   let given = 0;
-  for (const density of [1.5, 2.625, 3]) {
-    for (const fontScale of [1, 1.3, 2]) {
+  // A phone hands over 32-bit numbers.
+  for (const [d, density] of [1.5, Math.fround(2.4), 2.625, 3].entries()) {
+    for (const [s, fontScale] of [1, Math.fround(1.1), Math.fround(1.2), 1.3, 2].entries()) {
       for (const [size, line, lines] of SIZES) {
         for (const os of ['android', 'ios', 'web']) {
           const where = `${os} ${size}/${line} x${lines} at density ${density}, text ${fontScale}`;
@@ -812,7 +828,7 @@ check('on Android a one-line text with room is as tall as its line and the room,
           given += 1;
           const units = Math.floor(got.paddingBottom * density);
           const pixels = got.minHeight * density;
-          assert.equal(Math.floor(pixels), Math.ceil(line * fontScale * density - 1e-6) + units, where);
+          assert.equal(Math.floor(pixels), LINE_PIXELS[line][d][s] + units, where);
           assert.ok(pixels - Math.floor(pixels) > 1e-4 && pixels - Math.floor(pixels) < 0.01, `${where}: not just above a pixel`);
         }
       }

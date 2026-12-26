@@ -99,7 +99,7 @@ check('with larger system text a Khmer input is at least the font\'s line tall; 
     state.window = { width: 390, height: 800, fontScale: 1 };
     const field = () => h(AppTextField(), { variant, value: '', onChangeText: () => undefined });
     const r = render(field());
-    return [1, 1.3, 2, 0.85, 1].map(fontScale => {
+    return [1, 1.15, 1.3, 2, 0.85, 1].map(fontScale => {
       state.window = { width: 390, height: 800, fontScale };
       act(() => r.update(field()));
       const style = r.root.findAll(n => n.props.$color !== undefined && typeof n.type !== 'string')[0].props.style;
@@ -108,9 +108,9 @@ check('with larger system text a Khmer input is at least the font\'s line tall; 
   };
   try {
     for (const variant of ['default', 'search']) {
-      // 1.75 times 15, at 1.3 and at 2.
-      assert.deepEqual(heights('km', variant), [undefined, 35, 53, undefined, undefined], variant);
-      assert.deepEqual(heights('en', variant), [undefined, undefined, undefined, undefined, undefined], variant);
+      // 1.75 times 15, at 1.15, 1.3 and 2.
+      assert.deepEqual(heights('km', variant), [undefined, 31, 35, 53, undefined, undefined], variant);
+      assert.deepEqual(heights('en', variant), [undefined, undefined, undefined, undefined, undefined, undefined], variant);
     }
   } finally {
     Object.assign(state, { os: 'web', window: undefined, language: 'en' });
