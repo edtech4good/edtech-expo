@@ -32,12 +32,18 @@ export function useHeaderTitleSize(khmer: boolean): {
   const scale = useBarTextScale();
   const size = theme.fontSizes.h4;
 
-  return useMemo(() => {
-    const fontSize = size * scale;
-    // Above 1 the size is already the size on screen.
-    return {
+  const fontSize = size * scale;
+  // Read on every render: the room follows the system size below 1 too, where
+  // `scale` stays 1. Above 1 the size is already the size on screen.
+  const room = khmer
+    ? khmerRoom(fontSize, undefined, 1, scale === 1)?.paddingBottom
+    : undefined;
+
+  return useMemo(
+    () => ({
       fontSize,
-      ...(khmer ? khmerRoom(fontSize, undefined, 1, scale === 1) : {}),
-    };
-  }, [khmer, size, scale]);
+      ...(room ? { paddingBottom: room, marginBottom: -room } : {}),
+    }),
+    [fontSize, room],
+  );
 }
