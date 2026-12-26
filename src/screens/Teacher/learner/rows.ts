@@ -7,7 +7,7 @@ import { earnedDateWording, formatAwardDay } from '@/screens/MyProgress/awards/a
 import { groupModules, placeInGrade } from '../logic/modules';
 import { scriptLanguage, shownName } from '../logic/people';
 import { lessonShare, lessonsText, percentText, resultPercent, resultState, type ResultState } from '../logic/results';
-import { lastActiveSentence, reasonText, type Translate } from '../logic/words';
+import { dayText, lastActiveSentence, reasonText, type Translate } from '../logic/words';
 
 /** A text with the language to set it in (undefined: the interface's). */
 export interface Named {
@@ -116,6 +116,7 @@ export interface QuizRow {
 
 export function quizRows(
   data: Pick<TeacherLearnerAnswer, 'quizzes' | 'modules'>,
+  now: Date,
   t: Translate,
   language: string,
 ): QuizRow[] {
@@ -146,7 +147,7 @@ export function quizRows(
         quiz.lesson ? t('screen.level.lessonChip', { n: quiz.lesson.lessonorder }) : '',
         !quiz.lesson || headings ? moduleName.text : '',
         t('teacher.tries', { count: quiz.tries }),
-        formatAwardDay(quiz.lasttry, language),
+        dayText(quiz.lasttry, now, language),
       ]),
       percent: percentText(resultPercent(quiz.best, quiz.passed)),
       state: resultState(quiz),

@@ -35,7 +35,7 @@ function LearnerContent({ data, now }: { data: TeacherLearnerAnswer; now: Date }
           <ModuleList groups={moduleGroups(data.modules, t, language)} />
         </View>
         <View style={column}>
-          <QuizList rows={quizRows(data, t, language)} />
+          <QuizList rows={quizRows(data, now, t, language)} />
           <EarnedList
             testID="teacher-learner-awards"
             title={t('awards.title')}

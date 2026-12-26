@@ -328,16 +328,16 @@ async function main() {
   await check('a result: 79.6 not passed reads 79%, 80 passed; one try, two tries; the date of the last try', () => {
     open(learner({ quizzes: [quiz(1, { best: 79.6, passed: false, tries: 1 }), quiz(2, { best: 80 })] }));
     assert.deepEqual(sentences('teacher-quiz-row'), [
-      'Lesson name 1, Lesson 1 · 1 try · 21 Dec 2026, 79%, Not yet',
-      'Lesson name 2, Lesson 2 · 2 tries · 21 Dec 2026, 80%, Passed',
+      'Lesson name 1, Lesson 1 · 1 try · 21 Dec, 79%, Not yet',
+      'Lesson name 2, Lesson 2 · 2 tries · 21 Dec, 80%, Passed',
     ]);
   });
 
   await check('the module quiz says its module; with two grades a lesson says it too', () => {
     open(learner({ quizzes: [quiz(1, { lesson: null })] }));
-    assert.equal(sentences('teacher-quiz-row')[0], 'Module quiz, Adding · 2 tries · 21 Dec 2026, 90%, Passed');
+    assert.equal(sentences('teacher-quiz-row')[0], 'Module quiz, Adding · 2 tries · 21 Dec, 90%, Passed');
     open(learner({ modules: [mod('a', 0, 1), mod('b', 0, 1, false, 'g2')], quizzes: [quiz(3)] }));
-    assert.equal(sentences('teacher-quiz-row')[0], 'Lesson name 3, Lesson 3 · Adding · 2 tries · 21 Dec 2026, 90%, Passed');
+    assert.equal(sentences('teacher-quiz-row')[0], 'Lesson name 3, Lesson 3 · Adding · 2 tries · 21 Dec, 90%, Passed');
   });
 
   await check('two quizzes of one lesson say their own names, in the language of the page', () => {
@@ -359,23 +359,38 @@ async function main() {
     const seconds = () => sentences('teacher-quiz-row').map(x => x.split(', ')[1]);
     open(learner({ quizzes }));
     assert.deepEqual(seconds(), [
-      'Warm up · Lesson 1 · 2 tries · 21 Dec 2026',
-      'Check · Lesson 1 · 2 tries · 21 Dec 2026',
-      'Lesson 2 · 2 tries · 21 Dec 2026',
-      'Lesson 3 · 2 tries · 21 Dec 2026',
-      'Named · Lesson 3 · 2 tries · 21 Dec 2026',
-      'Lesson 4 · 2 tries · 21 Dec 2026',
-      'Lesson 4 · 2 tries · 21 Dec 2026',
-      'Adding · 2 tries · 21 Dec 2026',
+      'Warm up · Lesson 1 · 2 tries · 21 Dec',
+      'Check · Lesson 1 · 2 tries · 21 Dec',
+      'Lesson 2 · 2 tries · 21 Dec',
+      'Lesson 3 · 2 tries · 21 Dec',
+      'Named · Lesson 3 · 2 tries · 21 Dec',
+      'Lesson 4 · 2 tries · 21 Dec',
+      'Lesson 4 · 2 tries · 21 Dec',
+      'Adding · 2 tries · 21 Dec',
     ]);
     const data = learner({ quizzes });
-    const keys = quizRows(data, tt.en, 'en').map(row => row.key);
+    const keys = quizRows(data, NOW, tt.en, 'en').map(row => row.key);
     assert.deepEqual(keys.slice(0, 3), ['q1', 'q2', 'q3'], 'the row is keyed by its quiz');
     assert.equal(new Set(keys).size, quizzes.length);
     state.language = 'km';
     open(data);
     assert.ok(seconds()[0].startsWith('ឡើងកម្ដៅ · '), seconds()[0]);
     assert.ok(seconds()[1].startsWith('Check · '), 'the base name without a translation');
+    state.language = 'en';
+  });
+
+  await check("a quiz of another year keeps its year; the quiz's date in Khmer", () => {
+    const quizzes = [quiz(1, { lasttry: noon(2025, 12, 21) }), quiz(2)];
+    open(learner({ quizzes }));
+    assert.deepEqual(
+      sentences('teacher-quiz-row').map(x => x.split(', ')[1]),
+      ['Lesson 1 · 2 tries · 21 Dec 2025', 'Lesson 2 · 2 tries · 21 Dec'],
+    );
+    state.language = 'km';
+    open(learner({ quizzes }));
+    const shown = sentences('teacher-quiz-row');
+    assert.ok(shown[0].includes('21 ធ្នូ 2025'), shown[0]);
+    assert.ok(shown[1].includes('21 ធ្នូ') && !shown[1].includes('2026'), shown[1]);
     state.language = 'en';
   });
 
