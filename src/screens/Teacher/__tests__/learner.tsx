@@ -597,6 +597,29 @@ async function main() {
     state.window = held;
   });
 
+  await check('the header is told again for a new text size or colour, and for nothing else', () => {
+    const size = (THEME.fontSizes as any).h4;
+    const held = { window: state.window, colors: (THEME as any).colors };
+    state.window = { width: 390, height: 800, fontScale: 1 };
+    open(learner());
+    const redraw = () => act(() => r.update(h(LearnerScreen)));
+    titles.length = 0;
+    redraw();
+    assert.equal(titles.length, 0, 'nothing changed');
+    state.window = { width: 390, height: 800, fontScale: 1.3 };
+    redraw();
+    assert.equal(titles.length, 1, 'the text size');
+    assert.equal(header.headerTitleStyle.fontSize, size * 1.3);
+    (THEME as any).colors = { ...held.colors, customHeaderTitle: '#123456' };
+    redraw();
+    assert.equal(titles.length, 2, 'the colour');
+    assert.equal(header.headerTitleStyle.color, '#123456');
+    redraw();
+    assert.equal(titles.length, 2, 'nothing changed');
+    (THEME as any).colors = held.colors;
+    state.window = held.window;
+  });
+
   await check('no first name: the username is the title', () => {
     const base = answers.learner().learner;
     open(learner({ learner: { ...base, firstname: '' } }));

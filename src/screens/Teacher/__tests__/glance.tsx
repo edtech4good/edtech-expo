@@ -676,6 +676,24 @@ main(async () => {
     }
   });
 
+  await check("an answer in which only a learner's best try changed shows the new number", async () => {
+    const better = {
+      ...MODULE,
+      lessons: MODULE.lessons.map(l => ({
+        ...l,
+        quizzes: l.quizzes.map(q => ({
+          ...q,
+          results: q.results.map(r => (l.lessonid === 'ls1' && r.studentid === 'st3' ? { ...r, best: 60 } : r)),
+        })),
+      })),
+    };
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    assert.equal(shown(p, cell('st3', 'ls1')), '40%');
+    serve(paths.module('lv2'), ok(better));
+    await p.press('teacher-refresh');
+    assert.equal(shown(p, cell('st3', 'ls1')), '60%');
+  });
+
   await check('another class with the same module starts again at ten learners', async () => {
     const learners = people(12);
     const same = moduleAnswer(MODULE.lessons, { learners });

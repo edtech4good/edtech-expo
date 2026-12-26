@@ -541,8 +541,10 @@ for (const look of ['kids', 'corporate'] as const) {
     const old = { ...data, asof: '2026-12-20T09:00:00.000Z' };
     const r = page({ data: old, stale: true });
     assert.ok(shows(r, 'the page'));
-    // The page's "now" is 26 December 2026: the year goes without saying.
-    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 [^0-9]+, /.test(t)));
+    // The page's "now" is 26 December 2026: the year goes without saying. The
+    // day is the one on the device's own calendar.
+    const saidDate = new RegExp(`"date":"${new Date(old.asof).getDate()} [^0-9]+, `);
+    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && saidDate.test(t)));
     refreshes = 0;
     press(r, 'teacher-saved-retry');
     assert.equal(refreshes, 1);
@@ -575,9 +577,11 @@ for (const look of ['kids', 'corporate'] as const) {
       ['both, the module older', made(23, true), made(19, true), '19', '19'],
       ['both, the overview older', made(18, true), made(20, true), '18', '20'],
     ];
+    // The note names the day on the device's own calendar.
+    const local = (day: string) => day && String(new Date(`2026-12-${day}T09:00:00.000Z`).getDate());
     for (const [what, overview, module, myClass, scores] of cases) {
-      assert.equal(note('My class', overview, module), myClass, `My class, ${what}`);
-      assert.equal(note('Scores', overview, module), scores, `Scores, ${what}`);
+      assert.equal(note('My class', overview, module), local(myClass), `My class, ${what}`);
+      assert.equal(note('Scores', overview, module), local(scores), `Scores, ${what}`);
     }
   });
 

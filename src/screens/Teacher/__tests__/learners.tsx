@@ -341,6 +341,17 @@ check('with the system\'s text at 1.5 times or more, a wide window has the phone
   state.window = held;
 });
 
+check('whether anybody needs a look is asked of the whole class, not of what was found', () => {
+  start();
+  overview([learner('Anna'), learner('Bela', { reasons: [inactive(9)] })]);
+  world.sort = 'look';
+  const page = show(Screen);
+  page.type('anna');
+  assert.deepEqual(names(page.rows(PREFIX)), ['Anna']);
+  assert.equal(page.text('teacher-learners-count'), `2 learners · ${t('teacher.sort.lookFirst')}`);
+  page.close();
+});
+
 check('a row opens that learner', () => {
   start();
   overview(CLASS);
