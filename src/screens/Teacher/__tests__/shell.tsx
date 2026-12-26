@@ -576,6 +576,8 @@ check("the shell's whole options, in both designs and both languages", () => {
           drawerPosition: 'left',
           drawerType: 'permanent',
           drawerStyle: { width, borderRightWidth: 0, backgroundColor: THEME.colors.surface },
+          // The window is 390 here: less the menu and 80 on each side.
+          headerTitleContainerStyle: { maxWidth: 390 - width - 160 },
         }, `${where} ${as}`);
       }
     }
@@ -748,6 +750,45 @@ check('on Android a one-line text with room is as tall as its line and the room,
   }
   assert.ok(given > 20, 'sizes with room were checked');
   Object.assign(state, { os: 'web', density: undefined, fontScale: undefined, window: undefined });
+});
+
+// ------------------------------------------- titles beside the rail and menu
+check('beside the rail or side menu a title stays 80 clear of each side of the header; without one, as before', () => {
+  profile = TEACHER;
+  path = '/teacher';
+  state.isCorporate = true;
+  const Home = () => require('../../../../app/(app)/(home)/home/_layout').default;
+  nav('stack');
+  extra['expo-router'] = { ...(extra['expo-router'] as object), Stack: nav('stack') };
+  services.useSetting = () => ({ updateResourcePath: () => undefined });
+  const lessonTitles = () => {
+    navigators = [];
+    screens = [];
+    render(h(Home()));
+    return [navigators[0].props.screenOptions.headerTitleStyle, ...screens.map(s => s.options?.headerTitleStyle).filter(Boolean)].map(s => s.maxWidth);
+  };
+  try {
+    for (const [as, windowWidth, widest] of [['rail', 820, 572], ['sidebar', 1280, 872], ['sidebar', 1600, 1192], ['tabs', 390, undefined], ['drawer', 1280, undefined]] as const) {
+      state.window = { width: windowWidth, height: 800 };
+      for (const file of [TEACHER_LAYOUT, LEARNER_LAYOUT]) {
+        profile = file === TEACHER_LAYOUT ? TEACHER : LEARNER;
+        const l = layout(file, as);
+        if (as === 'tabs') continue;
+        const shown = l.screens.map(s => ({ ...l.navigator.props.screenOptions, ...s.options }));
+        for (const o of shown) assert.equal(o.headerTitleContainerStyle?.maxWidth, widest, `${file} ${as} ${windowWidth}`);
+      }
+      shell = as;
+      // The web's stack header: the limit is in each title's own style.
+      const titles = lessonTitles();
+      assert.ok(titles.length >= 3, 'the shared title style and the two child pages');
+      assert.deepEqual([...new Set(titles)], [widest], `lesson pages ${as} ${windowWidth}`);
+      state.os = 'android';
+      assert.deepEqual([...new Set(lessonTitles())], [undefined], `Android ${as}`);
+      state.os = 'web';
+    }
+  } finally {
+    Object.assign(state, { os: 'web', window: undefined });
+  }
 });
 
 // --------------------------------------------- room for the lowest Khmer signs

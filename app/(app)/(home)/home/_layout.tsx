@@ -1,4 +1,5 @@
 import { BackButton, DrawerButton, LearnerBackButton } from '@/components';
+import { useHeaderTitleMaxWidth } from '@/components/ui/headerTitleWidth';
 import { khmerRoom } from '@/components/ui/khmerRoom';
 import { useAppSelector } from '@/redux';
 import { getResourcePath, getSelectedLanguage } from '@/redux/slices';
@@ -24,6 +25,14 @@ export default function HomeStack() {
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   // A title is one line: in Khmer it gets room below for the lowest signs.
   const titleRoom = (size: number) => (isKhmer ? khmerRoom(size) : undefined);
+  // The web's stack header takes no style for the title's box: beside the rail
+  // or side menu the title's own width is limited. Android draws these headers
+  // itself.
+  const titleMaxWidth = useHeaderTitleMaxWidth();
+  const titleWidth =
+    Platform.OS === 'web' && titleMaxWidth !== undefined
+      ? { maxWidth: titleMaxWidth }
+      : undefined;
 
   // Same shell check as (home)/_layout.tsx: only the kids drawer shell has
   // a drawer to toggle, so only it gets the hamburger. The corporate
@@ -43,6 +52,7 @@ export default function HomeStack() {
         fontSize: theme.fontSizes.subtitle,
         color: theme.colors.onBackground,
         ...titleRoom(theme.fontSizes.subtitle),
+        ...titleWidth,
       }
     : undefined;
 
@@ -65,6 +75,7 @@ export default function HomeStack() {
           fontSize: theme.fontSizes.h4,
           color: theme.colors.onBackground,
           ...titleRoom(theme.fontSizes.h4),
+          ...titleWidth,
         },
         headerTitleAlign: 'center',
         headerRight: isDrawer ? () => <DrawerButton /> : undefined,

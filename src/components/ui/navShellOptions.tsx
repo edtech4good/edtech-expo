@@ -22,6 +22,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 import { useBarTextScale, useHeaderTitleSize } from './barText';
+import { useHeaderTitleMaxWidth } from './headerTitleWidth';
 import { INK_BELOW_MIDDLE, khmerRoom, NORMAL_LINE } from './khmerRoom';
 
 // Khmer tab bar labels (design v2.1 Khmer type scale): 13px/lineHeight 18
@@ -57,6 +58,7 @@ export function useNavShellOptions() {
   // the bars grow by what the texts need.
   const scale = useBarTextScale();
   const grown = scale > 1;
+  const titleMaxWidth = useHeaderTitleMaxWidth();
 
   // Titles and tab labels are one-line texts: in Khmer they get room below for
   // the lowest signs.
@@ -167,6 +169,10 @@ export function useNavShellOptions() {
       headerTitleAlign: 'center' as const,
       headerTitleStyle,
       ...(grown ? { headerTitleAllowFontScaling: false } : {}),
+      // A page's own title style leaves this in place.
+      ...(titleMaxWidth !== undefined
+        ? { headerTitleContainerStyle: { maxWidth: titleMaxWidth } }
+        : {}),
       drawerPosition: hasPermanentNav ? ('left' as const) : ('right' as const),
       overlayAccessibilityLabel: t('button.close'),
       headerLeft: () => null,
