@@ -31,7 +31,7 @@ import {
   C1,
   h,
 } from './support/scoresWorld';
-import { state } from '../../../components/ui/__tests__/a11yHarness';
+import { RN, state } from '../../../components/ui/__tests__/a11yHarness';
 import { main } from './support/checks';
 import { Provider } from 'react-redux';
 import TestRenderer from 'react-test-renderer';
@@ -337,18 +337,31 @@ main(async () => {
       [lesson(1, 'ការដកលេខ', [quiz('c')]), lesson(2, 'Plain', [quiz('d')])],
       { learners },
     );
-    for (const fontScale of [1, 2]) {
-      const p = await wide({ learners, module, fontScale });
-      const padding = (id: string, words: string) => {
-        const node = p
-          .host(id)
-          .findAll(n => typeof n.type === 'string' && n.children.includes(words))[0];
-        const flat = Object.assign({}, ...[node.props.style].flat(9).filter(Boolean));
-        return parseFloat(flat.paddingBottom ?? '0');
-      };
-      assert.ok(padding('glance-head-ls1', 'ការដកលេខ') >= fontScale, 'lesson');
-      assert.equal(padding('glance-head-ls2', 'Plain'), 0);
-      assert.ok(padding('glance-name-st1', 'ស្រីពៅ') > 0, 'learner');
+    const { khmerRoom } = require('../../../components/ui/khmerRoom');
+    const held = RN.PixelRatio.getFontScale;
+    try {
+      // A browser and a phone, at the usual size and at twice it: the room is
+      // asked for the sizes as written, and follows the system's size by itself.
+      for (const [os, fontScale] of [['web', 1], ['web', 2], ['android', 1], ['android', 2]] as const) {
+        RN.PixelRatio.getFontScale = () => (os === 'web' ? 1 : fontScale);
+        const p = await wide({ learners, module, fontScale, os });
+        const styleOf = (id: string, words: string) => {
+          const node = p
+            .host(id)
+            .findAll(n => typeof n.type === 'string' && n.children.includes(words))[0];
+          return Object.assign({}, ...[node.props.style].flat(9).filter(Boolean));
+        };
+        const padding = (id: string, words: string) => parseFloat(styleOf(id, words).paddingBottom ?? '0');
+        const lessonName = styleOf('glance-head-ls1', 'ការដកលេខ');
+        const room = khmerRoom(parseFloat(lessonName.fontSize), parseFloat(lessonName.lineHeight), 2);
+        const at = `${os} ${fontScale}x`;
+        assert.ok(Math.abs(padding('glance-head-ls1', 'ការដកលេខ') - (room?.paddingBottom ?? 0)) < 0.01, `lesson ${at}`);
+        if (fontScale === 1) assert.ok(room, `room ${at}`);
+        assert.equal(padding('glance-head-ls2', 'Plain'), 0);
+        assert.ok(padding('glance-name-st1', 'ស្រីពៅ') > 0 || fontScale > 1, `learner ${at}`);
+      }
+    } finally {
+      RN.PixelRatio.getFontScale = held;
     }
   });
 

@@ -90,13 +90,10 @@ export function LearnerHead({ height, style }: { height: number; style?: ViewSty
 function LessonName({ text: words, language }: { text: string; language: string }) {
   const { text, theme } = usePageText(scriptLanguage(words) ?? language);
   const size = useTextSize(13);
-  const { fontScale } = useWindowDimensions();
   const type = text('body', 'semi', size, theme.colors.onSurfaceVariant, 18);
-  // The room is in the text's size on screen: the padding does not grow by itself.
-  const scale = fontScale ?? 1;
   const room =
     hasKhmer(words) && type.fontSize && type.lineHeight
-      ? khmerRoom(type.fontSize * scale, type.lineHeight * scale, 2)
+      ? khmerRoom(type.fontSize, type.lineHeight, 2)
       : undefined;
   return (
     <Text numberOfLines={2} style={[type, { textAlign: 'center' }, room]}>
