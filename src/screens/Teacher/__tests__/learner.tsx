@@ -111,6 +111,22 @@ const { khmerRoom } = require('../../../components/ui/khmerRoom') as typeof impo
 const { quizRows } = require('../learner/rows') as typeof import('../learner/rows');
 const UnitSelectionScreen = require('../../UnitSelection/UnitSelectionScreen').default;
 
+/** Contrast of two colours as RNW writes them: "#rrggbb" or "rgb(a)(r, g, b)". */
+function contrast(a: string, b: string): number {
+  const light = (colour: string) => {
+    const parts = colour.startsWith('#')
+      ? [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16))
+      : colour.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+    const [r2, g, bl] = parts.map(v => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r2 + 0.7152 * g + 0.0722 * bl;
+  };
+  const [high, low] = [light(a), light(b)].sort((x, y) => y - x);
+  return (high + 0.05) / (low + 0.05);
+}
+
 function design(name: 'kids' | 'corporate') {
   Object.assign(THEME, name === 'kids' ? kidsTokens : corporateTokens);
   state.isCorporate = name === 'corporate';
@@ -329,6 +345,12 @@ async function main() {
     open(learner({ modules: [mod('a', 0, 1), mod('b', 0, 1), mod('c', 0, 1, false, 'g2')] }));
     assert.deepEqual(within('teacher-module-number'), ['1', '2', '1']);
     assert.equal(hosts((_p, type) => type === 'bag').length, 0);
+    // The number is text: at least 4.5:1 on its tile.
+    const tile = byId('teacher-module-number')[0];
+    const background = RN.StyleSheet.flatten(tile.props.style).backgroundColor as string;
+    const number = tile.find(n => typeof n.type === 'string' && n.children[0] === '1');
+    const colour = RN.StyleSheet.flatten(number.props.style).color as string;
+    assert.ok(contrast(colour, background) >= 4.5, `${colour} on ${background}`);
   });
 
   await check('quizzes: none, one, ten without a button, eleven with "Show all 11"', () => {

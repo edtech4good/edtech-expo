@@ -44,7 +44,7 @@ function ModuleMark({ row }: { row: ModuleRow }) {
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Text style={text('display', 'bold', 18, theme.colors.primary, 23)}>{row.place}</Text>
+      <Text style={text('display', 'bold', 18, theme.colors.primaryDark, 23)}>{row.place}</Text>
     </View>
   );
 }
