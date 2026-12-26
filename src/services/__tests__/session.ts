@@ -155,6 +155,71 @@ async function main() {
     }
   });
 
+  await check('start-up: one navigation at most, none for an opened teacher page, and the cover goes only when done', () => {
+    const React = require('react');
+    const { act, create } = require('react-test-renderer');
+    const useStartRoute = require('../hooks/useStartRoute').default;
+    const timers = new Map<number, [() => void, number]>();
+    let nextTimer = 0;
+    const real = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+    (globalThis as any).setTimeout = (fn: () => void, ms: number) => (timers.set(++nextTimer, [fn, ms]), nextTimer);
+    (globalThis as any).clearTimeout = (id: number) => timers.delete(id);
+    try {
+      const run = (openedOn: string, pendingStart: string | null) => {
+        const went: string[] = [];
+        let finished = 0;
+        const replace = (to: string) => went.push(to);
+        const finish = () => (finished += 1);
+        const Probe = (p: { pathname: string; isReady: boolean }) => {
+          useStartRoute({ ...p, openedOn, pendingStart, replace, finish });
+          return null;
+        };
+        let r: any;
+        const at = (pathname: string, isReady = true) =>
+          act(() => {
+            const el = React.createElement(Probe, { pathname, isReady });
+            if (r) r.update(el);
+            else r = create(el);
+          });
+        const seen = () => ({ went: [...went], finished, waiting: [...timers.values()].map(t => t[1]) });
+        const close = () => act(() => r.unmount());
+        return { at, seen, close };
+      };
+
+      const teacher = run('/teacher/scores/abc', TEACHER_HOME_ROUTE);
+      teacher.at('/', false);
+      assert.deepEqual(teacher.seen(), { went: [], finished: 0, waiting: [] }, 'not before start-up is over');
+      teacher.at('/');
+      assert.deepEqual(teacher.seen(), { went: [], finished: 0, waiting: [4000] }, 'waits for the opened page');
+      teacher.at('/teacher/scores/abc');
+      assert.deepEqual(teacher.seen(), { went: [], finished: 1, waiting: [] }, 'done');
+      teacher.close();
+
+      const learner = run('/login', LEARNER_HOME_ROUTE);
+      learner.at('/login');
+      assert.deepEqual(learner.seen(), { went: [LEARNER_HOME_ROUTE], finished: 0, waiting: [4000] });
+      learner.at('/');
+      assert.deepEqual(learner.seen().went, [LEARNER_HOME_ROUTE], 'only once');
+      learner.at('/home');
+      assert.deepEqual(learner.seen(), { went: [LEARNER_HOME_ROUTE], finished: 1, waiting: [] });
+      learner.close();
+
+      const stuck = run('/login', LEARNER_HOME_ROUTE);
+      stuck.at('/login');
+      [...timers.values()][0][0]();
+      assert.equal(stuck.seen().finished, 1, 'the cover goes in the end');
+      stuck.close();
+
+      const nobody = run('/login', null);
+      nobody.at('/login');
+      assert.deepEqual(nobody.seen(), { went: [], finished: 0, waiting: [] });
+      nobody.close();
+    } finally {
+      globalThis.setTimeout = real.set;
+      globalThis.clearTimeout = real.clear;
+    }
+  });
+
   await check('no token on a protected path needs login (a tab opened on /home, a late navigation after eviction)', () => {
     for (const p of ['/home', '/home/subjects', '/home/result', '/library', '/profile', '/progress', '/teacher', '/teacher/learners', '/teacher/scores/abc']) {
       assert.equal(needsLogin({ accessToken: '', pathname: p }), true, p);

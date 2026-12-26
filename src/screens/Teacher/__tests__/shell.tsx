@@ -615,6 +615,7 @@ const titleLine = (pixels: number) => ({ lineHeight: pixels / DENSITY });
 const BARS = [
   { at: 0.85, title: 28, titlePx: 144, header: undefined, km: { size: 13, line: 18, px: 8, bar: 88 }, en: { size: 10, bar: undefined } },
   { at: 1, title: 28, titlePx: 144, header: undefined, km: { size: 13, line: 18, px: 11, bar: 88 }, en: { size: 10, bar: undefined } },
+  { at: 1.15, title: 28 * 1.15, titlePx: 165, header: 89, km: { size: 13 * 1.15, line: 18 * 1.15, px: 14, bar: 91 }, en: { size: 10 * 1.15, bar: 76 } },
   { at: 1.3, title: 28 * 1.3, titlePx: 187, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
   { at: 2, title: 28 * 1.3, titlePx: 187, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
 ];
@@ -715,6 +716,48 @@ check('larger system text: every header either layout shows has the taller bar',
   });
 });
 
+check('iOS: below a Dynamic Island the header counts a little less, and the tab bar as the navigator does', () => {
+  onPhone(1.3, () => {
+    Object.assign(THEME, require('../../../themes/tokens/corporate').default);
+    (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
+    Object.assign(state, { os: 'ios', language: 'en', isCorporate: true, insets: { top: 59, bottom: 34, left: 0, right: 0 } });
+    const got = shellOptions('tabs');
+    // 44 and the 54 counted for the status bar, and 17 for the larger title.
+    assert.equal(got.appBar.height, 115);
+    // 49, the inset less 4, and 5 for the larger label.
+    assert.equal(got.tabs.tabBarStyle.height, 84);
+  });
+});
+
+check("a page's title follows a change of the text size while it is open", () => {
+  const { useHeaderTitleSize } = require('../../../components/ui/barText');
+  // Text size, and the room under the title in pixels where it is given room.
+  const steps = [[1, 21], [0.85, 19], [1, 21], [1.15, 27], [1, 21]] as const;
+  for (const os of ['ios', 'android'] as const) {
+    onPhone(1, () => {
+      (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
+      state.os = os;
+      let got: any;
+      const Probe = () => {
+        got = useHeaderTitleSize(true);
+        return null;
+      };
+      const r = render(h(Probe));
+      for (const [fontScale, pixels] of steps) {
+        Object.assign(state, { fontScale, window: { width: 390, height: 800, fontScale } });
+        act(() => r.update(h(Probe)));
+        const fontSize = 28 * Math.max(1, fontScale);
+        const expected =
+          os === 'ios'
+            ? { fontSize, paddingBottom: (pixels + 0.001) / DENSITY, marginBottom: -(pixels + 0.001) / DENSITY }
+            // Android: a line in whole pixels, which the system scales below 1.
+            : { fontSize, lineHeight: Math.ceil(1.95 * fontSize * DENSITY) / DENSITY };
+        assert.deepEqual(got, expected, `${os} at ${fontScale}`);
+      }
+    });
+  }
+});
+
 check('a page with a title of its own: the same size, room by the title and not the language', () => {
   const { useHeaderTitleSize } = require('../../../components/ui/barText');
   const sizeOf = (khmer: boolean) => {
@@ -741,8 +784,12 @@ const SIZES: Array<[number, number | undefined, number]> = [
   [28, undefined, 1], [18, undefined, 1], [13, 18, 1],
   // The side menu and the tier chip.
   [16, 26, 1], [15, 24, 1], [13, 21, 1], [13, 20, 1],
-  // Buttons (two lines) and the small certificate's name.
-  [15, 22, 2], [16, 24, 2], [18, 26, 2], [16, 28, 2], [18, 30, 2], [24, 40, 2],
+  // Buttons: two lines in Khmer, one otherwise.
+  [14, 24, 2], [14, 22, 2], [13, 23, 2], [18, 32, 2], [14, 25, 2], [16, 27, 2], [14, 23, 2], [15, 20, 1],
+  // The small certificate's name.
+  [18, 30, 2], [24, 40, 2],
+  // Not a pair the app asks for: one where the next line's limit is reached.
+  [15, 22, 2],
 ];
 
 check('on Android a one-line text with room is as tall as its line and the room, in whole pixels', () => {
