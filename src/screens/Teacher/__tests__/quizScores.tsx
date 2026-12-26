@@ -155,6 +155,25 @@ main(async () => {
     assert.equal(parseFloat(String(p.style('Asha').flexShrink)), 1);
   });
 
+  await check('99.6 is not every question right', async () => {
+    const { hardestQuestions } = require('../scores/scoresLogic');
+    const quizOf = (best: number) => ({
+      tried: 1,
+      questions: [question(1, 1, 1)],
+      results: [result('a', best, true)],
+    });
+    assert.deepEqual(hardestQuestions(quizOf(100)), []);
+    assert.equal(hardestQuestions(quizOf(99.6)), null);
+  });
+
+  await check('a Khmer first name on an English page is set in Khmer type, and the name is semi-bold', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.equal(p.style('ដារា').fontFamily, 'font-semi-body-km');
+    assert.equal(p.style('Asha').fontFamily, 'font-semi-body-');
+  });
+
   await check('rows of learners have no arrow', async () => {
     begin();
     serveLesson();

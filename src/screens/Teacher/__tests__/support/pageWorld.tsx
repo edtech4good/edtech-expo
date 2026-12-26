@@ -61,7 +61,9 @@ export const t = (key: string, options?: Record<string, unknown>) =>
   texts(state.language as 'en' | 'km')(key, options);
 
 services.useNavShell = () => ({ usesTabletType: world.wide, hasPermanentNav: world.rail });
-services.useFont = () => 'font';
+// A text in another language than the page's asks for that language's font.
+services.useFont = (_weight?: string, _role?: string, language?: string | null) =>
+  language ? `font-${language}` : 'font';
 services.useTypeRole = () => ({ fontFamily: 'type', fontSize: 16, lineHeight: 24 });
 services.useTeacherClass = () => ({
   answer: { data: world.classesLoaded ? { asof: ASOF, classes: world.classes } : undefined },

@@ -762,6 +762,44 @@ check('stat cards fill their cells, so that a row is of one height', () => {
   assert.equal(styleOf(cards[0]).flexGrow, 1);
 });
 
+check('on a phone the screen reader\'s focus is moved once, to the node\'s tag', () => {
+  const { moveFocusTo } = require('../parts/focus');
+  const native = RN as any;
+  const before = { os: state.os, handle: native.findNodeHandle, focus: native.AccessibilityInfo.setAccessibilityFocus };
+  const node = { name: 'a row' };
+  const asked: unknown[] = [];
+  const moved: unknown[] = [];
+  state.os = 'android';
+  native.findNodeHandle = (of: unknown) => {
+    asked.push(of);
+    return 41;
+  };
+  native.AccessibilityInfo.setAccessibilityFocus = (tag: unknown) => moved.push(tag);
+  try {
+    moveFocusTo(null);
+    assert.deepEqual([asked, moved], [[], []]);
+    moveFocusTo(node);
+    assert.deepEqual([asked, moved], [[node], [41]]);
+  } finally {
+    state.os = before.os;
+    native.findNodeHandle = before.handle;
+    native.AccessibilityInfo.setAccessibilityFocus = before.focus;
+  }
+});
+
+check('a text of the quiz pages asks Khmer room for as many lines as it may have', () => {
+  const Words = require('../scores/Words').default;
+  const { khmerRoom } = require('../../../components/ui/khmerRoom');
+  design('kids');
+  state.language = 'en';
+  const words = 'សំណួរទីមួយ';
+  const r = render(h(Words, { size: 14, line: 20, numberOfLines: 2 }, words));
+  const style = styleOf(r.root.findAll(n => typeof n.type === 'string' && n.children[0] === words)[0]);
+  const room = khmerRoom(14, parseFloat(style.lineHeight), 2);
+  assert.notDeepEqual(room, khmerRoom(14, parseFloat(style.lineHeight), 1), 'the two differ at this size');
+  assert.equal(parseFloat(style.paddingBottom), room.paddingBottom);
+});
+
 check('the card and the bar height follow the design', () => {
   const heights: number[] = [];
   const Bar = () => {

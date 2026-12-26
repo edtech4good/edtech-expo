@@ -247,6 +247,9 @@ for (const look of ['kids', 'corporate'] as const) {
       assert.ok(shown().includes('Nothing for 9 days'));
       const { host, parent } = viewsOf(page, `${PREFIX}id-Bela`, 'teacher-learner-lessons');
       assert.equal(host.findAll(n => n.type === ProgressBar)[0].props.progress, 0.5);
+      // The learner's share: 3 of 4.
+      const anna = viewsOf(page, `${PREFIX}id-Anna`, 'teacher-learner-lessons').host;
+      assert.equal(anna.findAll(n => n.type === ProgressBar)[0].props.progress, 0.75);
       // One line of columns, or the bar and its text on a line of their own.
       assert.equal(flat(parent.props.style).flexDirection, 'row');
       assert.equal(flat(parent.props.style).flexWrap, wide ? undefined : 'wrap');
@@ -266,6 +269,7 @@ for (const look of ['kids', 'corporate'] as const) {
             assert.equal(flat(view.props.style).flex, undefined);
             const [own, unseen] = view.findAll(n => n.type === RN.Text);
             assert.equal(unseen.props['aria-hidden'], true);
+            assert.equal(flat(unseen.props.style).height, 0, 'takes a width, and no height');
             const lines = String(unseen.props.children).split('\n');
             assert.ok(lines.includes(String(own.props.children)));
             return lines.join('|');
@@ -279,6 +283,46 @@ for (const look of ['kids', 'corporate'] as const) {
     });
   }
 }
+
+check('the first tap on a learner with the keyboard open opens the learner', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  const list = page.r.root.findAll(n => Array.isArray(n.props.data) && !!n.props.renderItem)[0];
+  assert.equal(list.props.keyboardShouldPersistTaps, 'handled');
+  page.close();
+});
+
+check('pulling the list down asks again', () => {
+  start();
+  overview(CLASS);
+  let asked = 0;
+  Object.assign(world.overview, {
+    refresh: () => {
+      asked += 1;
+      return new Promise<void>(() => undefined);
+    },
+  });
+  const page = show(Screen);
+  const control = () => page.r.root.findAll(n => n.type === RN.RefreshControl)[0];
+  assert.equal(control().props.refreshing, false);
+  act(() => control().props.onRefresh());
+  assert.equal(asked, 1);
+  assert.equal(control().props.refreshing, true);
+  page.close();
+});
+
+check('a Khmer first name on an English page is set in Khmer type', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  const family = (name: string) =>
+    flat(page.r.root.findAll(n => n.type === RN.Text && n.props.children === name)[0].props.style)
+      .fontFamily;
+  assert.equal(family('សុខា'), 'font-km');
+  assert.equal(family('Anna'), 'font');
+  page.close();
+});
 
 check('a row opens that learner', () => {
   start();

@@ -377,6 +377,10 @@ async function main() {
     assert.equal(focused[0].tabindex ?? focused[0].tabIndex, -1);
     const first = byId('teacher-quiz-first-new')[0];
     assert.ok(textsOf(first).includes('Lesson name 11'), 'the first row that was not there before');
+    // In a browser the row inside stays there for a screen reader.
+    for (let node = first.find(n => n.props['data-testid'] === 'teacher-quiz-row'); node !== first; node = node.parent!) {
+      assert.notEqual(node.props['aria-hidden'], true);
+    }
     assert.equal(byId('teacher-quiz-row').length, 11);
     assert.equal(byId('teacher-quiz-show-all').length, 0);
   });
