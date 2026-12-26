@@ -11,7 +11,7 @@ import { useTheme } from 'styled-components/native';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import {
   ActivityProgressActions,
-  getProfile,
+  getLearnerId,
   getSelectedLanguage,
   getSelectedLesson,
   getSelectedModule,
@@ -111,7 +111,7 @@ export default function PracticeScreen() {
   const selectedLanguage = useAppSelector(getSelectedLanguage);
   const isKhmer = selectedLanguage === 'km';
   const selectedLesson = useAppSelector(getSelectedLesson);
-  const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  const userId = useAppSelector(getLearnerId);
   const { fetch, questions, saveResult, status } = usePractice(
     (selectedModule as LessonPractice)?.lessonpracticeid ?? '',
   );

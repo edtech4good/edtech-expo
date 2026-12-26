@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/redux';
 import {
   ActivityProgressActions,
   getModuleResource,
-  getProfile,
+  getLearnerId,
   getResourcePath,
   SelectionActions,
 } from '@/redux/slices';
@@ -34,7 +34,7 @@ export default function useLearning(lessonLearningId: string) {
   const api = useApi();
   const { retrieveFile } = useSetting();
   const grantedDirectory = useAppSelector(getResourcePath);
-  const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  const userId = useAppSelector(getLearnerId);
   // const [source, setSource] = useState('');
   const [{ progress, source }, setInfo] = useState<{
     source: string;

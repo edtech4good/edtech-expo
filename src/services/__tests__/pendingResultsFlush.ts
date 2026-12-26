@@ -41,7 +41,7 @@ const store = {
     return action;
   },
 };
-let profile: { schooluserid: string } | null = { schooluserid: 'u1' };
+let profile: { schooluserid: string; schooluserrole?: number } | null = { schooluserid: 'u1', schooluserrole: 4 };
 
 const extra: Record<string, unknown> = {
   'react-native': { __esModule: true, Alert: { alert: () => undefined }, Platform: { OS: 'android' } },
@@ -96,7 +96,7 @@ function fakeApi(behaviour: (route: string, id: string) => Behaviour) {
 }
 const reset = () => {
   state = freshState();
-  profile = { schooluserid: 'u1' };
+  profile = { schooluserid: 'u1', schooluserrole: 4 };
 };
 const queue = (): PendingResultItem[] => getPendingResults(state as any);
 const payload = (levelId: string) => ({
@@ -162,10 +162,10 @@ async function main() {
 
   await check('another learner\'s queued module quiz is not sent by this one', async () => {
     reset();
-    profile = { schooluserid: 'u2' };
+    profile = { schooluserid: 'u2', schooluserrole: 4 };
     const down = fakeApi(() => 'offline');
     await submitResult(down.api, { kind: 'levelquiz', lessonId: 'L1', payload: payload('L1') });
-    profile = { schooluserid: 'u1' };
+    profile = { schooluserid: 'u1', schooluserrole: 4 };
     const up = fakeApi(() => 'ok');
     await flushPendingResults(up.api);
     assert.deepEqual(up.calls, []);

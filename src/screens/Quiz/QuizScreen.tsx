@@ -20,7 +20,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/redux';
 import {
   ActivityProgressActions,
-  getProfile,
+  getLearnerId,
   getSelectedLanguage,
   getSelectedLesson,
   getSelectedModule,
@@ -83,7 +83,7 @@ export default function QuizScreen() {
   const selectedLanguage = useAppSelector(getSelectedLanguage);
   const isKhmer = selectedLanguage === 'km';
   const selectedLesson = useAppSelector(getSelectedLesson);
-  const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  const userId = useAppSelector(getLearnerId);
   // A module (level) quiz opens this same screen, told apart by the route:
   // kind=level and the levelid (the URL survives a browser reload on web; the
   // selected unit covers a path that arrives without params). Its questions
