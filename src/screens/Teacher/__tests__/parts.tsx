@@ -710,6 +710,21 @@ check('what follows a row\'s text moves below it rather than squeeze it', () => 
   state.window = undefined;
 });
 
+check('a chip is never wider than its row, so that a long label wraps', () => {
+  design('kids');
+  const r = render(
+    h(P.ChoiceChips, {
+      label: 'Sort by',
+      options: [{ id: 'a', label: 'A quiz with a long name of its own, more than a row holds' }],
+      value: 'a',
+      onChange: () => undefined,
+      testID: 'sort',
+    }),
+  );
+  const chip = byRole(r, 'radio')[0];
+  assert.equal(styleOf(chip).maxWidth, '100%');
+});
+
 check('kids tags and chips are 14, corporate 13', () => {
   const sizes = () => {
     const tag = render(h(P.ResultTag, { state: 'passed' }));

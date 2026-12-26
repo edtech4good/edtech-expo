@@ -85,6 +85,8 @@ export default function ChoiceChips<T extends string>({
             {...spaceKey(() => onChange(option.id))}
             style={{
               minHeight: 48,
+              // On the web a long label wraps only when the button has a limit.
+              maxWidth: '100%',
               justifyContent: 'center',
               paddingVertical: RIM,
               paddingHorizontal: SIDE,
