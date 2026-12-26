@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
-import { StyleProp, Text, TextStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, TextStyle } from 'react-native';
 
+import { hasKhmer, khmerRoom } from '@/components/ui/khmerRoom';
 import usePageText from '@/components/ui/usePageText';
 import type { FontRole, FontWeight } from '@/constants';
 
@@ -42,11 +43,18 @@ export default function Words({
       : color === 'warning'
         ? theme.colors.warningText
         : theme.colors.onBackground;
+  const type = text(role, weight, size, tint, line);
+  // A text that is cut hides what is outside its box, low Khmer signs too.
+  const { fontSize, lineHeight } = StyleSheet.flatten(type) ?? {};
+  const room =
+    numberOfLines && fontSize && hasKhmer(children)
+      ? khmerRoom(fontSize, lineHeight, numberOfLines)
+      : undefined;
   return (
     <Text
       accessibilityRole={header ? 'header' : undefined}
       numberOfLines={numberOfLines}
-      style={[text(role, weight, size, tint, line), style]}>
+      style={[type, style, room]}>
       {children}
     </Text>
   );

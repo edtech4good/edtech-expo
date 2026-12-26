@@ -295,6 +295,24 @@ main(async () => {
     assert.equal(p.ids('quiz-question-').length, 5);
   });
 
+  await check('a Khmer question that is cut at two lines has room under it for low signs', async () => {
+    begin();
+    const khmer = question(1, 1, 4, { questionheading: { headingtext: 'តើប៉ុន្មាន?' } });
+    serveLesson([standing({ tried: 4, results: RESULTS, questions: [khmer, question(2, 1, 4)] })]);
+    const p = await lessonPage();
+    const style = (text: string) =>
+      Object.assign(
+        {},
+        ...[p.all(x => x.style !== undefined).find(n => n.children[0] === text)!.props.style]
+          .flat(9)
+          .filter(Boolean),
+      );
+    const cut = style('តើប៉ុន្មាន?');
+    assert.ok(parseFloat(cut.paddingBottom) > 0, JSON.stringify(cut));
+    assert.equal(parseFloat(cut.marginBottom), -parseFloat(cut.paddingBottom));
+    assert.ok(!style('Heading 2?').paddingBottom);
+  });
+
   await check("a quiz's name in the other script is set in that script's font", async () => {
     begin();
     serveLesson([QUIZ, standing({ lessonquizid: 'q2', lessonquizname: 'សំណួរទីពីរ' })]);
