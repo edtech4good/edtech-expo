@@ -32,6 +32,8 @@ import {
   store,
   answers,
   ASOF,
+  titles,
+  titleSet,
   went,
 } from './support/scoresWorld';
 import { extra as stand, real } from '../../../components/ui/__tests__/a11yHarness';
@@ -458,6 +460,89 @@ main(async () => {
     assert.equal(p.ids(`${unavailable}-retry`).length, 0);
     assert.ok(p.texts().includes(mine.says));
     act(() => p.r.unmount());
+  });
+
+  /** The navigator's header: outside the page, and it draws the title it was given. */
+  const Header = () => {
+    const title = React.useSyncExternalStore(
+      (listener: () => void) => {
+        titleSet.add(listener);
+        return () => titleSet.delete(listener);
+      },
+      () => titles[titles.length - 1] ?? '',
+    );
+    return h('header', { 'data-testid': 'header-title' }, title);
+  };
+  const underHeader = (page: Page) =>
+    open(() =>
+      h(React.Fragment, null, h(Header), h(require(`${APP}/${page.route}`).default)),
+    );
+  const notAText = { first: 'Testa' };
+
+  await one('a learner’s name that is not a text is no title, and the app stays', async () => {
+    const page = byName('a learner');
+    start(page);
+    const answer = damaged(answers.learner(), d => {
+      d.learner.firstname = '';
+      d.learner.username = notAText;
+    });
+    serve(page.path, ok(answer));
+    const p = await underHeader(page);
+    assert.deepEqual(p.textsIn('header-title'), ['Learners']);
+    assert.ok(!p.has(unavailable), 'the page itself draws');
+    assert.ok(p.has('teacher-learner'));
+    act(() => p.r.unmount());
+  });
+
+  await one('nor from the class that is kept, while the learner is asked for', async () => {
+    const page = byName('a learner');
+    start(page);
+    const first = await draw([byName('My class')]);
+    act(() => first.r.unmount());
+    act(() => {
+      const { TeacherPagesActions } = require('../../../redux/slices/TeacherPagesSlice');
+      store.dispatch(
+        TeacherPagesActions.save({
+          ownerId: 'teacher-1',
+          key: 'overview/s1',
+          data: damaged(overview(), d => {
+            d.learners[0].firstname = '';
+            d.learners[0].username = notAText;
+          }),
+          savedAt: Date.now(),
+        }),
+      );
+    });
+    server.hold = true;
+    const p = await underHeader(page);
+    assert.deepEqual(p.textsIn('header-title'), ['Learners']);
+    assert.ok(p.has('teacher-loading'));
+    act(() => p.r.unmount());
+  });
+
+  await one('a name that is empty is no title either', async () => {
+    const page = byName('a learner');
+    start(page);
+    const answer = damaged(answers.learner(), d => {
+      d.learner.firstname = ' ';
+      d.learner.username = '';
+    });
+    serve(page.path, ok(answer));
+    const p = await underHeader(page);
+    assert.deepEqual(p.textsIn('header-title'), ['Learners']);
+    act(() => p.r.unmount());
+  });
+
+  await one('only a text goes to the navigator as the learner to open', async () => {
+    start();
+    const { openLearner } = require('../learners/openLearner');
+    openLearner(notAText);
+    openLearner('');
+    assert.deepEqual(went, []);
+    openLearner('st1');
+    assert.deepEqual(went, [
+      { pathname: '/teacher/learners/[studentid]', params: { studentid: 'st1' } },
+    ]);
   });
 
   await one('only the teacher’s pages that show answers have the boundary', async () => {

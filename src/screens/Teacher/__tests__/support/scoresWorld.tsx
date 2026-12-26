@@ -54,6 +54,8 @@ export const went: string[] = [];
 /** How many pages the teacher's navigator has been through. */
 export const navigated = { pages: 1 };
 export const titles: string[] = [];
+/** Told whenever a page sets a title, as a header is. */
+export const titleSet = new Set<() => void>();
 /** The props of what was given the keyboard focus, in order. */
 export const focused: Array<Record<string, unknown>> = [];
 
@@ -61,7 +63,12 @@ const languages = { en: texts('en'), km: texts('km') };
 const Module = require('node:module');
 const load = Module._load;
 const navigation = {
-  setOptions: (options: { title?: string }) => options.title && titles.push(options.title),
+  setOptions: (options: { title?: string }) => {
+    // An empty title too: a header draws what it is given.
+    if (options.title === undefined) return;
+    titles.push(options.title);
+    titleSet.forEach(listener => listener());
+  },
   getState: () => ({ history: Array(navigated.pages).fill({ type: 'route' }) }),
   goBack: () => went.push('back'),
 };
