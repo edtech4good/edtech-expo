@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ListRenderItemInfo, Text, View } from 'react-native';
+import { FlatList, ListRenderItemInfo, Platform, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import { VISUALLY_HIDDEN } from '@/components/ui/a11yHidden';
@@ -15,6 +15,7 @@ import { useDesign, useTeacherClass, useTeacherOverview } from '@/services';
 
 import ClassMessage from './learners/ClassMessage';
 import LearnerRow from './learners/LearnerRow';
+import SayFound from './learners/SayFound';
 import { openLearner } from './learners/openLearner';
 import { onShowEverybody } from './learners/showEverybody';
 import useDay from './learners/useDay';
@@ -131,6 +132,11 @@ export default function LearnersScreen() {
   const searching = query.trim() !== '';
   const nothingFound = listed && searching && count === 0;
   const orderKey = orderNote(sort, learners);
+  const result = nothingFound
+    ? t('teacher.learners.noMatch', { text: query.trim() })
+    : listed && searching
+      ? t('teacher.countLearners', { count })
+      : '';
 
   // An element, not a component: the search field must stay the same one while
   // the list changes, or it would lose its focus and a half-typed syllable.
@@ -186,22 +192,20 @@ export default function LearnersScreen() {
           onChange={chooseSort}
         />
       )}
-      {/* Always there, so that a screen reader hears it change: how many were
-          found, unseen, or that nobody was, for all to see. */}
+      {/* Always there, so that a browser's screen reader hears it change: how
+          many were found, unseen, or that nobody was, for all to see. A phone's
+          is told by SayFound, and here it would be told twice. */}
       <Text
         testID="teacher-search-result"
-        accessibilityLiveRegion="polite"
+        accessibilityLiveRegion={Platform.OS === 'web' ? 'polite' : 'none'}
         style={
           nothingFound
             ? text('body', 'normal', 15, textTheme.colors.onBackground, 22)
             : VISUALLY_HIDDEN
         }>
-        {nothingFound
-          ? t('teacher.learners.noMatch', { text: query.trim() })
-          : listed && searching
-            ? t('teacher.countLearners', { count })
-            : ''}
+        {result}
       </Text>
+      <SayFound typed={query} result={result} />
     </View>
   );
 

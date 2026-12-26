@@ -412,4 +412,15 @@ check('the day is held still while it is the same day', () => {
   act(() => r.unmount());
 });
 
+check('in a browser one live region says what was found, and no announcer beside it', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  page.type('anna');
+  assert.equal(page.byId('announcer-region').length, 0);
+  const live = page.hosts(p => p['aria-live'] === 'polite');
+  assert.deepEqual(live.map(n => n.props['data-testid']), ['teacher-search-result']);
+  page.close();
+});
+
 done();
