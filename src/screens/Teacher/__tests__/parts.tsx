@@ -427,7 +427,8 @@ for (const look of ['kids', 'corporate'] as const) {
     const old = { ...data, asof: '2026-12-20T09:00:00.000Z' };
     const r = page({ data: old, savedAt: Date.parse('2026-12-23T09:00:00Z'), stale: true });
     assert.ok(shows(r, 'the page'));
-    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 /.test(t)));
+    // The page's "now" is 26 December 2026: the year goes without saying.
+    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 [^0-9]+, /.test(t)));
     refreshes = 0;
     press(r, 'teacher-saved-retry');
     assert.equal(refreshes, 1);

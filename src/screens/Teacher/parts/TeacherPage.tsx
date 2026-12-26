@@ -79,7 +79,7 @@ export function SavedNote<T extends { asof: string }>({ answer }: { answer: Teac
           text('body', 'normal', small, theme.colors.onBackground, 18),
           { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
         ]}>
-        {savedText(asof, t, language)}
+        {savedText(asof, answer.now, t, language)}
       </Text>
       <TextLink
         testID="teacher-saved-retry"

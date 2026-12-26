@@ -32,16 +32,27 @@ function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
 
-/** "12 Nov 2026" (English) or "12 វិច្ឆិកា 2026" (Khmer). '' for an invalid date. */
-export function formatDay(date: Date, language: string): string {
+/** "12 Nov" or "12 វិច្ឆិកា", for a date whose year goes without saying. '' for an invalid date. */
+export function formatDayMonth(date: Date, language: string): string {
   if (!Number.isFinite(date.getTime())) return '';
   const months = language === 'km' ? KM_MONTHS : EN_MONTHS;
-  return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
+  return `${date.getDate()} ${months[date.getMonth()]}`;
+}
+
+/** "12 Nov 2026" (English) or "12 វិច្ឆិកា 2026" (Khmer). '' for an invalid date. */
+export function formatDay(date: Date, language: string): string {
+  const day = formatDayMonth(date, language);
+  return day && `${day} ${date.getFullYear()}`;
+}
+
+/** "14:05" (24-hour, two digits). */
+export function formatTime(date: Date): string {
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 /** "12 Nov 2026, 14:05" (24-hour, two digits). '' for an invalid date. */
 export function formatDayTime(date: Date, language: string): string {
   const day = formatDay(date, language);
   if (!day) return '';
-  return `${day}, ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return `${day}, ${formatTime(date)}`;
 }
