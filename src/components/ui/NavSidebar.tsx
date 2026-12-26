@@ -121,6 +121,8 @@ function SidebarItem({ item }: { item: NavSidebarItem }) {
       accessibilityRole="button"
       accessibilityLabel={item.label}
       accessibilityState={{ selected: item.active }}
+      // What a web screen reader is told.
+      {...(item.active ? ({ 'aria-current': 'page' } as object) : null)}
       style={({ pressed }) => ({
         minHeight: ITEM_HEIGHT,
         borderRadius: theme.radii.media,

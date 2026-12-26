@@ -95,7 +95,9 @@ function RailItem({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected: !!active }}>
+      accessibilityState={{ selected: !!active }}
+      // What a web screen reader is told.
+      {...(active ? ({ 'aria-current': 'page' } as object) : null)}>
       <MaterialIcons
         name={iconName}
         size={ICON_SIZE}

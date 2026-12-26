@@ -147,6 +147,9 @@ const entries = (r: ReactTestRenderer) => {
 const labels = (r: ReactTestRenderer) => entries(r).map(n => n.props.accessibilityLabel);
 const selected = (r: ReactTestRenderer) =>
   entries(r).filter(n => n.props.accessibilityState?.selected).map(n => n.props.accessibilityLabel);
+/** The entries a web screen reader is told are the current page. */
+const current = (r: ReactTestRenderer) =>
+  entries(r).filter(n => r.root.findAll(m => m.props.accessibilityLabel === n.props.accessibilityLabel && m.props['aria-current'] === 'page').length > 0).map(n => n.props.accessibilityLabel);
 const press = (r: ReactTestRenderer, label: string) =>
   act(() => entries(r).find(n => n.props.accessibilityLabel === label)!.props.onPress());
 
@@ -203,6 +206,7 @@ check('the rail lists the four pages, opens each, and marks exactly one; its pic
     const r = rail(route);
     assert.deepEqual(labels(r).slice(0, 4), names);
     assert.deepEqual(selected(r), [names[marked]], address);
+    assert.deepEqual(current(r), [names[marked]], address);
   }
   const r = rail('index');
   went = [];
@@ -225,6 +229,7 @@ check('the side menu lists three pages with Profile in the block at its bottom',
     assert.deepEqual(labels(r), [...names, 'drawer.logout', block]);
     // As for a learner, the block itself is never marked.
     assert.deepEqual(selected(r), marked < 3 ? [names[marked]] : [], address);
+    assert.deepEqual(current(r), marked < 3 ? [names[marked]] : [], address);
   }
   const r = sidebar('index');
   went = [];
