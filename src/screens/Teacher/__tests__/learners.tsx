@@ -4,7 +4,7 @@
  * a long list and the empty one, in both designs.
  */
 import { act, answered, assert, h, look as visit, show, start, t, world } from './support/pageWorld';
-import { check, done, RN } from '../../../components/ui/__tests__/a11yHarness';
+import { check, done, RN, state } from '../../../components/ui/__tests__/a11yHarness';
 import type { TeacherOverviewLearner } from '../../../models/Teacher';
 import { showEverybody } from '../learners/showEverybody';
 import { answers, ASOF } from './support/answers';
@@ -322,6 +322,23 @@ check('a Khmer first name on an English page is set in Khmer type', () => {
   assert.equal(family('សុខា'), 'font-km');
   assert.equal(family('Anna'), 'font');
   page.close();
+});
+
+check('with the system\'s text at 1.5 times or more, a wide window has the phone\'s rows', () => {
+  const held = state.window;
+  for (const width of [768, 1280]) {
+    for (const [fontScale, oneLine] of [[1, true], [1.3, true], [1.5, false], [2, false]] as const) {
+      start();
+      world.wide = true;
+      state.window = { width, height: 800, fontScale };
+      overview(CLASS);
+      const page = show(Screen);
+      const { parent } = viewsOf(page, `${PREFIX}id-Anna`, 'teacher-learner-lessons');
+      assert.equal(flat(parent.props.style).flexWrap, oneLine ? undefined : 'wrap', `${width} at ${fontScale}`);
+      page.close();
+    }
+  }
+  state.window = held;
 });
 
 check('a row opens that learner', () => {

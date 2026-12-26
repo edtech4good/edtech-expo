@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ListRenderItemInfo, Platform, Text, View } from 'react-native';
+import {
+  FlatList,
+  ListRenderItemInfo,
+  Platform,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useTheme } from 'styled-components/native';
 
 import { VISUALLY_HIDDEN } from '@/components/ui/a11yHidden';
@@ -15,6 +22,7 @@ import { useDesign, useTeacherClass, useTeacherOverview } from '@/services';
 
 import ClassMessage from './learners/ClassMessage';
 import LearnerRow from './learners/LearnerRow';
+import { oneLineRows } from './learners/oneLineRows';
 import SayFound from './learners/SayFound';
 import { openLearner } from './learners/openLearner';
 import { onShowEverybody } from './learners/showEverybody';
@@ -64,6 +72,8 @@ export default function LearnersScreen() {
   const dispatch = useAppDispatch();
   const { isCorporate } = useDesign();
   const frame = usePageFrame();
+  const { fontScale } = useWindowDimensions();
+  const wideRows = oneLineRows(frame.wide, fontScale);
   const { text, theme: textTheme } = usePageText();
   const small = useSmallSize();
   const { answer: classList, classes, current, choose } = useTeacherClass();
@@ -115,7 +125,7 @@ export default function LearnersScreen() {
           <LearnerRow
             learner={item}
             showReason={sort === 'look'}
-            wide={frame.wide}
+            wide={wideRows}
             lessonsColumn={lessonsColumn}
             now={now}
             onOpen={openLearner}
@@ -123,7 +133,7 @@ export default function LearnersScreen() {
         </ListRowFrame>
       </View>
     ),
-    [count, sort, frame.wide, lessonsColumn, now],
+    [count, sort, wideRows, lessonsColumn, now],
   );
 
   const noClasses = classList.data?.classes.length === 0;
