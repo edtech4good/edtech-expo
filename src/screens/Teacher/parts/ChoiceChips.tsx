@@ -5,6 +5,21 @@ import { useDesign } from '@/services';
 
 import { useTextSize } from './sizes';
 
+function ChipLabel({
+  label,
+  language,
+  size,
+  color,
+}: {
+  label: string;
+  language?: string;
+  size: number;
+  color: string;
+}) {
+  const { text } = usePageText(language);
+  return <Text style={text('body', 'semi', size, color, 18)}>{label}</Text>;
+}
+
 /**
  * A row of choices of which one is always chosen (how to sort, which results
  * to show): radio buttons in a named group. The chosen one has a tint and a
@@ -19,12 +34,13 @@ export default function ChoiceChips<T extends string>({
 }: {
   /** The group's spoken name ("Sort by"). */
   label: string;
-  options: ReadonlyArray<{ id: T; label: string }>;
+  /** `labelLanguage`: the language of a label that is content (a quiz's name). */
+  options: ReadonlyArray<{ id: T; label: string; labelLanguage?: string }>;
   value: T;
   onChange: (id: T) => void;
   testID?: string;
 }) {
-  const { text, theme } = usePageText();
+  const { theme } = usePageText();
   const { isCorporate } = useDesign();
   const size = useTextSize(13);
   return (
@@ -74,7 +90,12 @@ export default function ChoiceChips<T extends string>({
                   : theme.colors.primaryLight
                 : theme.colors.surface,
             }}>
-            <Text style={text('body', 'semi', size, color, 18)}>{option.label}</Text>
+            <ChipLabel
+              label={option.label}
+              language={option.labelLanguage}
+              size={size}
+              color={color}
+            />
           </Pressable>
         );
       })}
