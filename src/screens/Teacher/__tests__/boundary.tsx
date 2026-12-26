@@ -48,6 +48,20 @@ stand['@/screens'] = {
   QuizScoresScreen: real('../../../screens/Teacher/QuizScoresScreen'),
 };
 
+/** The message of a page that cannot be shown, which a test can make fail. */
+const message = { fails: false, tries: 0 };
+const RealMessage = real('../ContentUnavailable');
+stand['@/components/ui/ContentUnavailable'] = {
+  __esModule: true,
+  default: (props: any) => {
+    if (message.fails) {
+      message.tries += 1;
+      throw new Error('the message cannot be drawn');
+    }
+    return h(RealMessage, props);
+  },
+};
+
 // The search field's glass is drawn with it.
 stand['react-native-svg'] = {
   __esModule: true,
@@ -544,6 +558,36 @@ main(async () => {
       { pathname: '/teacher/learners/[studentid]', params: { studentid: 'st1' } },
     ]);
   });
+
+  for (const page of [byName('Learners'), byName('a learner')]) {
+    await one(`${page.name}: a message that cannot be drawn takes nothing else away, and coming back tries again`, async () => {
+      start(page);
+      badly(page.path, page.bad());
+      message.fails = true;
+      message.tries = 0;
+      try {
+        const p = await draw([page]);
+        for (let i = 0; i < 3; i += 1) await p.rerender();
+        assert.ok(p.has('sign-out'), 'what is outside the page stays');
+        assert.ok(!p.has(unavailable));
+        assert.ok(message.tries > 0 && message.tries <= 4, `${message.tries} tries`);
+        const [tries, asked] = [message.tries, server.requests.length];
+        await p.rerender();
+        assert.deepEqual([message.tries, server.requests.length], [tries, asked]);
+
+        message.fails = false;
+        serveAll();
+        looked = false;
+        await p.rerender();
+        looked = true;
+        await p.rerender();
+        assert.ok(p.texts().join('|').includes(page.says));
+        act(() => p.r.unmount());
+      } finally {
+        message.fails = false;
+      }
+    });
+  }
 
   await one('only the teacher’s pages that show answers have the boundary', async () => {
     const root = path.join(__dirname, '../../../../app');
