@@ -38,8 +38,10 @@ export interface TeacherAnswer<T> {
   /** Something is shown, and it is being asked for again. */
   refreshing: boolean;
   /**
-   * `data` is from before and not confirmed since: the last request failed, or
-   * it was read from the device and no answer has arrived yet.
+   * `data` is from before and it is worth saying so: the last request failed,
+   * or it was read from the device and the device has no connection. Not while
+   * it is being asked for with a connection: an answer may be a moment away, and
+   * the page says how old it is at its foot.
    */
   stale: boolean;
   /**
@@ -65,8 +67,7 @@ const env: TeacherFetchEnv = {
 
 /**
  * One teacher page's answer, kept under `key` (redux/slices/TeacherPagesSlice,
- * `teacherKeys`). What is kept shows at once; what was read from the device at
- * start-up is `stale` until it has been answered. It is asked for again when the
+ * `teacherKeys`). What is kept shows at once. It is asked for again when the
  * page is looked at again (it gets focus, or has it while the app or the
  * browser tab comes back to the front) and the answer is older than
  * TEACHER_FRESH_MS (or the last request failed, or it has not been answered
@@ -148,7 +149,7 @@ export default function useTeacherPage<T extends { asof: string }>(
     now,
     loading: !!key && !data && !unavailable,
     refreshing: !!data && status.asking,
-    stale: !!data && (!!status.failure || !!entry?.restored),
+    stale: !!data && (!!status.failure || (isOffline && !!entry?.restored)),
     unavailable,
     gone: !data && status.gone,
     refresh,

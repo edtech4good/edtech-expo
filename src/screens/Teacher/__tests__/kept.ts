@@ -22,6 +22,7 @@ import {
   signIn,
   signOut,
   store,
+  world,
   writes,
   written,
   api,
@@ -394,33 +395,67 @@ main(async () => {
     server.requests = [];
   }
 
-  await check('what was kept is there at the first draw, stale until answered, and asked for however new', async () => {
+  await check('what was kept is there at the first draw and asked for however new, with nothing to note while it may be answered', async () => {
     await restarted(NOW, NOW + 1000);
     server.hold = true;
     const page = mount(useOverview);
     assert.equal(page.seen[0].data.class.standardid, 's1');
-    assert.equal(page.seen[0].stale, true);
     await settle();
     assert.equal(server.requests.length, 1, 'asked although it is a second old');
-    assert.equal(page.now.stale, true);
     assert.equal(page.now.refreshing, true);
     await release();
-    assert.equal(page.now.stale, false);
     assert.equal(entry('overview/s1').restored, undefined);
+    assert.ok(page.seen.every(answer => answer.stale === false), 'no note in any frame');
   });
 
-  await check('without a connection it stays, stale, and Retry brings the new one', async () => {
+  await check('started without a connection it is noted from the first draw, and Retry brings the new one', async () => {
     await restarted(NOW, NOW + 3 * DAY);
+    world.offline = true;
     serve(PATH, { network: true });
     const page = mount(useOverview);
+    assert.equal(page.seen[0].stale, true);
     await settle();
     assert.equal(page.now.data.class.standardid, 's1');
     assert.equal(page.now.stale, true);
     assert.equal(page.now.unavailable, null);
     assert.equal(page.now.data.asof, ASOF);
+    world.offline = false;
     serve(PATH, ok(answers.overview('s1')));
     const { act } = require('./support/teacherWorld');
     await act(() => page.now.refresh());
+    assert.equal(page.now.stale, false);
+  });
+
+  await check('a connection that is there but does not answer: noted after the failure', async () => {
+    await restarted(NOW, NOW + 3 * DAY);
+    serve(PATH, { network: true });
+    server.hold = true;
+    const page = mount(useOverview);
+    await settle();
+    assert.equal(page.now.stale, false);
+    await release();
+    assert.equal(page.now.stale, true);
+    assert.equal(page.now.data.class.standardid, 's1');
+  });
+
+  await check('the connection lost while it is asked for: noted then', async () => {
+    await restarted(NOW, NOW + 1000);
+    server.hold = true;
+    const page = mount(useOverview);
+    await settle();
+    assert.equal(page.now.stale, false);
+    world.offline = true;
+    page.rerender();
+    assert.equal(page.now.stale, true);
+  });
+
+  await check('the connection lost after an answer: nothing to note', async () => {
+    await restarted(NOW, NOW + 1000);
+    const page = mount(useOverview);
+    await settle();
+    world.offline = true;
+    page.rerender();
+    assert.equal(page.now.data.class.standardid, 's1');
     assert.equal(page.now.stale, false);
   });
 
