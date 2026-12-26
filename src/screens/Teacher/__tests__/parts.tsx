@@ -800,6 +800,28 @@ check('a text of the quiz pages asks Khmer room for as many lines as it may have
   assert.equal(parseFloat(style.paddingBottom), room.paddingBottom);
 });
 
+check('while a number is not there, its words are not drawn, whatever the colours', () => {
+  for (const look of ['kids', 'corporate'] as const) {
+    design(look);
+    const r = render(h(P.StatCard, { value: '24', label: 'learners', testID: 'stat', placeholder: true }));
+    const words = r.root.findAll(n => n.type === RN.Text);
+    assert.deepEqual(words.map(n => textsOf(n).join('')), ['24', 'learners']);
+    for (const text of words) {
+      const style = Object.assign({}, ...[text.props.style].flat(9).filter(Boolean));
+      assert.equal(style.opacity, 0);
+      assert.notEqual(style.color, 'transparent');
+      assert.equal(style.backgroundColor, undefined, 'the block is not the text, or it would go too');
+      // The block around the words, grey in its own right.
+      let block = text.parent!;
+      while (block.type !== RN.View) block = block.parent!;
+      const around = Object.assign({}, ...[block.props.style].flat(9).filter(Boolean));
+      assert.ok(around.backgroundColor, 'a grey block');
+      assert.equal(around.alignSelf, 'flex-start');
+      assert.equal(around.opacity, undefined);
+    }
+  }
+});
+
 check('the card and the bar height follow the design', () => {
   const heights: number[] = [];
   const Bar = () => {

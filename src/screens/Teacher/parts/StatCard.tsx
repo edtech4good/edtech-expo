@@ -8,6 +8,8 @@ import usePageText from '@/components/ui/usePageText';
 import { useSmallSize } from './sizes';
 import Spoken from './Spoken';
 
+const UNDRAWN = { opacity: 0 } as const;
+
 /** A number with what it counts, read as one sentence. */
 export default function StatCard({
   value,
@@ -34,8 +36,9 @@ export default function StatCard({
   const valueType = text('display', 'bold', 26, theme.colors.onBackground, 30);
   const labelType = text('body', 'normal', small, theme.colors.onSurfaceVariant, 18);
   if (placeholder) {
+    // The words give each block its size. They are not drawn at all: a browser
+    // that replaces the page's colours would show a transparent one.
     const grey = (backgroundColor: string) => ({
-      color: 'transparent',
       backgroundColor,
       borderRadius: 6,
       alignSelf: 'flex-start' as const,
@@ -43,8 +46,12 @@ export default function StatCard({
     return (
       <PageCard padding={12} style={[{ flexGrow: 1 }, style]}>
         <View testID={testID} {...HIDE_FROM_SCREEN_READERS}>
-          <Text style={[valueType, grey(theme.colors.divider)]}>{value}</Text>
-          <Text style={[labelType, grey(theme.colors.surfaceVariant)]}>{label}</Text>
+          <View style={grey(theme.colors.divider)}>
+            <Text style={[valueType, UNDRAWN]}>{value}</Text>
+          </View>
+          <View style={grey(theme.colors.surfaceVariant)}>
+            <Text style={[labelType, UNDRAWN]}>{label}</Text>
+          </View>
         </View>
       </PageCard>
     );
