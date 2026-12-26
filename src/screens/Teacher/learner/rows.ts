@@ -188,14 +188,16 @@ export function certificateRows(
   t: Translate,
   language: string,
 ): EarnedRow[] {
-  return certificates.map(certificate => {
+  return certificates.flatMap(certificate => {
+    // A newer server can send a certificate for something this app has no word for.
+    if (!Object.prototype.hasOwnProperty.call(SCOPE, certificate.scope)) return [];
     const { field, word } = SCOPE[certificate.scope];
     // The answer's name is `name`; its translations are under the content's column.
     const name = contentName({ ...certificate, [field]: certificate.name }, field, language);
     const date = formatAwardDay(certificate.issuedat, language);
     return {
       key: `${certificate.scope}/${certificate.scopeid}`,
-      name: name.text ? name : { text: t('awards.module') },
+      name: name.text ? name : { text: t(word) },
       detail: t(date ? 'certificates.issuedLine' : 'certificates.issuedNoDate', {
         scope: t(word),
         date,

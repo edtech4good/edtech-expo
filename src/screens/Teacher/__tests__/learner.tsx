@@ -436,6 +436,19 @@ async function main() {
     ]);
   });
 
+  await check('a certificate without a name says what it is about; an unknown kind is left out', () => {
+    const nameless = (scope: 'level' | 'grade' | 'curriculum') => certificate(scope, '', {});
+    const unknown = { ...certificate('level', 'Other', {}), scope: 'badge', scopeid: 'x' } as any;
+    open(learner({ certificates: [nameless('level'), unknown, nameless('grade'), nameless('curriculum')] }));
+    assert.deepEqual(sentences('teacher-earned-row'), [
+      'Module, Module · Issued 20 Dec 2026',
+      'Grade, Grade · Issued 20 Dec 2026',
+      'Programme, Programme · Issued 20 Dec 2026',
+    ]);
+    open(learner({ certificates: [unknown] }));
+    assert.ok(!shows('Certificates'), 'nothing left, so no heading');
+  });
+
   await check('Khmer: the certificates take their translated names and Khmer type', () => {
     state.language = 'km';
     open(learner({ awards, certificates }));
