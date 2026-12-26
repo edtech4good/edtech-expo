@@ -528,26 +528,30 @@ for (const look of ['kids', 'corporate'] as const) {
     assert.notEqual(THEME.colors.primary, look === 'corporate' ? '' : THEME.colors.selectionText);
   });
 
-  check(`${look}: a page of two answers names the time of the kept one, the older of two`, () => {
+  check(`${look}: My class notes either kept answer, with the older time; Scores only its module's`, () => {
     const made = (day: number, stale: boolean) =>
       answer({ data: { asof: `2026-12-${day}T09:00:00.000Z` }, stale });
-    // `page` says which of the two the page stands on: My class the overview,
-    // Scores the module.
-    const note = (overview: object, module: object, page = overview) => {
-      const Both = () => h(P.SavedNote, { answer: useWithModule(page, overview, module) });
-      return all(render(h(Both))).find(t => t.startsWith('teacher.saved{')) ?? '';
+    // The day the note names, or ''. My class stands on the overview and draws
+    // the module's table too; Scores stands on the module.
+    const note = (screen: 'My class' | 'Scores', overview: object, module: object) => {
+      const Both = () =>
+        h(P.SavedNote, {
+          answer: useWithModule(screen === 'Scores' ? module : overview, overview, module),
+        });
+      const said = all(render(h(Both))).find(t => t.startsWith('teacher.saved{')) ?? '';
+      return /"date":"(\d+) /.exec(said)?.[1] ?? '';
     };
-    assert.equal(note(made(24, false), made(22, false)), '');
-    assert.match(note(made(24, false), made(22, true)), /"date":"22 /);
-    assert.match(note(made(21, true), made(22, false)), /"date":"21 /);
-    assert.match(note(made(23, true), made(19, true)), /"date":"19 /);
-    assert.match(note(made(18, true), made(20, true)), /"date":"18 /);
-    const lessons = made(24, false);
-    assert.match(note(made(22, true), lessons, lessons), /"date":"22 /);
-    const old = made(17, true);
-    assert.match(note(made(23, true), old, old), /"date":"17 /);
-    const newer = made(23, true);
-    assert.match(note(made(16, true), newer, newer), /"date":"16 /);
+    const cases: Array<[string, ReturnType<typeof answer>, ReturnType<typeof answer>, string, string]> = [
+      ['neither kept', made(24, false), made(22, false), '', ''],
+      ['the module kept', made(24, false), made(22, true), '22', '22'],
+      ['the overview kept', made(21, true), made(22, false), '21', ''],
+      ['both, the module older', made(23, true), made(19, true), '19', '19'],
+      ['both, the overview older', made(18, true), made(20, true), '18', '20'],
+    ];
+    for (const [what, overview, module, myClass, scores] of cases) {
+      assert.equal(note('My class', overview, module), myClass, `My class, ${what}`);
+      assert.equal(note('Scores', overview, module), scores, `Scores, ${what}`);
+    }
   });
 
   check(`${look}: cannot be shown: Retry, and Back on a detail page; what is above stays`, () => {
