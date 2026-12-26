@@ -124,7 +124,7 @@ export function ListRow({
           <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: textBasis, minWidth: 0 }}>
             {children}
           </View>
-          <View style={{ marginLeft: 'auto' }}>{trailing}</View>
+          <View style={{ marginLeft: 'auto', maxWidth: '100%' }}>{trailing}</View>
         </View>
       ) : (
         <View style={{ flex: 1, minWidth: 0 }}>{children}</View>

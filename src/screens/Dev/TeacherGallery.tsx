@@ -150,9 +150,16 @@ function Result({ name, tries, best, state }: { name: string; tries: number; bes
       spoken={cardLabel(name, sub, percent, t(RESULT_KEYS[state]))}
       leading={<LearnerAvatar learner={{ studentid: name, firstname: name, username: name }} />}
       trailing={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            columnGap: 12,
+          }}>
           <Text style={text('body', 'bold', 15, theme.colors.onBackground, 21)}>{percent}</Text>
-          <View style={{ minWidth: 86 }}>
+          <View style={{ minWidth: 86, maxWidth: '100%' }}>
             <ResultTag state={state} />
           </View>
         </View>
