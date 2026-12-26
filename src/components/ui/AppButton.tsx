@@ -37,6 +37,8 @@ export interface AppButtonProps {
   /** Leading icon, hidden while loading. */
   icon?: ReactNode;
   fullWidth?: boolean;
+  /** A long label takes a second line in any language. */
+  wrap?: boolean;
   accessibilityLabel?: string;
   testID?: string;
 }
@@ -119,6 +121,7 @@ export default function AppButton({
   loadingLabel,
   icon,
   fullWidth = false,
+  wrap = false,
   accessibilityLabel,
   testID,
 }: AppButtonProps) {
@@ -272,8 +275,17 @@ export default function AppButton({
           // especially) — allow a second line to wrap instead of
           // truncating now that the button has a min-height to grow into.
           // English keeps its single-line look.
-          numberOfLines={isKhmer ? 2 : 1}
-          style={isKhmer ? khmerRoom(fontSize, lineHeight, 2) : undefined}>
+          numberOfLines={isKhmer || wrap ? 2 : 1}
+          style={
+            wrap
+              ? [
+                  isKhmer ? khmerRoom(fontSize, lineHeight, 2) : undefined,
+                  { flexShrink: 1, textAlign: 'center', marginVertical: 6 },
+                ]
+              : isKhmer
+                ? khmerRoom(fontSize, lineHeight, 2)
+                : undefined
+          }>
           {loading ? loadingLabel : label}
         </Label>
       )}

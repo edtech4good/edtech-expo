@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
-import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import PageCard from '@/components/ui/PageCard';
 import usePageText from '@/components/ui/usePageText';
 import type {
@@ -104,7 +103,13 @@ function LearnerRow({
 }
 
 /** `missed` empty: everybody who tried got every question right. */
-function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
+function HardestQuestions({
+  missed,
+  onOpen,
+}: {
+  missed: TeacherQuestionStanding[];
+  onOpen: (questionid: string) => void;
+}) {
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const small = useSmallSize();
@@ -137,12 +142,14 @@ function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
               tried: item.tried,
             });
             const words = questionWords(item.question, language);
-            const spoken = cardLabel(number, words?.spoken, right);
-            const row = (
+            return (
               <ListRow
                 key={item.question.questionid}
                 testID={`quiz-question-${item.number}`}
-                spoken={spoken}>
+                rowRef={index === QUESTIONS_AT_FIRST ? firstNew : undefined}
+                spoken={cardLabel(number, words?.spoken, right)}
+                hint={t('teacher.preview.openQuestion')}
+                onPress={() => onOpen(item.question.questionid)}>
                 <View
                   style={{
                     flexDirection: 'row',
@@ -163,31 +170,6 @@ function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
                   </Words>
                 )}
               </ListRow>
-            );
-            if (index !== QUESTIONS_AT_FIRST) return row;
-            // A row is no button: something around it takes the focus.
-            const own = {
-              key: item.question.questionid,
-              ref: firstNew,
-              testID: 'quiz-questions-first-new',
-            };
-            if (Platform.OS === 'web') {
-              // With what react-native's types do not know of a browser.
-              return (
-                <View
-                  {...own}
-                  key={own.key}
-                  {...({ tabIndex: -1, style: { outlineOffset: -2 } } as object)}>
-                  {row}
-                </View>
-              );
-            }
-            // A phone: this is the one element a screen reader meets, not the
-            // row's own sentence again.
-            return (
-              <View {...own} key={own.key} accessible accessibilityLabel={spoken}>
-                <View {...HIDE_FROM_SCREEN_READERS}>{row}</View>
-              </View>
             );
           })}
         </ListCard>
@@ -214,6 +196,8 @@ function ChosenQuiz({
   filter,
   onFilter,
   onLearner,
+  preview,
+  onQuestion,
 }: {
   quiz: TeacherQuizStanding;
   answer: TeacherQuizAnswer;
@@ -222,6 +206,8 @@ function ChosenQuiz({
   filter: ResultFilter;
   onFilter: (filter: ResultFilter) => void;
   onLearner: (studentid: string) => void;
+  preview: React.ReactNode;
+  onQuestion: OpenQuestion;
 }) {
   const { t } = useTranslation();
   const small = useSmallSize();
@@ -254,6 +240,7 @@ function ChosenQuiz({
           {line}
         </Words>
       </View>
+      {preview}
       {chips}
       <ChoiceChips
         testID="quiz-filter"
@@ -294,7 +281,13 @@ function ChosenQuiz({
         {!!missed && (
           <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
             {/* Another quiz's questions are five again. */}
-            <HardestQuestions key={quizId(quiz)} missed={missed} />
+            <HardestQuestions
+              key={quizId(quiz)}
+              missed={missed}
+              onOpen={questionid =>
+                onQuestion(quiz, questionid, contentName(quiz, 'lessonquizname').text)
+              }
+            />
           </View>
         )}
       </View>
@@ -304,15 +297,26 @@ function ChosenQuiz({
 
 const quizId = (quiz: TeacherQuizStanding) => quiz.lessonquizid ?? 'module';
 
+type OpenQuestion = (
+  quiz: TeacherQuizStanding,
+  questionid: string,
+  quizName: string,
+) => void;
+
 /** A lesson's quizzes, or a module's own quiz: who passed and what went wrong. */
 export default function QuizView({
   answer,
   wide,
   onLearner,
+  onPreview,
+  onQuestion,
 }: {
   answer: TeacherQuizAnswer;
   wide: boolean;
   onLearner: (studentid: string) => void;
+  /** Opens the lesson, or the module's quiz, as learners see it. */
+  onPreview: () => void;
+  onQuestion: OpenQuestion;
 }) {
   const { t } = useTranslation();
   const contentName = useContentName();
@@ -320,6 +324,17 @@ export default function QuizView({
   // The filter is one quiz's: another quiz starts at "All".
   const [filtered, setFiltered] = useState<{ quiz: string; filter: ResultFilter }>();
   const quiz = answer.quizzes.find(q => quizId(q) === chosen) ?? answer.quizzes[0];
+
+  const preview = (
+    <AppButton
+      testID="quiz-preview"
+      variant="secondary"
+      label={t(answer.lesson ? 'teacher.preview.openLesson' : 'teacher.preview.openQuiz')}
+      onPress={onPreview}
+      fullWidth={!wide}
+      wrap
+    />
+  );
 
   // A lesson reached by its address can have no quiz.
   if (!quiz) {
@@ -332,6 +347,7 @@ export default function QuizView({
         <Words size={15} line={21} color="soft">
           {t('teacher.scores.noQuiz')}
         </Words>
+        {preview}
       </View>
     );
   }
@@ -345,6 +361,8 @@ export default function QuizView({
       answer={answer}
       wide={wide}
       onLearner={onLearner}
+      preview={preview}
+      onQuestion={onQuestion}
       chips={
         answer.quizzes.length > 1 && (
           <ChoiceChips
