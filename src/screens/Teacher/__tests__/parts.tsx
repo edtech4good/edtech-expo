@@ -280,6 +280,9 @@ for (const look of ['kids', 'corporate'] as const) {
         h(RN.Text, { key: 'a' }, 'a'),
         false,
         h(RN.Text, { key: 'b' }, 'b'),
+        // What `{count && …}` leaves behind when there is nothing to show.
+        0,
+        '',
         h(RN.Text, { key: 'c' }, 'c'),
       ),
     );
