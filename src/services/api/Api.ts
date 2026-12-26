@@ -27,6 +27,14 @@ import {
   UnitResponse,
   VideoProgressPayload,
 } from '@/models';
+import type {
+  TeacherClassesAnswer,
+  TeacherLearnerAnswer,
+  TeacherModuleAnswer,
+  TeacherOverviewAnswer,
+  TeacherQuizAnswer,
+  TeacherResponse,
+} from '@/models';
 import apisauce, {
   ApiResponse,
   ApisauceInstance,
@@ -423,6 +431,54 @@ export default class Api {
   > {
     return this.apiSauceInstance.get<CertificatesOverviewResponse>(
       'student/certificates/overview',
+    );
+  }
+
+  // The teacher's pages. Small answers that a teacher is waiting on, with at
+  // best a kept copy on screen, so they give up as soon as the lists do. The
+  // content-translations header is a default header of this client, so their
+  // names come and are stamped as for the learner's lists.
+  private fetchTeacher<T>(
+    path: string,
+  ): Promise<ApiResponse<TeacherResponse<T>, TeacherResponse<T>>> {
+    return this.apiSauceInstance.get<TeacherResponse<T>>(
+      path,
+      {},
+      { timeout: this.LIST_REQUEST_TIMEOUT_LENGTH },
+    );
+  }
+
+  async fetchTeacherClasses() {
+    return this.fetchTeacher<TeacherClassesAnswer>('teacher/classes');
+  }
+
+  async fetchTeacherOverview(standardid: string) {
+    return this.fetchTeacher<TeacherOverviewAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/overview`,
+    );
+  }
+
+  async fetchTeacherLearner(studentid: string) {
+    return this.fetchTeacher<TeacherLearnerAnswer>(
+      `teacher/learners/${encodeURIComponent(studentid)}`,
+    );
+  }
+
+  async fetchTeacherModule(standardid: string, levelid: string) {
+    return this.fetchTeacher<TeacherModuleAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/modules/${encodeURIComponent(levelid)}`,
+    );
+  }
+
+  async fetchTeacherLesson(standardid: string, lessonid: string) {
+    return this.fetchTeacher<TeacherQuizAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/lessons/${encodeURIComponent(lessonid)}`,
+    );
+  }
+
+  async fetchTeacherModuleQuiz(standardid: string, levelid: string) {
+    return this.fetchTeacher<TeacherQuizAnswer>(
+      `teacher/classes/${encodeURIComponent(standardid)}/modules/${encodeURIComponent(levelid)}/quiz`,
     );
   }
 

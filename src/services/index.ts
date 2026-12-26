@@ -46,3 +46,6 @@ export { default as useAwardsOverview } from './hooks/useAwardsOverview';
 export * from './awards';
 export { default as useCertificatesOverview } from './hooks/useCertificatesOverview';
 export * from './certificates';
+export { default as useTeacherPage, type TeacherAnswer } from './hooks/useTeacherPage';
+export * from './hooks/useTeacher';
+export { TEACHER_FRESH_MS } from './teacherFlow';

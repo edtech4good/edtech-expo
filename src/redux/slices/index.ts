@@ -18,3 +18,5 @@ export * from './ProgressSlice';
 export * from './AwardsSlice';
 export * from './AwardSheetSlice';
 export * from './CertificatesSlice';
+export * from './TeacherPagesSlice';
+export * from './TeacherChoiceSlice';

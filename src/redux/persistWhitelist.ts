@@ -9,6 +9,7 @@ import { librarySlice } from './slices/LibrarySlice';
 import { progressSlice } from './slices/ProgressSlice';
 import { awardsSlice } from './slices/AwardsSlice';
 import { certificatesSlice } from './slices/CertificatesSlice';
+import { teacherChoiceSlice } from './slices/TeacherChoiceSlice';
 
 /**
  * The slices redux-persist writes to disk (Store.ts persistConfig). Kept in
@@ -30,4 +31,6 @@ export const persistWhitelist: string[] = [
   progressSlice.name,
   awardsSlice.name,
   certificatesSlice.name,
+  // Ids only. The answers (teacherPages) are deliberately not here.
+  teacherChoiceSlice.name,
 ];
