@@ -155,6 +155,8 @@ export type TeacherLearnerModule = TeacherLevelName & {
 export interface TeacherLearnerQuiz {
   level: TeacherLevelName;
   lesson: TeacherLessonName | null;
+  /** The quiz; null: the module's own quiz. An older server sends none. */
+  lessonquiz?: (TeacherTranslated & { lessonquizid: string; lessonquizname: string | null }) | null;
   tries: number;
   best: number;
   passed: boolean;

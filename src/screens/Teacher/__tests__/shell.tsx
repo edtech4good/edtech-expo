@@ -333,6 +333,34 @@ const TEACHER_LAYOUT = '../../../../app/(app)/teacher/_layout';
 const headers = (l: ReturnType<typeof layout>) =>
   l.screens.map(s => [s.name, s.options?.headerShown, s.options?.href]);
 
+check("a held Enter is watched over while a teacher's pages are open, not a learner's", () => {
+  const listeners = new Set<unknown>();
+  const held = (globalThis as any).document;
+  (globalThis as any).document = {
+    addEventListener: (type: string, fn: unknown) => type === 'keydown' && listeners.add(fn),
+    removeEventListener: (_type: string, fn: unknown) => listeners.delete(fn),
+  };
+  try {
+    state.isCorporate = true;
+    state.language = 'en';
+    for (const [who, at, file, expected] of [
+      [LEARNER, '/home', LEARNER_LAYOUT, 0],
+      [TEACHER, '/teacher', TEACHER_LAYOUT, 1],
+    ] as const) {
+      profile = who;
+      path = at;
+      for (const as of ['tabs', 'sidebar'] as const) {
+        const { r } = layout(file, as);
+        assert.equal(listeners.size, expected, `${file} ${as}`);
+        act(() => r.unmount());
+        assert.equal(listeners.size, 0);
+      }
+    }
+  } finally {
+    (globalThis as any).document = held;
+  }
+});
+
 check("the learner's layout options are what they were", () => {
   profile = LEARNER;
   state.isCorporate = true;
@@ -1086,6 +1114,24 @@ check('each address draws its page inside the offline frame', () => {
     },
   );
   profile = TEACHER;
+  // The pages' data: nothing has been answered yet.
+  const loading = { now: new Date(0), loading: true, stale: false, unavailable: null, refresh: async () => undefined };
+  Object.assign(services, {
+    useTeacherClass: () => ({ answer: loading, classes: [], choose: () => undefined }),
+    useTeacherOverview: () => loading,
+    useTeacherLearner: () => loading,
+    useTeacherModule: () => loading,
+    useTeacherModuleChoice: () => ({ choose: () => undefined }),
+    useTeacherQuiz: () => loading,
+  });
+  extra['@/redux/slices'] = {
+    ...(extra['@/redux/slices'] as object),
+    getTeacherChoice: () => ({ sort: 'name' }),
+    TeacherChoiceActions: {},
+    getTeacherEntry: () => () => undefined,
+    teacherKeys: { classes: 'classes', overview: (id: string) => id },
+  };
+  extra['expo-router'] = { ...(extra['expo-router'] as object), useLocalSearchParams: () => ({ studentid: 'abc' }) };
   for (const [file, testID] of [
     ['index', 'teacher-my-class'],
     ['learners/index', 'teacher-learners'],

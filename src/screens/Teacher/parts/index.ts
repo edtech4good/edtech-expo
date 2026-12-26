@@ -9,6 +9,7 @@ export { default as LearnerAvatar } from './LearnerAvatar';
 export { default as ListCard, ListRow, ListRowFrame, type ListRowProps } from './ListCard';
 export { default as ModuleChoice, type ModuleOption } from './ModuleChoice';
 export { default as PageHeading } from './PageHeading';
+export { default as PersonName } from './PersonName';
 export { default as ResultTag, RESULT_KEYS } from './ResultTag';
 export { useSmallSize, useTextSize } from './sizes';
 export { default as Spoken } from './Spoken';

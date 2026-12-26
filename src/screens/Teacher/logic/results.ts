@@ -43,3 +43,19 @@ export const percentText = (percent: number | null): string =>
 /** "6 of 12 lessons". */
 export const lessonsText = (done: number, total: number, t: Translate): string =>
   t('screen.myProgress.lessonsOfTotal', { done, total });
+
+/** How far a learner's row says they are. */
+export const rowLessonsText = (done: number, total: number, t: Translate): string =>
+  total > 0 ? lessonsText(done, total, t) : t('teacher.noLessons');
+
+/**
+ * Every such text of a list, a line each. A row lays them out unseen under its
+ * own, so that the column is as wide as the widest in every row.
+ */
+export const lessonsColumnText = (
+  learners: readonly { lessonsCompleted: number; lessonsTotal: number }[],
+  t: Translate,
+): string =>
+  Array.from(
+    new Set(learners.map(l => rowLessonsText(l.lessonsCompleted, l.lessonsTotal, t))),
+  ).join('\n');

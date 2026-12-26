@@ -59,7 +59,7 @@ export function SavedNote<T extends { asof: string }>({ answer }: { answer: Teac
   const { text, theme } = usePageText();
   const small = useSmallSize();
   const { isCorporate } = useDesign();
-  const asof = answer.data?.asof;
+  const asof = answer.keptAsof ?? answer.data?.asof;
   if (!answer.stale || asof === undefined) return null;
   return (
     <View

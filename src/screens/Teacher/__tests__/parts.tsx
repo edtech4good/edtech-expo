@@ -37,6 +37,7 @@ const usePageText = require('../../../components/ui/usePageText').default;
 const useBarHeight = require('../../../components/ui/useBarHeight').default;
 const PageCard = require('../../../components/ui/PageCard').default;
 const { AVATAR_TINTS } = require('../logic/people');
+const useWithModule = require('../useWithModule').default;
 
 function design(name: 'kids' | 'corporate') {
   Object.assign(THEME, name === 'kids' ? kidsTokens : corporateTokens);
@@ -173,12 +174,12 @@ for (const look of ['kids', 'corporate'] as const) {
     }
   });
 
-  check(`${look}: Space chooses a chip and a row of the list on the web, once, without scrolling`, () => {
+  check(`${look}: Space chooses a chip and a row of the list on the web when it comes up, without scrolling`, () => {
     const log: string[] = [];
-    const key = (testID: string) => given(r, p => p.testID === testID && !!p.onKeyDown).onKeyDown;
-    const space = (testID: string, extra: object = {}) => {
+    const send = (testID: string, handler: 'onKeyDown' | 'onKeyUp', key = ' ') => {
       let prevented = false;
-      act(() => key(testID)({ key: ' ', preventDefault: () => (prevented = true), ...extra }));
+      const on = given(r, p => p.testID === testID && !!p.onKeyDown)[handler];
+      act(() => on({ key, preventDefault: () => (prevented = true) }));
       return prevented;
     };
     state.os = 'web';
@@ -191,19 +192,24 @@ for (const look of ['kids', 'corporate'] as const) {
         testID: 'sort',
       }),
     );
-    assert.equal(space('sort-look'), true, 'the page stays where it is');
+    // Held down: the key repeats, and nothing is chosen yet.
+    for (let i = 0; i < 3; i += 1) {
+      assert.equal(send('sort-look', 'onKeyDown'), true, 'the page stays where it is');
+    }
+    assert.deepEqual(log, []);
+    send('sort-look', 'onKeyUp');
     assert.deepEqual(log, ['look']);
-    assert.equal(space('sort-look', { repeat: true }), true);
-    assert.deepEqual(log, ['look'], 'holding the key chooses once');
-    let prevented = false;
-    act(() => key('sort-look')({ key: 'Tab', preventDefault: () => (prevented = true) }));
-    assert.equal(prevented, false, 'other keys are left alone');
+    assert.equal(send('sort-look', 'onKeyDown', 'Tab'), false, 'other keys are left alone');
+    send('sort-look', 'onKeyUp', 'Tab');
     assert.deepEqual(log, ['look']);
 
     const chosen: string[] = [];
     r = render(h(ClassHarness, { log: chosen }));
     press(r, 'class-choice');
-    space('class-choice-dialog-option-s2');
+    send('class-choice-dialog-option-s2', 'onKeyDown');
+    assert.deepEqual(chosen, [], 'the list stays open while the key is down');
+    assert.equal(dialogOpen(r), true);
+    send('class-choice-dialog-option-s2', 'onKeyUp');
     assert.deepEqual(chosen, ['s2']);
     assert.equal(dialogOpen(r), false);
 
@@ -213,6 +219,7 @@ for (const look of ['kids', 'corporate'] as const) {
     // The row as it was written: nothing given for a key.
     const row = given(r, p => p.testID === 'class-choice-dialog-option-s2' && p.accessibilityRole === 'radio');
     assert.equal(row.onKeyDown, undefined);
+    assert.equal(row.onKeyUp, undefined);
     state.os = 'web';
   });
 
@@ -447,6 +454,33 @@ for (const look of ['kids', 'corporate'] as const) {
   });
 }
 
+check('the module as a heading: a heading with a button of 48, an arrow, Khmer type for a Khmer name', () => {
+  design('kids');
+  state.language = 'en';
+  const module = (levelid: string, levelname: string) => ({
+    levelid,
+    levelname,
+    levelorder: 1,
+    contentlanguage: 'en',
+    grade: { gradeid: '1', gradename: 'Grade 1' },
+    curriculum: { curriculumid: 'c', curriculumname: 'Numbers' },
+  });
+  const modules = [module('a', 'បូក'), module('b', 'Taking away')];
+  const r = render(
+    h(P.ModuleChoice, { variant: 'heading', modules, current: modules[0], onChoose: () => 0 }),
+  );
+  const button = () => hosts(r, p => p['data-testid'] === 'module-choice')[0];
+  const heading = byRole(r, 'heading')[0];
+  assert.ok(heading.findAll(n => n === button()).length, 'the button is in the heading');
+  assert.equal(button().props['aria-expanded'], false);
+  assert.equal(styleOf(button()).minHeight, '48px');
+  assert.equal(button().findAll(n => n.props.name === 'keyboard-arrow-down').length > 0, true);
+  const name = button().findAll(n => typeof n.type === 'string' && n.children[0] === 'បូក')[0];
+  assert.equal(styleOf(name).fontFamily, 'font-bold-display-km');
+  press(r, 'module-choice');
+  assert.equal(button().props['aria-expanded'], true);
+});
+
 // ---- the page ------------------------------------------------------------------
 
 const answer = (extraAnswer: object = {}) => ({
@@ -491,7 +525,7 @@ for (const look of ['kids', 'corporate'] as const) {
   });
 
   check(`${look}: an answer shows the page, its age and a refresh button`, () => {
-    const r = page({ data, savedAt: 0 });
+    const r = page({ data });
     assert.ok(shows(r, 'the page') && shows(r, 'above it all'));
     assert.ok(all(r).some(t => t.startsWith('teacher.asOfToday')));
     const refresh = button(r, 'teacher-refresh')[0];
@@ -505,10 +539,12 @@ for (const look of ['kids', 'corporate'] as const) {
   check(`${look}: a stale answer stays, with when it was saved and Retry`, () => {
     // The note says when the answer was made, not when this device got it.
     const old = { ...data, asof: '2026-12-20T09:00:00.000Z' };
-    const r = page({ data: old, savedAt: Date.parse('2026-12-23T09:00:00Z'), stale: true });
+    const r = page({ data: old, stale: true });
     assert.ok(shows(r, 'the page'));
-    // The page's "now" is 26 December 2026: the year goes without saying.
-    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 [^0-9]+, /.test(t)));
+    // The page's "now" is 26 December 2026: the year goes without saying. The
+    // day is the one on the device's own calendar.
+    const saidDate = new RegExp(`"date":"${new Date(old.asof).getDate()} [^0-9]+, `);
+    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && saidDate.test(t)));
     refreshes = 0;
     press(r, 'teacher-saved-retry');
     assert.equal(refreshes, 1);
@@ -519,6 +555,34 @@ for (const look of ['kids', 'corporate'] as const) {
     const rgb = wanted.slice(1).match(/../g)!.map((x: string) => parseInt(x, 16));
     assert.equal(styleOf(words).color, `rgba(${rgb.join(',')},1.00)`);
     assert.notEqual(THEME.colors.primary, look === 'corporate' ? '' : THEME.colors.selectionText);
+  });
+
+  check(`${look}: My class notes either kept answer, with the older time; Scores only its module's`, () => {
+    const made = (day: number, stale: boolean) =>
+      answer({ data: { asof: `2026-12-${day}T09:00:00.000Z` }, stale });
+    // The day the note names, or ''. My class stands on the overview and draws
+    // the module's table too; Scores stands on the module.
+    const note = (screen: 'My class' | 'Scores', overview: object, module: object) => {
+      const Both = () =>
+        h(P.SavedNote, {
+          answer: useWithModule(screen === 'Scores' ? module : overview, overview, module),
+        });
+      const said = all(render(h(Both))).find(t => t.startsWith('teacher.saved{')) ?? '';
+      return /"date":"(\d+) /.exec(said)?.[1] ?? '';
+    };
+    const cases: Array<[string, ReturnType<typeof answer>, ReturnType<typeof answer>, string, string]> = [
+      ['neither kept', made(24, false), made(22, false), '', ''],
+      ['the module kept', made(24, false), made(22, true), '22', '22'],
+      ['the overview kept', made(21, true), made(22, false), '21', ''],
+      ['both, the module older', made(23, true), made(19, true), '19', '19'],
+      ['both, the overview older', made(18, true), made(20, true), '18', '20'],
+    ];
+    // The note names the day on the device's own calendar.
+    const local = (day: string) => day && String(new Date(`2026-12-${day}T09:00:00.000Z`).getDate());
+    for (const [what, overview, module, myClass, scores] of cases) {
+      assert.equal(note('My class', overview, module), local(myClass), `My class, ${what}`);
+      assert.equal(note('Scores', overview, module), local(scores), `Scores, ${what}`);
+    }
   });
 
   check(`${look}: cannot be shown: Retry, and Back on a detail page; what is above stays`, () => {
@@ -619,6 +683,62 @@ check('kids type: nothing under its caption size; the small print of these pages
   assert.deepEqual(sizes, [14, 12.5]);
 });
 
+for (const look of ['kids', 'corporate'] as const) {
+  const size = look === 'kids' ? 14 : 12.5;
+  const drawn = (props: Record<string, unknown>) => {
+    design(look);
+    state.language = 'en';
+    const r = render(h(P.PersonName, { testID: 'person', style: { fontSize: 14, lineHeight: 20 }, ...props }));
+    const texts = r.root
+      .findAll(n => n.type === RN.Text)
+      .map(n => ({
+        text: textsOf(n).join(''),
+        style: Object.assign({}, ...[n.props.style].flat(9).filter(Boolean)) as Record<string, any>,
+        lines: n.props.numberOfLines as number | undefined,
+      }));
+    return { r, texts };
+  };
+
+  check(`${look}: a name alone is the name; a shared one has the username after it, small`, () => {
+    assert.deepEqual(drawn({ name: 'Testa', username: null }).texts.map(t => t.text), ['Testa']);
+    const { texts } = drawn({ name: 'Testa', username: 'testa.k' });
+    assert.deepEqual(texts.map(t => t.text), ['Testa', 'testa.k']);
+    assert.equal(parseFloat(texts[1].style.fontSize), size);
+  });
+
+  check(`${look}: neither the name nor the username is wider than its place`, () => {
+    for (const numberOfLines of [undefined, 3]) {
+      const { texts } = drawn({ name: 'Testa', username: 'testa.k', numberOfLines });
+      for (const text of texts) {
+        assert.deepEqual([text.style.flexShrink, text.style.maxWidth], [1, '100%'], `${text.text} at ${numberOfLines}`);
+      }
+      assert.equal(texts.length, 2);
+    }
+  });
+
+  check(`${look}: without a line limit the username stands beside the name or below it`, () => {
+    const { r, texts } = drawn({ name: 'Testa', username: 'testa.k' });
+    const box = hosts(r, p => p['data-testid'] === 'person')[0].props.style;
+    assert.equal(box.flexDirection, 'row');
+    assert.equal(box.flexWrap, 'wrap');
+    assert.ok(texts.every(t => t.lines === undefined));
+  });
+
+  check(`${look}: of two lines the username has the second; alone a name has both`, () => {
+    const two = drawn({ name: 'Testa', username: 'testa.k', numberOfLines: 2 });
+    assert.deepEqual(two.texts.map(t => t.lines), [1, 1]);
+    assert.notEqual(hosts(two.r, p => p['data-testid'] === 'person')[0].props.style.flexDirection, 'row');
+    assert.deepEqual(drawn({ name: 'Testa', username: null, numberOfLines: 2 }).texts.map(t => t.lines), [2]);
+  });
+
+  check(`${look}: a cut Khmer name keeps room for its lowest signs; a Latin one needs none`, () => {
+    const khmer = drawn({ name: 'ក្រវាន់', username: null, numberOfLines: 2 }).texts[0].style;
+    assert.ok(parseFloat(khmer.paddingBottom) > 0);
+    const latin = drawn({ name: 'Testa', username: null, numberOfLines: 2 }).texts[0].style;
+    assert.equal(latin.paddingBottom, undefined);
+  });
+}
+
 check('what follows a row\'s text moves below it rather than squeeze it', () => {
   const basisOf = (fontScale: number) => {
     state.window = { width: 390, height: 800, fontScale };
@@ -633,6 +753,21 @@ check('what follows a row\'s text moves below it rather than squeeze it', () => 
   assert.equal(basisOf(1), '90px');
   assert.equal(basisOf(2), '180px');
   state.window = undefined;
+});
+
+check('a chip is never wider than its row, so that a long label wraps', () => {
+  design('kids');
+  const r = render(
+    h(P.ChoiceChips, {
+      label: 'Sort by',
+      options: [{ id: 'a', label: 'A quiz with a long name of its own, more than a row holds' }],
+      value: 'a',
+      onChange: () => undefined,
+      testID: 'sort',
+    }),
+  );
+  const chip = byRole(r, 'radio')[0];
+  assert.equal(styleOf(chip).maxWidth, '100%');
 });
 
 check('kids tags and chips are 14, corporate 13', () => {
@@ -656,6 +791,122 @@ check('stat cards fill their cells, so that a row is of one height', () => {
   const r = render(h(P.StatRow, null, h(P.StatCard, { value: '1', label: 'a' })));
   const cards = hosts(r, p => !!p.style && RN.StyleSheet.flatten(p.style)?.borderTopWidth === '1px');
   assert.equal(styleOf(cards[0]).flexGrow, 1);
+});
+
+check('on a phone the screen reader\'s focus is moved once, to the node\'s tag', () => {
+  const { moveFocusTo } = require('../parts/focus');
+  const native = RN as any;
+  const before = { os: state.os, handle: native.findNodeHandle, focus: native.AccessibilityInfo.setAccessibilityFocus };
+  const node = { name: 'a row' };
+  const asked: unknown[] = [];
+  const moved: unknown[] = [];
+  state.os = 'android';
+  native.findNodeHandle = (of: unknown) => {
+    asked.push(of);
+    return 41;
+  };
+  native.AccessibilityInfo.setAccessibilityFocus = (tag: unknown) => moved.push(tag);
+  try {
+    moveFocusTo(null);
+    assert.deepEqual([asked, moved], [[], []]);
+    moveFocusTo(node);
+    assert.deepEqual([asked, moved], [[node], [41]]);
+  } finally {
+    state.os = before.os;
+    native.findNodeHandle = before.handle;
+    native.AccessibilityInfo.setAccessibilityFocus = before.focus;
+  }
+});
+
+check('a text of the quiz pages asks Khmer room for as many lines as it may have', () => {
+  const Words = require('../scores/Words').default;
+  const { khmerRoom } = require('../../../components/ui/khmerRoom');
+  design('kids');
+  state.language = 'en';
+  const words = 'សំណួរទីមួយ';
+  const r = render(h(Words, { size: 14, line: 20, numberOfLines: 2 }, words));
+  const style = styleOf(r.root.findAll(n => typeof n.type === 'string' && n.children[0] === words)[0]);
+  const room = khmerRoom(14, parseFloat(style.lineHeight), 2);
+  assert.notDeepEqual(room, khmerRoom(14, parseFloat(style.lineHeight), 1), 'the two differ at this size');
+  assert.equal(parseFloat(style.paddingBottom), room.paddingBottom);
+});
+
+check('while a number is not there, its words are not drawn, whatever the colours', () => {
+  for (const look of ['kids', 'corporate'] as const) {
+    design(look);
+    const r = render(h(P.StatCard, { value: '24', label: 'learners', testID: 'stat', placeholder: true }));
+    const words = r.root.findAll(n => n.type === RN.Text);
+    assert.deepEqual(words.map(n => textsOf(n).join('')), ['24', 'learners']);
+    for (const text of words) {
+      const style = Object.assign({}, ...[text.props.style].flat(9).filter(Boolean));
+      assert.equal(style.opacity, 0);
+      assert.notEqual(style.color, 'transparent');
+      assert.equal(style.backgroundColor, undefined, 'the block is not the text, or it would go too');
+      // The block around the words, grey in its own right.
+      let block = text.parent!;
+      while (block.type !== RN.View) block = block.parent!;
+      const around = Object.assign({}, ...[block.props.style].flat(9).filter(Boolean));
+      assert.ok(around.backgroundColor, 'a grey block');
+      assert.equal(around.alignSelf, 'flex-start');
+      assert.equal(around.opacity, undefined);
+    }
+  }
+});
+
+check('a held Enter presses only what it was first pressed on, while a teacher\'s page is open', () => {
+  const useHeldEnter = require('../parts/useHeldEnter').default;
+  const listeners = new Set<(event: object) => void>();
+  const held = (globalThis as any).document;
+  (globalThis as any).document = {
+    // Heard before the element's own listeners: the capture phase.
+    addEventListener: (type: string, fn: (event: object) => void, capture?: boolean) => {
+      assert.deepEqual([type, capture], ['keydown', true]);
+      listeners.add(fn);
+    },
+    removeEventListener: (_type: string, fn: (event: object) => void, capture?: boolean) => {
+      assert.equal(capture, true);
+      listeners.delete(fn);
+    },
+  };
+  /** 'ps' when the key was stopped, '' when it went on. */
+  const down = (target: string, repeat: boolean, key = 'Enter') => {
+    let calls = '';
+    listeners.forEach(fn =>
+      fn({ key, repeat, target, preventDefault: () => (calls += 'p'), stopPropagation: () => (calls += 's') }),
+    );
+    return calls;
+  };
+  const Page = () => {
+    useHeldEnter();
+    return null;
+  };
+  try {
+    const r = render(h(Page));
+    assert.equal(listeners.size, 1);
+    // A repeat of a key that was down before the page was there.
+    assert.equal(down('field', true), 'ps');
+    assert.equal(down('field', false), '');
+    // Its focus stays: it goes on being pressed.
+    assert.equal(down('field', true), '');
+    // The press moved the focus.
+    assert.equal(down('row', true), 'ps');
+    assert.equal(down('row', true), 'ps');
+    // Let go and pressed again.
+    assert.equal(down('row', false), '');
+    assert.equal(down('row', true), '');
+    // Other keys are left alone, and do not count as the press.
+    assert.equal(down('cancel', false, 'Tab'), '');
+    assert.equal(down('cancel', true, 'Tab'), '');
+    assert.equal(down('cancel', true, ' '), '');
+    assert.equal(down('row', true), '');
+    act(() => r.unmount());
+    assert.equal(listeners.size, 0);
+    // A phone has no document.
+    delete (globalThis as any).document;
+    render(h(Page));
+  } finally {
+    (globalThis as any).document = held;
+  }
 });
 
 check('the card and the bar height follow the design', () => {

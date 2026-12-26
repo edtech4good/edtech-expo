@@ -103,7 +103,8 @@ api.apiSauceInstance.axiosInstance.defaults.adapter = async (config: any) => {
 
 // ---- stand-ins ----------------------------------------------------------------
 const Focus = React.createContext(true);
-const stubs: Record<string, unknown> = {
+/** A world that draws pages takes 'react-native' out again: it brings a whole one. */
+export const stubs: Record<string, unknown> = {
   'react-native': {
     __esModule: true,
     AppState: {

@@ -65,7 +65,49 @@ main(async () => {
     assert.equal(page.now.gone, false);
     assert.equal(page.now.unavailable, null);
     assert.equal(page.now.now.toISOString(), ASOF);
-    assert.equal(page.now.savedAt, Date.now());
+    assert.equal(entry('overview/s1').savedAt, Date.now());
+  });
+
+  await check('an answer that arrives an hour later is kept as of the moment it was asked for', async () => {
+    restart();
+    setClock(Date.parse(ASOF));
+    serve(PATH('s1'), ok(answers.overview('s1')));
+    server.hold = true;
+    const page = mount(useOverview, 's1');
+    await settle();
+    const sent = Date.now();
+    setClock(sent + 3_600_000);
+    await release();
+    assert.equal(entry('overview/s1').savedAt, sent);
+    assert.equal(page.now.now.getTime(), Date.parse(ASOF) + 3_600_000);
+  });
+
+  await check('reasons and certificates of kinds the app does not know are dropped on arrival', async () => {
+    restart();
+    const data = answers.overview('s1') as any;
+    const stray = { reason: 'something_new' };
+    data.learners[0].reasons = [stray, { reason: 'not_started' }, { reason: 'toString' }];
+    data.newcertificates = [
+      { studentid: 'st1', scope: 'level', scopeid: 'a' },
+      { studentid: 'st1', scope: 'school', scopeid: 'b' },
+    ];
+    serve(PATH('s1'), ok(data));
+    const page = mount(useOverview, 's1');
+    await settle();
+    assert.deepEqual(page.now.data.learners[0].reasons, [{ reason: 'not_started' }]);
+    assert.deepEqual(page.now.data.newcertificates.map((c: any) => c.scopeid), ['a']);
+
+    const one = answers.learner() as any;
+    one.reasons = [stray];
+    one.certificates = [{ scope: 'school', scopeid: 'b' }, { scope: 'curriculum', scopeid: 'c' }];
+    serve('teacher/learners/st1', ok(one));
+    const learnerPage = mount(
+      (id: string) => useTeacherPage(`learner/${id}`, () => api.fetchTeacherLearner(id)),
+      'st1',
+    );
+    await settle();
+    assert.deepEqual(learnerPage.now.data.reasons, []);
+    assert.deepEqual(learnerPage.now.data.certificates.map((c: any) => c.scopeid), ['c']);
   });
 
   await check('a second visit within 15 s shows what is kept and asks nothing', async () => {
@@ -92,7 +134,7 @@ main(async () => {
     assert.equal(page.now.data.class.standardid, 's1');
     await release();
     assert.equal(page.now.refreshing, false);
-    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000, 'saved anew');
+    assert.ok(Math.abs(entry('overview/s1').savedAt - Date.now()) < 5000, 'saved anew');
   });
 
   await check('a page that gets focus again asks only when the answer is older than 15 s', async () => {
@@ -136,7 +178,7 @@ main(async () => {
     assert.equal(server.requests.length, 0, 'only the front counts');
     await comeBack();
     assert.equal(server.requests.length, 1);
-    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000, 'saved anew');
+    assert.ok(Math.abs(entry('overview/s1').savedAt - Date.now()) < 5000, 'saved anew');
   });
 
   await check('coming back also asks when the last request failed, however new the answer', async () => {
@@ -263,7 +305,7 @@ main(async () => {
   for (const [name, served, reason] of FAILURES) {
     await check(`${name}, with an answer kept: it stays, marked stale`, async () => {
       const page = await answered();
-      const savedAt = page.now.savedAt;
+      const { savedAt } = entry('overview/s1');
       serve(PATH('s1'), served);
       clock.skew = 60_000;
       await act(async () => {
@@ -272,7 +314,7 @@ main(async () => {
       assert.equal(page.now.stale, true);
       assert.equal(page.now.data.class.standardid, 's1');
       assert.equal(page.now.data.learners.length, 1);
-      assert.equal(page.now.savedAt, savedAt);
+      assert.equal(entry('overview/s1').savedAt, savedAt);
       assert.equal(page.now.unavailable, null);
       assert.equal(page.now.loading, false);
       // The note stays while it is tried again, and goes with a good answer.
