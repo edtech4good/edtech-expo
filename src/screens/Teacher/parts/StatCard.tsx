@@ -1,6 +1,7 @@
 import { Children, ReactNode, useState } from 'react';
 import { StyleProp, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
 
+import { HIDE_FROM_SCREEN_READERS } from '@/components/ui/a11yHidden';
 import PageCard from '@/components/ui/PageCard';
 import usePageText from '@/components/ui/usePageText';
 
@@ -14,6 +15,7 @@ export default function StatCard({
   spoken,
   style,
   testID,
+  placeholder = false,
 }: {
   value: string;
   label: string;
@@ -21,17 +23,38 @@ export default function StatCard({
   spoken?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /**
+   * While the number is not there: the same words unread, as grey blocks, so
+   * that the card has the size it will have.
+   */
+  placeholder?: boolean;
 }) {
   const { text, theme } = usePageText();
   const small = useSmallSize();
+  const valueType = text('display', 'bold', 26, theme.colors.onBackground, 30);
+  const labelType = text('body', 'normal', small, theme.colors.onSurfaceVariant, 18);
+  if (placeholder) {
+    const grey = (backgroundColor: string) => ({
+      color: 'transparent',
+      backgroundColor,
+      borderRadius: 6,
+      alignSelf: 'flex-start' as const,
+    });
+    return (
+      <PageCard padding={12} style={[{ flexGrow: 1 }, style]}>
+        <View testID={testID} {...HIDE_FROM_SCREEN_READERS}>
+          <Text style={[valueType, grey(theme.colors.divider)]}>{value}</Text>
+          <Text style={[labelType, grey(theme.colors.surfaceVariant)]}>{label}</Text>
+        </View>
+      </PageCard>
+    );
+  }
   return (
     // It fills its cell, so that cards side by side are of one height.
     <PageCard padding={12} style={[{ flexGrow: 1 }, style]}>
       <Spoken testID={testID} sentence={spoken ?? `${value} ${label}`}>
-        <Text style={text('display', 'bold', 26, theme.colors.onBackground, 30)}>{value}</Text>
-        <Text style={text('body', 'normal', small, theme.colors.onSurfaceVariant, 18)}>
-          {label}
-        </Text>
+        <Text style={valueType}>{value}</Text>
+        <Text style={labelType}>{label}</Text>
       </Spoken>
     </PageCard>
   );

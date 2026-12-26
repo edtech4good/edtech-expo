@@ -4,7 +4,7 @@
  * both designs and both languages.
  */
 import { act, answered, assert, show, start, t, world } from './support/pageWorld';
-import { check, done } from '../../../components/ui/__tests__/a11yHarness';
+import { check, done, state } from '../../../components/ui/__tests__/a11yHarness';
 import type { TeacherOverviewLearner } from '../../../models/Teacher';
 import { answers, ASOF } from './support/answers';
 import { inactive, learner, notStarted, stuck } from './support/learners';
@@ -199,9 +199,64 @@ check('loading is blocks spoken as one "Loading"', () => {
   const page = show(Screen);
   assert.equal(page.byId('teacher-loading').length, 1);
   assert.ok(page.texts().includes(t('teacher.loading')));
-  // Blocks shaped as the page: the chooser, three cards and a list.
-  assert.ok(page.inside('teacher-loading') > 10, String(page.inside('teacher-loading')));
-  assert.equal(page.byId('teacher-look').length, 0);
+  page.close();
+});
+
+for (const look of ['kids', 'corporate'] as const) {
+  const STATS = ['teacher-stat-learners', 'teacher-stat-active', 'teacher-stat-done'];
+
+  check(`${look}: while a class loads, one chooser, and grey cards where the numbers will stand`, () => {
+    start(look);
+    world.overview = answered(undefined, { loading: true });
+    const page = show(Screen);
+    assert.equal(page.byId('class-choice').length, 1);
+    // They are above the blocks, where the numbers stay; nothing reads them.
+    for (const id of STATS) assert.equal(page.byId(id).length, 1, id);
+    assert.equal(
+      page.hosts(p => p['data-testid'] === 'teacher-loading')[0]
+        .findAll(n => n.props['data-testid'] === 'teacher-class-stats').length,
+      0,
+    );
+    assert.ok(page.hosts(p => p['data-testid'] === STATS[0])[0].props['aria-hidden']);
+    assert.ok(page.inside('teacher-class-blocks') > 6);
+    assert.equal(page.byId('teacher-blocks-table').length, 0);
+    page.close();
+  });
+
+  check(`${look}: while the classes load, the blocks have the chooser's place and the numbers'`, () => {
+    start(look);
+    world.classes = [];
+    world.classesLoaded = false;
+    world.overview = answered(undefined, { loading: true });
+    const page = show(Screen);
+    assert.equal(page.byId('class-choice').length, 0);
+    const blocks = page.hosts(p => p['data-testid'] === 'teacher-class-blocks')[0];
+    for (const id of STATS) {
+      assert.equal(blocks.findAll(n => typeof n.type === 'string' && n.props['data-testid'] === id).length, 1, id);
+    }
+    page.close();
+  });
+
+  check(`${look}: a wide window's blocks have the table's too, the lists under or beside it`, () => {
+    for (const [width, side] of [[820, 'below'], [1280, 'side']] as const) {
+      start(look);
+      world.wide = true;
+      world.overview = answered(undefined, { loading: true });
+      state.window = { width, height: 800 };
+      const page = show(Screen);
+      assert.equal(page.byId('teacher-blocks-table').length, 1);
+      assert.equal(page.byId(`teacher-blocks-${side}`).length, 1, side);
+      page.close();
+    }
+    state.window = undefined;
+  });
+}
+
+check('nothing grey stands for numbers that will not come', () => {
+  start();
+  world.overview = answered(undefined, { unavailable: 'unavailable' });
+  const page = show(Screen);
+  assert.equal(page.byId('teacher-stat-learners').length, 0);
   page.close();
 });
 

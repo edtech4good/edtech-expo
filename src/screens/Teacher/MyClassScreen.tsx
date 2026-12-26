@@ -3,8 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
-import PageCard from '@/components/ui/PageCard';
-import SkeletonBlock from '@/components/ui/SkeletonBlock';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import { getSelectedLanguage, TeacherChoiceActions } from '@/redux/slices';
 import {
@@ -24,36 +22,15 @@ import { showEverybody } from './learners/showEverybody';
 import { needsLook } from './logic/order';
 import ClassStats from './myClass/ClassStats';
 import LastDays from './myClass/LastDays';
+import { BESIDE, sideWidth } from './myClass/layout';
 import NeedsALook from './myClass/NeedsALook';
+import Skeleton from './myClass/Skeleton';
+import TopRow from './myClass/TopRow';
 import { ClassChoice, TeacherPage, usePageFrame } from './parts';
 import useWithModule from './useWithModule';
 
 /** Who needs a look: the first three, and "See all" for the rest. */
 const SHORT = 3;
-/** From this width of the window the lists stand beside the module's table. */
-const BESIDE = 1100;
-
-function Skeleton() {
-  return (
-    <>
-      <SkeletonBlock width="100%" height={52} />
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        {[0, 1, 2].map(i => (
-          <PageCard key={i} padding={12} style={{ flex: 1, gap: 8 }}>
-            <SkeletonBlock width="50%" height={24} />
-            <SkeletonBlock width="80%" height={12} tone="light" />
-          </PageCard>
-        ))}
-      </View>
-      <PageCard padding={14} style={{ gap: 12 }}>
-        <SkeletonBlock width="60%" height={16} />
-        <SkeletonBlock width="40%" height={12} tone="light" />
-        <SkeletonBlock width="70%" height={16} />
-        <SkeletonBlock width="30%" height={12} tone="light" />
-      </PageCard>
-    </>
-  );
-}
 
 export default function MyClassScreen() {
   const { t } = useTranslation();
@@ -85,7 +62,7 @@ export default function MyClassScreen() {
       <TeacherPage
         title={t(isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class')}
         answer={answer}
-        skeleton={<Skeleton />}
+        skeleton={<Skeleton top={!current} />}
         above={
           noClasses ? (
             <ClassMessage
@@ -93,23 +70,23 @@ export default function MyClassScreen() {
               text={t(isCorporate ? 'teacher.noCohorts' : 'teacher.noClasses')}
             />
           ) : current ? (
-            // One shape for both widths, so the chooser stays the same node.
-            <View
-              style={{
-                flexDirection: wide ? 'row' : 'column',
-                flexWrap: wide ? 'wrap' : 'nowrap',
-                alignItems: 'stretch',
-                gap: wide ? 16 : 14,
-              }}>
-              <View style={wide ? { width: 250, maxWidth: '100%', justifyContent: 'center' } : undefined}>
-                <ClassChoice classes={classes} current={current} onChoose={choose} variant="field" />
-              </View>
-              {data && !empty && (
-                <View style={wide ? { flexGrow: 1, flexShrink: 1, flexBasis: 320 } : undefined}>
+            <TopRow
+              chooser={
+                <ClassChoice
+                  classes={classes}
+                  current={current}
+                  onChoose={choose}
+                  variant="field"
+                />
+              }
+              numbers={
+                data && !empty ? (
                   <ClassStats totals={data.totals} days={data.recent.days} />
-                </View>
-              )}
-            </View>
+                ) : !data && answer.loading ? (
+                  <ClassStats />
+                ) : undefined
+              }
+            />
           ) : undefined
         }>
         {overview => {
@@ -149,7 +126,7 @@ export default function MyClassScreen() {
             <NewEarned overview={overview} onOpen={openLearner} besideLink={!beside && link} />
           );
           const column = beside
-            ? { width: isCorporate ? 290 : 330, gap: 18 }
+            ? { width: sideWidth(isCorporate), gap: 18 }
             : { flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: 20 };
           const half = { flex: 1, minWidth: 0, gap: 18 };
           return (
