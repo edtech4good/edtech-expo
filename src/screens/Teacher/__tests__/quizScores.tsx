@@ -146,6 +146,13 @@ main(async () => {
     shows('quiz-question-7', 'Question 7', '1 of 3 right', 'Heading 7?');
   });
 
+  await check('a long name can be narrower than its longest word, so it breaks', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    assert.equal(parseFloat(String(p.style('Asha').minWidth)), 0);
+  });
+
   await check('rows of learners have no arrow', async () => {
     begin();
     serveLesson();
