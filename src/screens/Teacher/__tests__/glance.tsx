@@ -68,7 +68,7 @@ async function wide({
   language = 'en' as 'en' | 'km',
   width = 1280,
   learners = people(3),
-  module = moduleAnswer([], { learners: people(3) }),
+  module = moduleAnswer(MODULE.lessons, { learners: people(3) }),
   overview = {} as Partial<TeacherOverviewAnswer>,
   fontScale = 1,
   os = 'web' as 'web' | 'android',
@@ -79,7 +79,7 @@ async function wide({
   state.os = os;
   serveClass(MODULES);
   serve(paths.overview(), ok(overviewFor(learners, overview)));
-  serve(paths.module('lv2'), ok(module));
+  serve(paths.module('lv2'), ok(module ?? moduleAnswer(MODULE.lessons, { learners: people(3) })));
   return page();
 }
 type Page = Awaited<ReturnType<typeof wide>>;
@@ -424,6 +424,26 @@ main(async () => {
     await settle();
   });
 
+  for (const language of ['en', 'km'] as const) {
+    await check(`${language}: a module without any quiz is one sentence, with no table and no legend`, async () => {
+      const module = moduleAnswer([lesson(1, 'Only reading', []), lesson(2, 'More reading', [])], {
+        learners: LEARNERS,
+      });
+      const p = await wide({ language, learners: LEARNERS, module });
+      assert.deepEqual(p.textsIn('glance-no-quiz'), [texts(language)('teacher.grid.noQuiz')]);
+      assert.equal(p.has('glance-table'), false);
+      assert.equal(p.has('glance-legend'), false);
+      assert.equal(p.has('glance-module'), true);
+    });
+  }
+
+  await check('a module whose only quiz is its own has a table and a legend', async () => {
+    const p = await wide({ learners: LEARNERS, module: { ...MODULE, lessons: [] } });
+    assert.deepEqual(p.ids('glance-head-'), ['glance-head-module-quiz']);
+    assert.equal(p.has('glance-legend'), true);
+    assert.equal(p.has('glance-no-quiz'), false);
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');
@@ -547,7 +567,7 @@ main(async () => {
     assert.equal(p.has('glance-unavailable'), true);
     assert.equal(p.has('glance-table'), false);
     assert.equal(p.has('teacher-recent'), true);
-    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(2) })));
+    serve(paths.module('lv1'), ok(moduleAnswer(MODULE.lessons, { learners: people(2) })));
     await p.press('glance-retry');
     assert.equal(p.ids('glance-row-').length, 2);
   });
@@ -571,8 +591,8 @@ main(async () => {
     await settle();
     assert.equal(p.has('glance-loading'), true);
     assert.ok(p.textsIn('glance-loading').includes(texts('en')('teacher.loading')));
-    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(1) })));
-    serve(paths.module('lv2'), ok(moduleAnswer([], { learners: people(2) })));
+    serve(paths.module('lv1'), ok(moduleAnswer(MODULE.lessons, { learners: people(1) })));
+    serve(paths.module('lv2'), ok(moduleAnswer(MODULE.lessons, { learners: people(2) })));
     await p.press('glance-module');
     await p.press('glance-module-dialog-option-lv1');
     server.hold = false;
@@ -603,7 +623,7 @@ main(async () => {
     state.window = { width: 1280, height: 800, fontScale: 1 };
     serveClass([MODULES[0]]);
     serve(paths.overview(), ok({ ...overviewFor(people(1)), modules: [MODULES[0]] }));
-    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(1) })));
+    serve(paths.module('lv1'), ok(moduleAnswer(MODULE.lessons, { learners: people(1) })));
     const p = await page();
     assert.equal(p.host('glance-module').props.role, 'heading');
     assert.equal(p.textsIn('glance-module').join(), 'Counting');

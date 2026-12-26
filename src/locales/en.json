@@ -540,7 +540,8 @@
       "best": "Best try so far",
       "cellBest": "best {{best}}%",
       "cell": "{{name}}, {{lesson}}: {{result}}",
-      "shown": "{{shown}} of {{total}} learners shown"
+      "shown": "{{shown}} of {{total}} learners shown",
+      "noQuiz": "No quiz in this module"
     },
     "loading": "Loading",
     "refresh": "Refresh"

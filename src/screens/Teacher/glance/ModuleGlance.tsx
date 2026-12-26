@@ -16,6 +16,7 @@ import Spoken from '../parts/Spoken';
 import TextLink from '../parts/TextLink';
 import useContentName from '../scores/useContentName';
 import Words from '../scores/Words';
+import { gridColumns } from './gridLogic';
 import ModuleGrid from './ModuleGrid';
 
 /** What the marks of the table mean. */
@@ -97,6 +98,8 @@ export default function ModuleGlance({
     );
   }
   const { data, unavailable } = answer;
+  // With no quiz there is nothing to mark: a sentence, and no legend.
+  const noQuiz = !!data && gridColumns(data).length === 0;
   return (
     <View testID="teacher-glance" style={{ gap: 12 }}>
       <View
@@ -115,9 +118,15 @@ export default function ModuleGlance({
           current={current}
           onChoose={onChoose}
         />
-        <Legend />
+        {!noQuiz && <Legend />}
       </View>
-      {data ? (
+      {noQuiz ? (
+        <View testID="glance-no-quiz">
+          <Words size={15} line={21}>
+            {t('teacher.grid.noQuiz')}
+          </Words>
+        </View>
+      ) : data ? (
         <ModuleGrid
           // Another class or module starts at ten learners, scrolled to the start.
           key={`${classId}/${levelid}`}
