@@ -44,6 +44,7 @@ const PINNED = { position: 'sticky', left: 0, zIndex: 1 } as unknown as ViewStyl
 export default function ModuleGrid({
   module,
   label,
+  tableWidth,
   onLearner,
   onLesson,
   onModuleQuiz,
@@ -51,6 +52,8 @@ export default function ModuleGrid({
   module: TeacherModuleAnswer;
   /** The table's name: the module's. */
   label: string;
+  /** Inside the table's edges; 0 or less until it is measured. */
+  tableWidth: number;
   onLearner: (studentid: string) => void;
   onLesson: (lessonid: string) => void;
   onModuleQuiz: () => void;
@@ -62,7 +65,6 @@ export default function ModuleGrid({
   const contentName = useContentName();
   const size = useTextSize(13);
   const [all, setAll] = useState(false);
-  const [tableWidth, setTableWidth] = useState(0);
 
   const columns = useMemo(() => gridColumns(module), [module]);
   const heads: ColumnHead[] = useMemo(
@@ -212,7 +214,6 @@ export default function ModuleGrid({
     <View style={{ gap: 10 }}>
       <View
         testID="glance-table"
-        onLayout={e => setTableWidth(e.nativeEvent.layout.width - 2)}
         style={{
           borderWidth: 1,
           borderColor: theme.colors.divider,

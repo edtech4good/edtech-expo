@@ -444,6 +444,40 @@ main(async () => {
     assert.equal(p.has('glance-no-quiz'), false);
   });
 
+  /** The place the table stands in tells its width, as a browser would. */
+  const measure = async (p: Page, width: number) => {
+    const node = p.r.root.findAll(
+      n => n.props.testID === 'glance-place' && typeof n.props.onLayout === 'function',
+    )[0];
+    act(() => {
+      node.props.onLayout({ nativeEvent: { layout: { width, height: 100 } } });
+    });
+    await settle();
+  };
+  const columnOf = (p: Page, role: string) =>
+    parseFloat(p.all(n => n.role === role)[1].props.style.width);
+
+  await check('the measured width gives the columns theirs, also for the next module at once', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    assert.equal(columnOf(p, 'columnheader'), 96);
+    await measure(p, 752);
+    assert.equal(columnOf(p, 'columnheader'), 200);
+    // The next module: grey rows, then its table, with the width already known.
+    serve(paths.module('lv1'), ok(MODULE));
+    server.hold = true;
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv1');
+    assert.equal(p.has('glance-loading'), true);
+    assert.equal(p.has('glance-place'), true);
+    await measure(p, 752);
+    server.hold = false;
+    await act(async () => {
+      server.held.splice(0).forEach(go => go());
+    });
+    await settle();
+    assert.equal(columnOf(p, 'columnheader'), 200);
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');

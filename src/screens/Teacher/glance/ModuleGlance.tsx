@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useTheme } from 'styled-components/native';
@@ -81,6 +81,9 @@ export default function ModuleGlance({
   const { t } = useTranslation();
   const contentName = useContentName();
   const levelid = current?.levelid;
+  // The width of the place the table stands in: kept while one module's table
+  // gives way to another's, so that the columns do not start narrow again.
+  const [placeWidth, setPlaceWidth] = useState(0);
   const lesson = useCallback(
     (lessonid: string) => router.navigate(`/teacher/scores/${lessonid}`),
     [],
@@ -120,42 +123,45 @@ export default function ModuleGlance({
         />
         {!noQuiz && <Legend />}
       </View>
-      {noQuiz ? (
-        <View testID="glance-no-quiz">
-          <Words size={15} line={21}>
-            {t('teacher.grid.noQuiz')}
-          </Words>
-        </View>
-      ) : data ? (
-        <ModuleGrid
-          // Another class or module starts at ten learners, scrolled to the start.
-          key={`${classId}/${levelid}`}
-          module={data}
-          label={contentName(current, 'levelname').text}
-          onLearner={onLearner}
-          onLesson={lesson}
-          onModuleQuiz={quiz}
-        />
-      ) : unavailable ? (
-        <View
-          testID="glance-unavailable"
-          style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
-          <View accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
+      <View testID="glance-place" onLayout={e => setPlaceWidth(e.nativeEvent.layout.width)}>
+        {noQuiz ? (
+          <View testID="glance-no-quiz">
             <Words size={15} line={21}>
-              {t(`screen.offline.${unavailable}`)}
+              {t('teacher.grid.noQuiz')}
             </Words>
           </View>
-          <TextLink
-            testID="glance-retry"
-            label={t('screen.myProgress.retry')}
-            onPress={answer.refresh}
+        ) : data ? (
+          <ModuleGrid
+            // Another class or module starts at ten learners, scrolled to the start.
+            key={`${classId}/${levelid}`}
+            module={data}
+            tableWidth={placeWidth - 2}
+            label={contentName(current, 'levelname').text}
+            onLearner={onLearner}
+            onLesson={lesson}
+            onModuleQuiz={quiz}
           />
-        </View>
-      ) : (
-        <Spoken testID="glance-loading" sentence={t('teacher.loading')}>
-          <Skeleton />
-        </Spoken>
-      )}
+        ) : unavailable ? (
+          <View
+            testID="glance-unavailable"
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 }}>
+            <View accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
+              <Words size={15} line={21}>
+                {t(`screen.offline.${unavailable}`)}
+              </Words>
+            </View>
+            <TextLink
+              testID="glance-retry"
+              label={t('screen.myProgress.retry')}
+              onPress={answer.refresh}
+            />
+          </View>
+        ) : (
+          <Spoken testID="glance-loading" sentence={t('teacher.loading')}>
+            <Skeleton />
+          </Spoken>
+        )}
+      </View>
     </View>
   );
 }
