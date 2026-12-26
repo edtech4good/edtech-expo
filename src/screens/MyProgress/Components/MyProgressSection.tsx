@@ -2,12 +2,13 @@ import { Images } from '@/assets';
 import { ProgressRing } from '@/components';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 import { ProgressBar } from '@/components/ui';
-import { FontRole, FontWeight } from '@/constants';
-import { formatDayTime } from '@/i18n/formatDate';
+import formatFetchedAt from '@/components/ui/formatFetchedAt';
+import PageCard from '@/components/ui/PageCard';
+import SkeletonBlock from '@/components/ui/SkeletonBlock';
+import useBarHeight from '@/components/ui/useBarHeight';
+import usePageText from '@/components/ui/usePageText';
 import type { CurriculumProgressRow, ProgressSummary } from '@/models';
-import { useAppSelector } from '@/redux';
-import { getSelectedLanguage } from '@/redux/slices';
-import { useDesign, useFont, useTypeRole } from '@/services';
+import { useDesign, useTypeRole } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -68,10 +69,6 @@ function initialsFromFullName(fullName: string): string {
   return getInitials(parts[0], parts.length > 1 ? parts[parts.length - 1] : '');
 }
 
-export function formatFetchedAt(fetchedAt: number, language: string): string {
-  return formatDayTime(new Date(fetchedAt), language);
-}
-
 const SIZES = {
   phone: {
     avatar: 52,
@@ -118,115 +115,6 @@ function pairs<T>(items: T[]): T[][] {
   return out;
 }
 
-/**
- * Text style factory for this section. Latin gets the handoff's sizes;
- * Khmer (Noto Sans Khmer for every role) gets a 13px floor, a 1.6x line
- * height and never any letter-spacing. No text box here has a fixed height.
- */
-function useMpText() {
-  const theme = useTheme();
-  const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
-  const { isCorporate } = useDesign();
-  const caption = useTypeRole('caption');
-  const fonts: Record<`${FontRole}-${FontWeight}`, string> = {
-    'display-bold': useFont('bold', 'display'),
-    'display-semi': useFont('semi', 'display'),
-    'display-normal': useFont('normal', 'display'),
-    'body-bold': useFont('bold', 'body'),
-    'body-semi': useFont('semi', 'body'),
-    'body-normal': useFont('normal', 'body'),
-    'mono-bold': useFont('bold', 'mono'),
-    'mono-semi': useFont('semi', 'mono'),
-    'mono-normal': useFont('normal', 'mono'),
-  };
-
-  const text = (
-    role: FontRole,
-    weight: FontWeight,
-    size: number,
-    color: string,
-    latinLineHeight?: number,
-  ): TextStyle => {
-    // Kids has no type under 14: small text takes its caption size.
-    const small = !isCorporate && size < 14;
-    const floored = isKhmer ? Math.max(13, size) : size;
-    const fontSize = small ? caption.fontSize : floored;
-    const lineHeight = isKhmer
-      ? Math.round(fontSize * 1.6)
-      : latinLineHeight;
-    return {
-      fontFamily: fonts[`${role}-${weight}`],
-      fontSize,
-      lineHeight: small ? caption.lineHeight : lineHeight,
-      letterSpacing: 0,
-      color,
-    };
-  };
-
-  return { text, isKhmer, theme };
-}
-
-function Card({
-  children,
-  padding,
-  style,
-}: {
-  children: ReactNode;
-  padding: number;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      style={[
-        {
-          backgroundColor: theme.colors.surface,
-          borderRadius: theme.radii.card,
-          borderWidth: 1,
-          borderColor: theme.colors.divider,
-          padding,
-        },
-        style,
-      ]}>
-      {children}
-    </View>
-  );
-}
-
-function SkeletonBlock({
-  width,
-  height,
-  tone = 'dark',
-}: {
-  width: number | `${number}%`;
-  height: number;
-  tone?: 'dark' | 'light';
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        width,
-        height,
-        borderRadius: 6,
-        backgroundColor:
-          tone === 'dark' ? theme.colors.divider : theme.colors.surfaceVariant,
-      }}
-    />
-  );
-}
-
-/**
- * The height of a progress bar here: corporate's own number for each place; in
- * kids the theme's, so that the edge leaves the colour as much room as on the
- * cards.
- */
-export function useBarHeight(): (corporate: number) => number {
-  const theme = useTheme();
-  const { isCorporate } = useDesign();
-  return corporate => (isCorporate ? corporate : theme.progressBar.height);
-}
-
 function StatBlock({
   label,
   done,
@@ -243,7 +131,7 @@ function StatBlock({
 }) {
   const barHeight = useBarHeight();
   const { t } = useTranslation();
-  const { text, theme } = useMpText();
+  const { text, theme } = usePageText();
   return (
     <View>
       <View
@@ -318,7 +206,7 @@ function CurriculumRow({
 }) {
   const barHeight = useBarHeight();
   const { t } = useTranslation();
-  const { text, theme } = useMpText();
+  const { text, theme } = usePageText();
   const level = row.currentLevel;
   // Curriculum totals everywhere (Jesse, 25 Sep 2026): the %, the bar and the
   // "N of M lessons" count are lessons completed across the whole curriculum.
@@ -372,7 +260,7 @@ function CurriculumRow({
   }
 
   return (
-    <Card padding={12} style={[{ paddingHorizontal: 15 }, style]}>
+    <PageCard padding={12} style={[{ paddingHorizontal: 15 }, style]}>
       <View>
         <View
           style={{
@@ -398,20 +286,20 @@ function CurriculumRow({
       <View style={{ marginTop: 10 }}>
         <ProgressBar progress={percent / 100} height={barHeight(5)} />
       </View>
-    </Card>
+    </PageCard>
   );
 }
 
 function SkeletonCurriculumRow({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <Card padding={14} style={[{ paddingHorizontal: 15, gap: 10 }, style]}>
+    <PageCard padding={14} style={[{ paddingHorizontal: 15, gap: 10 }, style]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <SkeletonBlock width="62%" height={16} />
         <SkeletonBlock width={36} height={16} />
       </View>
       <SkeletonBlock width="48%" height={12} tone="light" />
       <SkeletonBlock width="100%" height={5} />
-    </Card>
+    </PageCard>
   );
 }
 
@@ -426,7 +314,7 @@ export default function MyProgressSection({
   showTitle = true,
 }: MyProgressSectionProps) {
   const { t, i18n } = useTranslation();
-  const { text, theme, isKhmer } = useMpText();
+  const { text, theme, isKhmer } = usePageText();
   const { isCorporate } = useDesign();
   const [expanded, setExpanded] = useState(false);
   const size = SIZES[variant];
@@ -602,7 +490,7 @@ export default function MyProgressSection({
       />
     );
     const overall = (
-      <Card
+      <PageCard
         padding={size.cardPadding}
         style={
           isTablet
@@ -614,7 +502,7 @@ export default function MyProgressSection({
           {statSkeleton}
           {statSkeleton}
         </View>
-      </Card>
+      </PageCard>
     );
     const rows = (
       <View style={{ gap: size.rowGap }}>
@@ -629,7 +517,7 @@ export default function MyProgressSection({
           accessible
           accessibilityLabel={t('screen.myProgress.loading')}
           accessibilityState={{ busy: true }}>
-          <Card
+          <PageCard
             padding={size.cardPadding}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 48 }}>
             {ringSkeleton}
@@ -637,8 +525,8 @@ export default function MyProgressSection({
               <View style={{ flex: 1 }}>{statSkeleton}</View>
               <View style={{ flex: 1 }}>{statSkeleton}</View>
             </View>
-          </Card>
-          <Card padding={size.cardPadding} style={{ marginTop: 24, gap: 16 }}>
+          </PageCard>
+          <PageCard padding={size.cardPadding} style={{ marginTop: 24, gap: 16 }}>
             <SkeletonBlock width={160} height={22} />
             {[0, 1].map(r => (
               <View key={r} style={{ flexDirection: 'row', gap: size.rowGap }}>
@@ -646,7 +534,7 @@ export default function MyProgressSection({
                 <SkeletonCurriculumRow style={{ flex: 1 }} />
               </View>
             ))}
-          </Card>
+          </PageCard>
         </View>
       );
     }
@@ -658,10 +546,10 @@ export default function MyProgressSection({
         {isTablet ? (
           <View style={{ flexDirection: 'row', gap: 20 }}>
             {overall}
-            <Card padding={size.cardPadding} style={{ flex: 5, gap: 16 }}>
+            <PageCard padding={size.cardPadding} style={{ flex: 5, gap: 16 }}>
               <SkeletonBlock width={160} height={22} />
               {rows}
-            </Card>
+            </PageCard>
           </View>
         ) : (
           <>
@@ -764,7 +652,7 @@ export default function MyProgressSection({
     if (isDesktop) {
       return (
         <>
-          <Card
+          <PageCard
             padding={size.cardPadding}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 48 }}>
             {ring}
@@ -789,8 +677,8 @@ export default function MyProgressSection({
                 />
               </View>
             </View>
-          </Card>
-          <Card padding={size.cardPadding} style={{ marginTop: 24 }}>
+          </PageCard>
+          <PageCard padding={size.cardPadding} style={{ marginTop: 24 }}>
             {sectionHeader}
             {curricula.length === 0 ? (
               <Text
@@ -833,23 +721,23 @@ export default function MyProgressSection({
                 ))}
               </View>
             )}
-          </Card>
+          </PageCard>
         </>
       );
     }
 
     const overallCard = isTablet ? (
-      <Card padding={size.cardPadding} style={{ flex: 3, gap: 20 }}>
+      <PageCard padding={size.cardPadding} style={{ flex: 3, gap: 20 }}>
         <View style={{ alignItems: 'center' }}>{ring}</View>
         {stats}
-      </Card>
+      </PageCard>
     ) : (
-      <Card
+      <PageCard
         padding={size.cardPadding}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
         {ring}
         <View style={{ flex: 1, minWidth: 0 }}>{stats}</View>
-      </Card>
+      </PageCard>
     );
 
     const rows =
@@ -870,10 +758,10 @@ export default function MyProgressSection({
       return (
         <View style={{ flexDirection: 'row', alignItems: 'stretch', gap: 20 }}>
           {overallCard}
-          <Card padding={size.cardPadding} style={{ flex: 5 }}>
+          <PageCard padding={size.cardPadding} style={{ flex: 5 }}>
             {sectionHeader}
             {rows}
-          </Card>
+          </PageCard>
         </View>
       );
     }
