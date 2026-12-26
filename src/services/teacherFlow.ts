@@ -136,6 +136,9 @@ export function askTeacher(
 
   setStatus(id, { asking: true, failure: teacherStatus(id).failure, gone: false });
 
+  // How old an answer is counts from when it was asked for: one that a sleeping
+  // device receives an hour later is an hour old.
+  const sent = env.now();
   const run = async () => {
     let outcome: Outcome;
     try {
@@ -153,7 +156,7 @@ export function askTeacher(
     }
     if (outcome.kind === 'ok') {
       env.dispatch(
-        TeacherPagesActions.save({ ownerId, key, data: outcome.data, savedAt: env.now() }),
+        TeacherPagesActions.save({ ownerId, key, data: outcome.data, savedAt: sent }),
       );
       // A class that is gone from the list is no longer the chosen one.
       const chosen = env.chosenClassId();

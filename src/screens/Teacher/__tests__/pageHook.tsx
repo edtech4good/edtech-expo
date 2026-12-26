@@ -68,6 +68,20 @@ main(async () => {
     assert.equal(entry('overview/s1').savedAt, Date.now());
   });
 
+  await check('an answer that arrives an hour later is kept as of the moment it was asked for', async () => {
+    restart();
+    setClock(Date.parse(ASOF));
+    serve(PATH('s1'), ok(answers.overview('s1')));
+    server.hold = true;
+    const page = mount(useOverview, 's1');
+    await settle();
+    const sent = Date.now();
+    setClock(sent + 3_600_000);
+    await release();
+    assert.equal(entry('overview/s1').savedAt, sent);
+    assert.equal(page.now.now.getTime(), Date.parse(ASOF) + 3_600_000);
+  });
+
   await check('a second visit within 15 s shows what is kept and asks nothing', async () => {
     const first = await answered();
     first.unmount();
