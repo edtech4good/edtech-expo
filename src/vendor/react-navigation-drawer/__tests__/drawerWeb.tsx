@@ -37,6 +37,9 @@ extra['@react-navigation/drawer/lib/module/views/modern/Overlay'] = {
   default: (p: any) => h('overlay', p),
 };
 
+// The layouts ask it for the header's height; its index also loads pictures.
+extra['@react-navigation/elements'] = { __esModule: true, getDefaultHeaderHeight: () => 64 };
+
 const Drawer = require('../DrawerWeb').default;
 const drawer = (props: Record<string, unknown>, width = 390) =>
   render(

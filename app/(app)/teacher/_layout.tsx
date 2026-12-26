@@ -45,6 +45,7 @@ function TeacherShell() {
     phoneHeaderOptions,
     drawerScreenOptions,
     drawerContent,
+    appBarStyle,
   } = useNavShellOptions();
   const pathname = usePathname();
   const myClass = t(isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class');
@@ -154,7 +155,7 @@ function TeacherShell() {
         headerTitleAlign: isCorporate ? 'center' : 'left',
         headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
         headerShadowVisible: false,
-        headerStyle: { backgroundColor: theme.colors.customAppBar },
+        headerStyle: appBarStyle,
       }}>
       <Drawer.Screen name="index" options={section(myClass)} />
       <Drawer.Screen

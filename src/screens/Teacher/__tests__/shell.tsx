@@ -75,6 +75,16 @@ extra['expo-router'] = {
   useNavigation: () => navigation ?? { setOptions: () => undefined },
   useFocusEffect: (effect: () => void | (() => void)) => require('react').useEffect(effect, [effect]),
 };
+// The real height rule; the package's index also loads pictures.
+extra['@react-navigation/elements'] = {
+  __esModule: true,
+  getDefaultHeaderHeight: (...a: [any, boolean, number]) =>
+    require('@react-navigation/elements/src/Header/getDefaultHeaderHeight').default(...a),
+};
+extra['react-native-safe-area-context'] = {
+  __esModule: true,
+  useSafeAreaInsets: () => state.insets ?? { top: 0, bottom: 0, left: 0, right: 0 },
+};
 extra['expo-router/drawer'] = { __esModule: true, Drawer: nav('drawer') };
 extra['@/assets_edtech'] = images('assets_edtech');
 extra['@/assets'] = images('assets');
@@ -478,7 +488,7 @@ function shellOptions(as: typeof shell) {
   render(h(Probe));
   const { headerLeft, ...drawerScreenOptions } = got.drawerScreenOptions;
   assert.equal(headerLeft(), null);
-  return { tabs: got.tabScreenOptions, phone: got.phoneHeaderOptions, drawer: drawerScreenOptions };
+  return { tabs: got.tabScreenOptions, phone: got.phoneHeaderOptions, drawer: drawerScreenOptions, appBar: got.appBarStyle };
 }
 
 check("the shell's whole options, in both designs and both languages", () => {
@@ -524,7 +534,7 @@ check("the shell's whole options, in both designs and both languages", () => {
         overlayAccessibilityLabel: 'button.close',
       };
       const where = `${design} ${language}`;
-      assert.deepEqual(shellOptions('tabs'), { tabs: bar, phone, drawer: { ...drawer, drawerPosition: 'right' } }, where);
+      assert.deepEqual(shellOptions('tabs'), { tabs: bar, phone, drawer: { ...drawer, drawerPosition: 'right' }, appBar: phone.headerStyle }, where);
       assert.deepEqual(shellOptions('drawer').drawer, { ...drawer, drawerPosition: 'right' }, where);
       for (const [as, width] of [['rail', 88], ['sidebar', 248]] as const) {
         assert.deepEqual(shellOptions(as).drawer, {
@@ -538,6 +548,108 @@ check("the shell's whole options, in both designs and both languages", () => {
   }
   Object.assign(THEME, before);
   state.language = 'en';
+});
+
+// ------------------------------------------------- the bars with larger text
+const DENSITY = 2.625;
+/** A phone with a status bar and a bottom inset of 24, at a system text size. */
+function onPhone(fontScale: number, run: () => void) {
+  const before = { ...THEME };
+  Object.assign(state, { os: 'android', density: DENSITY, fontScale, window: { width: 390, height: 800, fontScale }, insets: { top: 24, bottom: 24, left: 0, right: 0 } });
+  try {
+    run();
+  } finally {
+    Object.assign(THEME, before);
+    Object.assign(state, { os: 'web', density: undefined, fontScale: undefined, window: undefined, insets: undefined, language: 'en' });
+  }
+}
+/** The room that is `pixels` screen pixels, as a style. */
+const room = (pixels: number) => ({ paddingBottom: (pixels + 0.001) / DENSITY, marginBottom: -(pixels + 0.001) / DENSITY });
+
+// Text size; the title's and the Khmer label's size, line and room in pixels;
+// the header's height and the tab bar's in each language (none: the navigator's).
+const BARS = [
+  { at: 0.85, title: 28, titlePx: 19, header: undefined, km: { size: 13, line: 18, px: 8, bar: 88 }, en: { size: 10, bar: undefined } },
+  { at: 1, title: 28, titlePx: 21, header: undefined, km: { size: 13, line: 18, px: 11, bar: 88 }, en: { size: 10, bar: undefined } },
+  { at: 1.3, title: 28 * 1.3, titlePx: 29, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
+  { at: 2, title: 28 * 1.3, titlePx: 29, header: 97, km: { size: 13 * 1.3, line: 18 * 1.3, px: 14, bar: 94 }, en: { size: 13, bar: 78 } },
+];
+
+check('larger system text: titles and tab labels stop at 1.3 times, the bars grow, and at 1 nothing changes', () => {
+  for (const design of ['corporate', 'kids'] as const) {
+    for (const language of ['en', 'km'] as const) {
+      for (const bars of BARS) {
+        onPhone(bars.at, () => {
+          Object.assign(THEME, require(`../../../themes/tokens/${design}`).default);
+          (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
+          Object.assign(state, { language, isCorporate: design === 'corporate' });
+          const km = language === 'km';
+          const grown = bars.at > 1;
+          const where = `${design} ${language} at ${bars.at}`;
+          const title = { fontFamily: 'font-semi', fontSize: bars.title, color: THEME.colors.customHeaderTitle, ...(km ? room(bars.titlePx) : {}) };
+          const appBar = { backgroundColor: THEME.colors.customAppBar, ...(bars.header ? { height: bars.header } : {}) };
+          const height = km ? bars.km.bar : bars.en.bar;
+          const tabs = {
+            headerShown: false,
+            tabBarActiveTintColor: THEME.colors.primary,
+            tabBarInactiveTintColor: THEME.colors.onSurfaceVariant,
+            ...(grown ? { tabBarAllowFontScaling: false } : {}),
+            tabBarStyle: {
+              backgroundColor: THEME.colors.surface,
+              borderTopWidth: 1,
+              borderTopColor: THEME.colors.divider,
+              ...(km ? { height, paddingTop: 8, paddingBottom: 30 } : height ? { height } : {}),
+            },
+            tabBarLabelStyle: km
+              ? { fontFamily: 'font-semi', fontSize: bars.km.size, lineHeight: bars.km.line, ...room(bars.km.px) }
+              : { fontFamily: 'font-semi', fontSize: bars.en.size },
+          };
+          const fixed = grown ? { headerTitleAllowFontScaling: false } : {};
+          const phone = { headerShown: true, headerTitleAlign: 'center', headerTitleStyle: title, ...fixed, headerShadowVisible: false, headerStyle: appBar };
+          const drawer = { headerTitleAlign: 'center', headerTitleStyle: title, ...fixed, drawerPosition: 'right', overlayAccessibilityLabel: 'button.close' };
+          assert.deepEqual(shellOptions('tabs'), { tabs, phone, drawer, appBar }, where);
+        });
+      }
+    }
+  }
+});
+
+check('larger system text: every header either layout shows has the taller bar', () => {
+  onPhone(2, () => {
+    (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
+    for (const [file, who] of [[LEARNER_LAYOUT, LEARNER], [TEACHER_LAYOUT, TEACHER]] as const) {
+      profile = who;
+      path = who === LEARNER ? '/home' : '/teacher';
+      for (const as of ['tabs', 'drawer', 'rail', 'sidebar'] as const) {
+        const l = layout(file, as);
+        const shown = l.screens
+          .map(s => [s.name, { ...l.navigator.props.screenOptions, ...s.options }] as const)
+          .filter(([name, o]) => o.headerShown !== false && !['home', '[...old]'].includes(name) && !(as === 'tabs' && name === 'library/index'));
+        assert.ok(shown.length > 0, as);
+        for (const [name, o] of shown) assert.deepEqual([o.headerStyle?.height, o.headerTitleAllowFontScaling], [97, false], `${file} ${as} ${name}`);
+      }
+    }
+  });
+});
+
+check('a page with a title of its own: the same size, room by the title and not the language', () => {
+  const { useHeaderTitleSize } = require('../../../components/ui/barText');
+  const sizeOf = (khmer: boolean) => {
+    let got: unknown;
+    const Probe = () => {
+      got = useHeaderTitleSize(khmer);
+      return null;
+    };
+    render(h(Probe));
+    return got;
+  };
+  for (const [at, fontSize, pixels] of [[1, 28, 21], [2, 28 * 1.3, 29]] as const) {
+    onPhone(at, () => {
+      (THEME as any).fontSizes = { ...(THEME.fontSizes as object), h4: 28 };
+      assert.deepEqual(sizeOf(false), { fontSize }, `Latin at ${at}`);
+      assert.deepEqual(sizeOf(true), { fontSize, ...room(pixels) }, `Khmer at ${at}`);
+    });
+  }
 });
 
 // --------------------------------------------- room for the lowest Khmer signs

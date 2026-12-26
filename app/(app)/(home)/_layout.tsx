@@ -36,6 +36,7 @@ function HomeShell() {
     phoneHeaderOptions,
     drawerScreenOptions,
     drawerContent,
+    appBarStyle,
     litTabOptions,
   } = useNavShellOptions();
   const pathname = usePathname();
@@ -166,7 +167,7 @@ function HomeShell() {
           headerShown: !hasPermanentNav,
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.colors.customAppBar },
+          headerStyle: appBarStyle,
           title: t('drawer.library'),
         }}
       />
@@ -180,7 +181,7 @@ function HomeShell() {
           headerShown: !hasPermanentNav,
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.colors.customAppBar },
+          headerStyle: appBarStyle,
           title: t('screen.myProgress.title'),
         }}
       />
@@ -195,7 +196,7 @@ function HomeShell() {
           ),
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.colors.customAppBar },
+          headerStyle: appBarStyle,
           title: t('awards.detailTitle'),
         }}
       />
@@ -209,7 +210,7 @@ function HomeShell() {
           ),
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.colors.customAppBar },
+          headerStyle: appBarStyle,
           title: t('certificates.detailTitle'),
         }}
       />
@@ -218,7 +219,7 @@ function HomeShell() {
         options={{
           headerRight: hasPermanentNav ? undefined : () => <DrawerButton />,
           headerShadowVisible: false,
-          headerStyle: { backgroundColor: theme.colors.customAppBar },
+          headerStyle: appBarStyle,
           title: t('drawer.profile'),
         }}
       />

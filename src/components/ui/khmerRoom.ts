@@ -8,11 +8,11 @@
 import { PixelRatio, Platform } from 'react-native';
 
 /** The baseline stands this far below a line's middle, and ink may go this far further. */
-const NEEDED = 0.96;
+export const INK_BELOW_MIDDLE = 0.96;
 /** Below a line's middle, this far is where the next (cut away) line's tops show. */
 const NEXT_LINE = 0.61;
 /** The line height of a text given none, as a share of its size. */
-const NORMAL_LINE = 1.36;
+export const NORMAL_LINE = 1.36;
 const FLOAT_SLACK = 1e-6;
 
 /**
@@ -36,7 +36,7 @@ export function khmerRoom(
   const density = phone ? PixelRatio.get() : 1;
   // The slack keeps a float a hair off a whole number from counting as more.
   let units = Math.ceil(
-    Math.ceil(NEEDED * size - line / 2) * density - FLOAT_SLACK,
+    Math.ceil(INK_BELOW_MIDDLE * size - line / 2) * density - FLOAT_SLACK,
   );
   // Above one line, more room would show the line that was cut away.
   if (lines > 1) {

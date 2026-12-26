@@ -16,10 +16,13 @@ import { getSelectedLanguage } from '@/redux/slices';
 import { useFont, useNavShell } from '@/services';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DrawerContentComponentProps } from '@react-navigation/drawer';
+import { getDefaultHeaderHeight } from '@react-navigation/elements';
 import { useTranslation } from 'react-i18next';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
-import { khmerRoom } from './khmerRoom';
+import { useBarTextScale, useHeaderTitleSize } from './barText';
+import { INK_BELOW_MIDDLE, khmerRoom, NORMAL_LINE } from './khmerRoom';
 
 // Khmer tab bar labels (design v2.1 Khmer type scale): 13px/lineHeight 18
 // instead of the English 10px — Khmer text is illegible at that size.
@@ -32,6 +35,9 @@ const TAB_BAR_LABEL_LINE_HEIGHT_KM = 18;
 const TAB_BAR_BASE_HEIGHT_KM = 64;
 const TAB_BAR_PADDING_TOP_KM = 8;
 const TAB_BAR_PADDING_BOTTOM_KM = 6;
+const TAB_BAR_LABEL_FONT_SIZE = 10;
+// The navigator's own bar height.
+const TAB_BAR_DEFAULT_HEIGHT = 49;
 
 /**
  * Which shell to draw (useNavShell) and the options for it. A layout calls this
@@ -46,32 +52,69 @@ export function useNavShellOptions() {
   const { isRail, isSidebar, hasPermanentNav } = navShell;
   const isKhmer = useAppSelector(getSelectedLanguage) === 'km';
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  // With larger system text the bars' texts are sized here, up to a limit, and
+  // the bars grow by what the texts need.
+  const scale = useBarTextScale();
+  const grown = scale > 1;
 
   // Titles and tab labels are one-line texts: in Khmer they get room below for
   // the lowest signs.
+  const titleSize = useHeaderTitleSize(isKhmer);
   const headerTitleStyle = {
     fontFamily: font,
-    fontSize: theme.fontSizes.h4,
     color: theme.colors.customHeaderTitle,
-    ...(isKhmer ? khmerRoom(theme.fontSizes.h4) : {}),
+    ...titleSize,
   };
 
-  const tabBarLabelStyle = {
-    fontFamily: font,
-    fontSize: isKhmer ? TAB_BAR_LABEL_FONT_SIZE_KM : 10,
-    ...(isKhmer
+  // The header grows by what a Khmer title needs in either language: a page's
+  // own title may be a Khmer name while the app is in English.
+  const headerGrowth = Math.ceil(
+    2 * INK_BELOW_MIDDLE * theme.fontSizes.h4 * (scale - 1),
+  );
+  // Below a Dynamic Island the header counts a little less than the inset.
+  const statusBar =
+    Platform.OS === 'ios' && insets.top > 50 ? insets.top - 5 : insets.top;
+  const appBarStyle = {
+    backgroundColor: theme.colors.customAppBar,
+    ...(grown
       ? {
-          lineHeight: TAB_BAR_LABEL_LINE_HEIGHT_KM,
-          ...khmerRoom(
-            TAB_BAR_LABEL_FONT_SIZE_KM,
-            TAB_BAR_LABEL_LINE_HEIGHT_KM,
-          ),
+          height:
+            getDefaultHeaderHeight(window, false, statusBar) + headerGrowth,
         }
       : {}),
   };
 
+  const labelSize =
+    (isKhmer ? TAB_BAR_LABEL_FONT_SIZE_KM : TAB_BAR_LABEL_FONT_SIZE) * scale;
+  const labelLine = TAB_BAR_LABEL_LINE_HEIGHT_KM * scale;
+  const tabBarLabelStyle = {
+    fontFamily: font,
+    fontSize: labelSize,
+    ...(isKhmer
+      ? {
+          lineHeight: labelLine,
+          ...khmerRoom(labelSize, labelLine, 1, !grown),
+        }
+      : {}),
+  };
+  const labelGrowth = Math.ceil(
+    (isKhmer
+      ? TAB_BAR_LABEL_LINE_HEIGHT_KM
+      : NORMAL_LINE * TAB_BAR_LABEL_FONT_SIZE) *
+      (scale - 1),
+  );
+  // As the navigator counts it.
+  const tabBarBottom = Math.max(
+    insets.bottom - (Platform.OS === 'ios' ? 4 : 0),
+    0,
+  );
+
   return {
     ...navShell,
+
+    /** The header bar's `headerStyle`, for a screen that shows one. */
+    appBarStyle,
 
     /**
      * For a tab whose page is open without being the focused tab (a detail
@@ -91,16 +134,19 @@ export function useNavShellOptions() {
       headerShown: false,
       tabBarActiveTintColor: theme.colors.primary,
       tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
+      ...(grown ? { tabBarAllowFontScaling: false } : {}),
       tabBarStyle: {
         backgroundColor: theme.colors.surface,
         borderTopWidth: 1,
         borderTopColor: theme.colors.divider,
         ...(isKhmer
           ? {
-              height: TAB_BAR_BASE_HEIGHT_KM + insets.bottom,
+              height: TAB_BAR_BASE_HEIGHT_KM + labelGrowth + insets.bottom,
               paddingTop: TAB_BAR_PADDING_TOP_KM,
               paddingBottom: TAB_BAR_PADDING_BOTTOM_KM + insets.bottom,
             }
+          : grown
+          ? { height: TAB_BAR_DEFAULT_HEIGHT + labelGrowth + tabBarBottom }
           : {}),
       },
       tabBarLabelStyle,
@@ -111,14 +157,16 @@ export function useNavShellOptions() {
       headerShown: true,
       headerTitleAlign: 'center' as const,
       headerTitleStyle,
+      ...(grown ? { headerTitleAllowFontScaling: false } : {}),
       headerShadowVisible: false,
-      headerStyle: { backgroundColor: theme.colors.customAppBar },
+      headerStyle: appBarStyle,
     },
 
     /** The <Drawer> screenOptions. */
     drawerScreenOptions: {
       headerTitleAlign: 'center' as const,
       headerTitleStyle,
+      ...(grown ? { headerTitleAllowFontScaling: false } : {}),
       drawerPosition: hasPermanentNav ? ('left' as const) : ('right' as const),
       overlayAccessibilityLabel: t('button.close'),
       headerLeft: () => null,
