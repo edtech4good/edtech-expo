@@ -299,9 +299,7 @@ export default function AppTextField({
       ? [
           webOutlineStyle,
           {
-            minHeight: Math.ceil(
-              KHMER_FONT_LINE * INPUT_FONT_SIZE * fontScale,
-            ),
+            minHeight: Math.ceil(KHMER_FONT_LINE * INPUT_FONT_SIZE * fontScale),
           },
         ]
       : webOutlineStyle;
