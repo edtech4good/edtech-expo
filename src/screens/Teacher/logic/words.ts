@@ -84,6 +84,12 @@ export function asOfText(asof: string, now: Date, t: Translate, language: string
     : t('teacher.asOf', { date: dateTimeText(date, language) });
 }
 
-/** The note over a kept answer that could not be asked for again. */
-export const savedText = (savedAt: number, t: Translate, language: string): string =>
-  t('teacher.saved', { date: dateTimeText(new Date(savedAt), language) });
+/**
+ * The note over a kept answer that could not be asked for again: how old it is,
+ * by the server's time (`asof`), as the line at the end of the page says.
+ */
+export function savedText(asof: string, t: Translate, language: string): string {
+  const date = new Date(asof);
+  if (Number.isNaN(date.getTime())) return '';
+  return t('teacher.saved', { date: dateTimeText(date, language) });
+}

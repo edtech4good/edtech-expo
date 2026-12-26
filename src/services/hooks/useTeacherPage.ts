@@ -25,9 +25,11 @@ export interface TeacherAnswer<T> {
   /** What to show: fresh or kept. */
   data?: T;
   /**
-   * "Now", for "today" and "n days ago": the server's time of a fresh answer;
-   * for a kept one, the later of that and this device's clock (which can be
-   * wrong).
+   * "Now", for "today" and "n days ago", by the server's time: the answer's
+   * `asof` plus the time that has passed on this device since it arrived (none,
+   * if the clock was set back since). The device's clock only measures that; its
+   * time of day can be wrong. It stands in when there is no answer, or an `asof`
+   * that cannot be read.
    */
   now: Date;
   /** Nothing to show yet, and it is being asked for. */
@@ -113,10 +115,8 @@ export default function useTeacherPage<T extends { asof: string }>(
 
   const device = Date.now();
   const asof = data ? Date.parse(data.asof) : NaN;
-  const age = entry ? device - entry.savedAt : NaN;
-  const fresh = !status.failure && age >= 0 && age <= TEACHER_FRESH_MS;
   const now = new Date(
-    Number.isFinite(asof) ? (fresh ? asof : Math.max(asof, device)) : device,
+    entry && Number.isFinite(asof) ? asof + Math.max(0, device - entry.savedAt) : device,
   );
 
   return {

@@ -53,12 +53,13 @@ export function PageTitle({ title, hasHeader = false }: { title: string; hasHead
 }
 
 /** Over a kept answer that could not be asked for again. Nothing otherwise. */
-export function SavedNote<T>({ answer }: { answer: TeacherAnswer<T> }) {
+export function SavedNote<T extends { asof: string }>({ answer }: { answer: TeacherAnswer<T> }) {
   const { t } = useTranslation();
   const language = useAppSelector(getSelectedLanguage);
   const { text, theme } = usePageText();
   const small = useSmallSize();
-  if (!answer.stale || answer.savedAt === undefined) return null;
+  const asof = answer.data?.asof;
+  if (!answer.stale || asof === undefined) return null;
   return (
     <View
       testID="teacher-saved-note"
@@ -78,7 +79,7 @@ export function SavedNote<T>({ answer }: { answer: TeacherAnswer<T> }) {
           text('body', 'normal', small, theme.colors.onBackground, 18),
           { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
         ]}>
-        {savedText(answer.savedAt, t, language)}
+        {savedText(asof, t, language)}
       </Text>
       <TextLink
         testID="teacher-saved-retry"

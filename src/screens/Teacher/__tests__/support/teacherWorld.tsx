@@ -17,13 +17,13 @@ import { persistStore } from 'redux-persist';
 process.env.EXPO_PUBLIC_BASE_URL = 'http://student.test';
 process.env.EXPO_PUBLIC_SYNC_URL = 'http://central.test';
 
-// The device's clock, which a test can move.
+// The device's clock, which a test can move, or stop (`at`).
 const realNow = Date.now.bind(Date);
-export const clock = { skew: 0 };
-Date.now = () => realNow() + clock.skew;
-/** Set the device's clock to this moment. */
+export const clock = { skew: 0, at: null as number | null };
+Date.now = () => clock.at ?? realNow() + clock.skew;
+/** Stop the device's clock at this moment; call again to move it. */
 export const setClock = (ms: number) => {
-  clock.skew = ms - realNow();
+  clock.at = ms;
 };
 
 /** What reaches the disk: everything redux-persist writes. */
@@ -144,6 +144,7 @@ export function restart(teacher = 'teacher-1') {
   signOut();
   signIn(teacher);
   clock.skew = 0;
+  clock.at = null;
   world.offline = false;
   server.requests = [];
   server.routes.clear();

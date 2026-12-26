@@ -423,9 +423,11 @@ for (const look of ['kids', 'corporate'] as const) {
   });
 
   check(`${look}: a stale answer stays, with when it was saved and Retry`, () => {
-    const r = page({ data, savedAt: Date.parse('2026-12-20T09:00:00Z'), stale: true });
+    // The note says when the answer was made, not when this device got it.
+    const old = { ...data, asof: '2026-12-20T09:00:00.000Z' };
+    const r = page({ data: old, savedAt: Date.parse('2026-12-23T09:00:00Z'), stale: true });
     assert.ok(shows(r, 'the page'));
-    assert.ok(all(r).some(t => t.startsWith('teacher.saved{')));
+    assert.ok(all(r).some(t => t.startsWith('teacher.saved{') && /"date":"20 /.test(t)));
     refreshes = 0;
     press(r, 'teacher-saved-retry');
     assert.equal(refreshes, 1);

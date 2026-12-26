@@ -111,21 +111,12 @@ main(async () => {
     assert.equal(asOfText('', new Date(), en, 'en'), '');
   });
 
-  await check('a device a year behind the server: with the server\'s time as now, today', () => {
+  await check('the saved note has the date and the time of the answer', () => {
     zone('UTC');
-    // TeacherAnswer.now is the later of the two, so never before `asof`.
-    const asof = '2026-12-26T03:42:00.000Z';
-    const deviceNow = at('2025-12-26T03:42:00Z');
-    const now = new Date(Math.max(Date.parse(asof), deviceNow.getTime()));
-    assert.equal(asOfText(asof, now, en, 'en'), 'As of today, 03:42');
-    assert.equal(lastActiveWord('2026-12-25T03:00:00Z', now, en, 'en'), 'yesterday');
-  });
-
-  await check('the saved note has the date and the time of the device', () => {
-    zone('UTC');
-    const savedAt = Date.parse('2026-12-20T09:05:00Z');
-    assert.equal(savedText(savedAt, en, 'en'), 'Showing what was saved on 20 Dec 2026, 09:05');
-    assert.ok(savedText(savedAt, km, 'km').endsWith('09:05'));
-    assert.equal(dateTimeText(new Date(savedAt), 'en'), '20 Dec 2026, 09:05');
+    const asof = '2026-12-20T09:05:00.000Z';
+    assert.equal(savedText(asof, en, 'en'), 'Showing what was saved on 20 Dec 2026, 09:05');
+    assert.ok(savedText(asof, km, 'km').endsWith('09:05'));
+    assert.equal(savedText('', en, 'en'), '');
+    assert.equal(dateTimeText(new Date(asof), 'en'), '20 Dec 2026, 09:05');
   });
 });

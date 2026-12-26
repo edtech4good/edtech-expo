@@ -46,6 +46,7 @@ async function answered(id = 's1') {
 main(async () => {
   await check('first visit: loading, one request, then the answer, with the server\'s time as now', async () => {
     restart();
+    setClock(Date.parse(ASOF) + 5_000);
     serve(PATH('s1'), ok(answers.overview('s1')));
     server.hold = true;
     const page = mount(useOverview, 's1');
@@ -63,7 +64,7 @@ main(async () => {
     assert.equal(page.now.gone, false);
     assert.equal(page.now.unavailable, null);
     assert.equal(page.now.now.toISOString(), ASOF);
-    assert.ok(Math.abs(page.now.savedAt - Date.now()) < 5000);
+    assert.equal(page.now.savedAt, Date.now());
   });
 
   await check('a second visit within 15 s shows what is kept and asks nothing', async () => {
@@ -109,17 +110,62 @@ main(async () => {
     assert.equal(server.requests.length, 1);
   });
 
-  await check("a kept answer's now is the later of the server's time and the device's clock", async () => {
-    const page = await answered();
-    const asof = Date.parse(ASOF);
-    // A device a year behind the server: its clock is not believed.
-    setClock(asof - 365 * 86_400_000);
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  const asof = Date.parse(ASOF);
+  const nowOf = (page: { now: { now: Date } }) => page.now.now.getTime();
+
+  /** An answer that arrived when the device's clock showed `device`. */
+  async function arrivedAt(device: number, data: unknown = answers.overview('s1')) {
+    restart();
+    setClock(device);
+    serve(PATH('s1'), ok(data));
+    const page = mount(useOverview, 's1');
+    await settle();
+    return page;
+  }
+
+  const CLOCKS: Array<[string, number]> = [
+    ['right', asof],
+    ['26 hours ahead', asof + 26 * HOUR],
+    ['26 hours behind', asof - 26 * HOUR],
+  ];
+  for (const [name, device] of CLOCKS) {
+    await check(`with the device's clock ${name}, now is the server's time and what has passed`, async () => {
+      const page = await arrivedAt(device);
+      assert.equal(nowOf(page), asof);
+      setClock(device + 60_000);
+      page.rerender();
+      assert.equal(nowOf(page), asof + 60_000);
+    });
+  }
+
+  await check('a clock set back while the page is open: now is the time of the answer', async () => {
+    const page = await arrivedAt(asof + HOUR);
+    setClock(asof - 2 * HOUR);
     page.rerender();
-    assert.equal(page.now.now.toISOString(), ASOF);
-    // A device two days ahead, showing an old answer.
-    setClock(asof + 2 * 86_400_000);
-    page.rerender();
-    assert.ok(Math.abs(page.now.now.getTime() - (asof + 2 * 86_400_000)) < 5000);
+    assert.equal(nowOf(page), asof);
+  });
+
+  await check('a kept answer two days old, on a device with a wrong clock', async () => {
+    const device = asof + 26 * HOUR;
+    const first = await arrivedAt(device);
+    first.unmount();
+    setClock(device + 2 * DAY);
+    server.hold = true;
+    const page = mount(useOverview, 's1');
+    assert.equal(page.seen[0].now.getTime(), asof + 2 * DAY);
+    await release();
+  });
+
+  await check('without an answer, or with a time that cannot be read, now is the device\'s', async () => {
+    const page = await arrivedAt(asof + HOUR, { ...answers.overview('s1'), asof: 'not a time' });
+    assert.ok(page.now.data, 'the answer is shown');
+    assert.equal(nowOf(page), asof + HOUR);
+    restart();
+    setClock(asof + DAY);
+    const none = mount(useOverview, null);
+    assert.equal(nowOf(none), asof + DAY);
   });
 
   await check('refresh asks whatever the age, and joins a request that is out', async () => {
