@@ -478,6 +478,177 @@ main(async () => {
     assert.equal(columnOf(p, 'columnheader'), 200);
   });
 
+  const flatOf = (n: any) => Object.assign({}, ...[n.props.style].flat(9).filter(Boolean));
+  /** The drawn text holding these words. */
+  const textNode = (p: Page, id: string, words: string) =>
+    p.host(id).findAll(n => typeof n.type === 'string' && n.children.includes(words))[0];
+
+  await check('a head shows its label and the name of its lesson, a name button the name', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    assert.deepEqual(p.textsIn('glance-head-ls2'), ['Lesson 2', 'Two quizzes']);
+    assert.deepEqual(p.textsIn('glance-head-module-quiz'), ['Module quiz']);
+    assert.deepEqual(p.textsIn('glance-name-st3'), ['Learner 3']);
+  });
+
+  await check('a name and the name of a lesson are cut after two lines', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    // What a browser is told for numberOfLines.
+    assert.equal(flatOf(textNode(p, 'glance-name-st1', 'Learner 1')).WebkitLineClamp, 2);
+    assert.equal(flatOf(textNode(p, 'glance-head-ls2', 'Two quizzes')).WebkitLineClamp, 2);
+  });
+
+  await check('a try below 80 is in the warning colour', async () => {
+    for (const look of ['kids', 'corporate'] as const) {
+      const p = await wide({ look, learners: LEARNERS, module: MODULE });
+      const { colors } = require(`../../../themes/tokens/${look}`).default;
+      assert.notEqual(colors.warningText, colors.onSurfaceVariant);
+      // As a browser is given a colour.
+      const rgba = (hex: string) =>
+        `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},1.00)`;
+      assert.equal(flatOf(textNode(p, cell('st2', 'ls1'), '79%')).color, rgba(colors.warningText), look);
+    }
+  });
+
+  await check('the legend names the three marks', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    const en = texts('en');
+    assert.deepEqual(p.textsIn('glance-legend'), [
+      en('teacher.passed'),
+      `60% ${en('teacher.grid.best')}`,
+      `– ${en('teacher.notTried')}`,
+    ]);
+    assert.ok(p.host('glance-legend').findAll(n => (n.props as any).name === 'check').length > 0);
+  });
+
+  await check('on the web the names stay at the left, and a head is brought clear of them', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    for (const name of p.all(n => n.role === 'rowheader')) {
+      const flat = flatOf(name);
+      assert.equal(flat.position, 'sticky');
+      assert.equal(parseFloat(flat.left), 0);
+    }
+    assert.equal(parseFloat(style(p, 'glance-scroll').scrollPaddingLeft), 150);
+  });
+
+  await check('on a phone system the head and the last row are as high beside the names as in the cells', async () => {
+    const p = await wide({ os: 'android', fontScale: 1.5, learners: LEARNERS, module: MODULE });
+    const heights = gridHeights(18, 1.5);
+    const heightOf = (n: any) => parseFloat(flatOf(n).height);
+    const inCells = p.host('glance-scroll').findAll(n => typeof n.type === 'string');
+    const rowOf = (id: string) =>
+      inCells.filter(n => n.findAll(c => c.props['data-testid'] === id).length && flatOf(n).flexDirection === 'row');
+    for (const [id, height] of [
+      ['glance-head-ls1', heights.head],
+      ['glance-passed-ls1', heights.foot],
+    ] as const) {
+      const rows = rowOf(id).filter(n => flatOf(n).height !== undefined);
+      assert.equal(rows.length, 1, id);
+      assert.equal(heightOf(rows[0]), height, id);
+    }
+    assert.ok(heights.head !== heights.foot);
+  });
+
+  // Khmer lines are higher than Latin ones, also on a page in English.
+  for (const look of ['kids', 'corporate'] as const) {
+    for (const [what, learners, lessonName] of [
+      ["a learner's", [person('st1', 'ស្រីពៅ')], 'Plain'],
+      ["a lesson's", [person('st1', 'Plain')], 'ការដកលេខ'],
+    ] as const) {
+      await check(`${look}: ${what} Khmer name on an English page makes the rows higher`, async () => {
+        const module = moduleAnswer([lesson(1, lessonName, [quiz('c')])], { learners: [...learners] });
+        const p = await wide({ look, learners: [...learners], module });
+        const line = Math.round((look === 'kids' ? 14 : 13) * 1.6);
+        assert.ok(line > 18);
+        assert.equal(parseFloat(style(p, 'glance-row-st1').height), gridHeights(line, 1).row);
+      });
+    }
+    await check(`${look}: with Latin names on an English page the rows are the lower ones`, async () => {
+      const p = await wide({ look, learners: LEARNERS, module: MODULE });
+      assert.equal(parseFloat(style(p, 'glance-row-st1').height), gridHeights(18, 1).row);
+    });
+  }
+
+  await check('another module starts again at ten learners', async () => {
+    const learners = people(12);
+    const p = await wide({ learners, module: moduleAnswer(MODULE.lessons, { learners }) });
+    serve(paths.module('lv1'), ok(moduleAnswer(MODULE.lessons, { learners })));
+    await p.press('glance-show-all');
+    assert.equal(p.ids('glance-row-').length, 12);
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv1');
+    assert.equal(p.ids('glance-row-').length, 10);
+  });
+
+  await check('a refresh that brings the same answer draws no name and no cell again', async () => {
+    const cells = require('../glance/GridCells');
+    const drawn = { names: 0, cells: 0 };
+    const real = { NameCell: cells.NameCell.type, CellRow: cells.CellRow.type };
+    cells.NameCell.type = (props: unknown) => ((drawn.names += 1), real.NameCell(props));
+    cells.CellRow.type = (props: unknown) => ((drawn.cells += 1), real.CellRow(props));
+    try {
+      const p = await wide({ learners: LEARNERS, module: MODULE });
+      assert.ok(drawn.names >= 4 && drawn.cells >= 4);
+      drawn.names = drawn.cells = 0;
+      // The server's time differs at every answer; nothing else does.
+      const later = new Date(Date.parse(MODULE.asof) + 60_000).toISOString();
+      serve(paths.module('lv2'), ok(JSON.parse(JSON.stringify({ ...MODULE, asof: later }))));
+      await p.press('teacher-refresh');
+      assert.deepEqual(drawn, { names: 0, cells: 0 });
+      // And an answer that differs is drawn.
+      serve(paths.module('lv2'), ok({ ...MODULE, levelquiz: null }));
+      await p.press('teacher-refresh');
+      assert.ok(drawn.cells >= 4);
+    } finally {
+      cells.NameCell.type = real.NameCell;
+      cells.CellRow.type = real.CellRow;
+    }
+  });
+
+  await check('a module that is gone has the overview asked for again, once', async () => {
+    const p = await wide();
+    serve(paths.module('lv1'), { status: 404, body: { error: true } });
+    server.requests.length = 0;
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv1');
+    await p.rerender();
+    assert.equal(server.requests.filter(r => r === paths.overview()).length, 1);
+  });
+
+  await check('an award of somebody no longer in the class has no row', async () => {
+    const p = await wide({
+      learners: people(1),
+      module: moduleAnswer(MODULE.lessons, { learners: people(1) }),
+      overview: overviewWith(3, 1),
+    });
+    assert.deepEqual(p.ids('glance-earned-'), ['glance-earned-st1-aw0']);
+    assert.equal(p.has('glance-new-certificates'), false);
+  });
+
+  await check('"Last 7 days" stands below the table also when there is nothing new', async () => {
+    const halves = (p: Page) =>
+      p.host('glance-below').children.map(half =>
+        typeof half === 'string'
+          ? false
+          : half.findAll(n => n.props['data-testid'] === 'teacher-recent').length > 0,
+      );
+    let p = await wide({ width: 1099 });
+    assert.deepEqual(halves(p), [false, true]);
+    p = await wide({ width: 1099, overview: overviewWith(1) });
+    assert.deepEqual(halves(p), [true, false]);
+  });
+
+  await check('a class without a module says so', async () => {
+    begin();
+    shell.wide = true;
+    state.window = { width: 1280, height: 800, fontScale: 1 };
+    state.os = 'web';
+    serveClass([]);
+    serve(paths.overview(), ok({ ...overviewFor(people(1)), modules: [] }));
+    const p = await page();
+    assert.ok(p.texts().includes(texts('en')('teacher.learner.noModules')));
+    assert.equal(p.has('glance-table'), false);
+  });
+
   await check('a name opens the learner, a head the quiz page', async () => {
     const p = await wide({ learners: LEARNERS, module: MODULE });
     await p.press('glance-name-st2');
