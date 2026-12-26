@@ -444,7 +444,7 @@ main(async () => {
           matches: () => {
             throw new Error('not a valid selector');
           },
-          scrollIntoView: (options: unknown) => asked.push(options),
+          scrollIntoView: (options: unknown) => (asked as unknown[]).push(options),
         },
       });
     });
