@@ -83,17 +83,18 @@ export const HeadCell = memo(function HeadCell({
         onPress={() => onPress(column.key)}
         style={{
           flex: 1,
+          // Room for the focus ring, which the table's edge would cut.
+          margin: 3,
           alignItems: 'center',
           justifyContent: 'flex-end',
-          paddingHorizontal: 4,
-          paddingBottom: 7,
+          paddingHorizontal: 1,
+          paddingBottom: 4,
         }}>
         <Words
           size={size}
           line={18}
           weight="semi"
           color="soft"
-          numberOfLines={column.name ? 1 : 2}
           style={{ textAlign: 'center' }}>
           {column.label}
         </Words>
@@ -146,7 +147,7 @@ export const NameCell = memo(function NameCell({
         accessibilityRole="button"
         accessibilityLabel={name}
         onPress={() => onOpen(learner.studentid)}
-        style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 14 }}>
+        style={{ flex: 1, margin: 3, justifyContent: 'center', paddingHorizontal: 11 }}>
         <Text numberOfLines={2} style={text('body', 'bold', size, theme.colors.onBackground, 18)}>
           {name}
         </Text>
@@ -188,7 +189,6 @@ function Mark({ cell }: { cell: GridCell }) {
         />
       ) : (
         <Text
-          numberOfLines={2}
           style={[
             text('body', 'semi', size, theme.colors.warningText, 18),
             { textAlign: 'center' },
@@ -219,7 +219,9 @@ function useCellSentence() {
     });
 }
 
-const centred = { alignItems: 'center', justifyContent: 'center', flex: 1 } as const;
+// A height, not flex: in a browser Spoken puts this on a box of its own, inside
+// one with no size.
+const centred = { alignItems: 'center', justifyContent: 'center' } as const;
 
 /** A learner's cells, one for each column. */
 export const CellRow = memo(function CellRow({
@@ -273,7 +275,7 @@ export function PassedHead({ height, style }: { height: number; style?: ViewStyl
         },
         style,
       ]}>
-      <Words size={size} line={18} weight="semi" numberOfLines={2}>
+      <Words size={size} line={18} weight="semi">
         {t('teacher.passed')}
       </Words>
     </View>
@@ -314,12 +316,11 @@ export function PassedRow({
                 lesson: column.label,
                 result: of,
               })}
-              style={[centred, { paddingHorizontal: 4 }]}>
+              style={[centred, { height, paddingHorizontal: 4 }]}>
               <Words
                 size={size}
                 line={18}
                 weight="semi"
-                numberOfLines={2}
                 style={{ textAlign: 'center' }}>
                 {of}
               </Words>

@@ -1,0 +1,414 @@
+/**
+ * My class on a wide window: a module's table (who passed which quiz), what
+ * each cell shows and says, what a press opens, the lists beside it, and its
+ * loading, failing and changing module. Real hooks and reducers, over a
+ * stand-in server.
+ */
+import {
+  act,
+  answers,
+  assert,
+  ASOF,
+  begin,
+  check,
+  lesson,
+  moduleAnswer,
+  module_,
+  ok,
+  open,
+  paths,
+  people,
+  person,
+  quiz,
+  result,
+  serve,
+  serveClass,
+  server,
+  settle,
+  shell,
+  went,
+  C1,
+  h,
+} from './support/scoresWorld';
+import { state } from '../../../components/ui/__tests__/a11yHarness';
+import { main } from './support/checks';
+import { texts } from './support/i18n';
+import type {
+  TeacherModuleAnswer,
+  TeacherOverviewAnswer,
+  TeacherPerson,
+} from '../../../models/Teacher';
+import { keptNote } from '../logic/kept';
+import { columnWidth, gridHeights, newest } from '../glance/gridLogic';
+
+const Screen = require('../MyClassScreen').default;
+const page = () => open(() => h(Screen));
+
+const MODULES = [module_('lv1', 1, 'Counting'), module_('lv2', 2, 'Adding')];
+
+const overviewFor = (
+  learners: TeacherPerson[],
+  over: Partial<TeacherOverviewAnswer> = {},
+): TeacherOverviewAnswer => {
+  const base = answers.overview(C1, MODULES);
+  return {
+    ...base,
+    learners: learners.map(p => ({ ...base.learners[0], ...p, reasons: [] })),
+    totals: { ...base.totals, learners: learners.length },
+    ...over,
+  };
+};
+
+/** A wide window of this width, in this design, with this class and module. */
+async function wide({
+  look = 'kids' as 'kids' | 'corporate',
+  language = 'en' as 'en' | 'km',
+  width = 1280,
+  learners = people(3),
+  module = moduleAnswer([], { learners: people(3) }),
+  overview = {} as Partial<TeacherOverviewAnswer>,
+  fontScale = 1,
+  os = 'web' as 'web' | 'android',
+} = {}) {
+  begin(look, language);
+  shell.wide = true;
+  state.window = { width, height: 800, fontScale };
+  state.os = os;
+  serveClass(MODULES);
+  serve(paths.overview(), ok(overviewFor(learners, overview)));
+  serve(paths.module('lv2'), ok(module));
+  return page();
+}
+type Page = Awaited<ReturnType<typeof wide>>;
+
+/** What a cell says, and what it shows. */
+const said = (p: Page, id: string) => {
+  const words = p.textsIn(id);
+  return words[words.length - 1];
+};
+const shown = (p: Page, id: string) => p.textsIn(id).slice(0, -1).join('|');
+const style = (p: Page, id: string) =>
+  Object.assign({}, ...[p.host(id).props.style].flat(9).filter(Boolean));
+
+const LEARNERS = people(4);
+const quizResults = (rows: Array<[string, number, boolean?]>) =>
+  rows.map(([id, best, passed]) => result(id, best, passed));
+
+const MODULE: TeacherModuleAnswer = moduleAnswer(
+  [
+    // Out of order on purpose: columns follow the lesson numbers.
+    lesson(3, 'No quiz here', []),
+    lesson(2, 'Two quizzes', [
+      quiz('a', { results: quizResults([['st1', 90], ['st2', 90], ['st3', 20]]) }),
+      quiz('b', { results: quizResults([['st1', 80]]) }),
+    ]),
+    lesson(1, 'One quiz', [
+      quiz('c', {
+        results: quizResults([['st1', 80], ['st2', 79.6, false], ['st3', 40]]),
+      }),
+    ]),
+  ],
+  {
+    learners: LEARNERS,
+    levelquiz: { tried: 1, passed: 1, average: 100, hard: false, results: [result('st1', 100)] },
+  },
+);
+
+const cell = (learner: string, column: string) => `glance-cell-${learner}-${column}`;
+
+main(async () => {
+  await check('the older time of the kept answers is the one noted', () => {
+    const fresh = { data: 1, stale: false, savedAt: 50 };
+    assert.deepEqual(keptNote(fresh, fresh), { stale: false, savedAt: 50 });
+    assert.deepEqual(keptNote(fresh, { data: 1, stale: true, savedAt: 20 }), {
+      stale: true,
+      savedAt: 20,
+    });
+    assert.deepEqual(
+      keptNote({ data: 1, stale: true, savedAt: 30 }, { data: 1, stale: true, savedAt: 20 }),
+      { stale: true, savedAt: 20 },
+    );
+    assert.deepEqual(
+      keptNote({ data: 1, stale: true, savedAt: 10 }, { data: 1, stale: true, savedAt: 20 }),
+      { stale: true, savedAt: 10 },
+    );
+    assert.equal(keptNote({ stale: false }, { data: 1, stale: true, savedAt: 20 }).stale, false);
+  });
+
+  await check('the columns share the width, never narrower than 96', () => {
+    assert.equal(columnWidth(750, 4), 150);
+    assert.equal(columnWidth(400, 4), 96);
+    assert.equal(columnWidth(0, 0), 96);
+  });
+
+  await check('at most five new things, the newest first', () => {
+    const times = ['2026-12-01', '2026-12-05', '2026-12-03', '2026-12-09', '2026-12-02', '2026-12-04'];
+    assert.deepEqual(newest(times, t => t), [
+      '2026-12-09', '2026-12-05', '2026-12-04', '2026-12-03', '2026-12-02',
+    ]);
+  });
+
+  for (const look of ['kids', 'corporate'] as const) {
+    await check(`${look}: columns are the quizzes in teaching order, the module quiz last`, async () => {
+      const p = await wide({ look, learners: LEARNERS, module: MODULE });
+      assert.deepEqual(p.ids('glance-head-'), [
+        'glance-head-ls1',
+        'glance-head-ls2',
+        'glance-head-module-quiz',
+      ]);
+      assert.equal(p.label('glance-head-ls2'), 'Lesson 2, Two quizzes');
+      assert.equal(p.label('glance-head-module-quiz'), 'Module quiz');
+    });
+
+    await check(`${look}: a cell shows and says passed, the best try, "1 of 2" or nothing tried`, async () => {
+      const p = await wide({ look, learners: LEARNERS, module: MODULE });
+      const is = (learner: string, column: string, words: string, sentence: string) => {
+        assert.equal(shown(p, cell(learner, column)), words, `${learner} ${column}`);
+        assert.equal(said(p, cell(learner, column)), sentence);
+      };
+      is('st1', 'ls1', '', 'Learner 1, Lesson 1: Passed');
+      is('st2', 'ls1', '79%', 'Learner 2, Lesson 1: best 79%');
+      is('st3', 'ls1', '40%', 'Learner 3, Lesson 1: best 40%');
+      is('st4', 'ls1', '–', 'Learner 4, Lesson 1: Not tried');
+      is('st1', 'ls2', '', 'Learner 1, Lesson 2: Passed');
+      is('st2', 'ls2', '1 of 2', 'Learner 2, Lesson 2: 1 of 2');
+      is('st3', 'ls2', '0 of 2', 'Learner 3, Lesson 2: 0 of 2');
+      is('st4', 'ls2', '–', 'Learner 4, Lesson 2: Not tried');
+      is('st1', 'module-quiz', '', 'Learner 1, Module quiz: Passed');
+      // A passed cell is a check, not only a colour.
+      assert.equal(p.all(n => n.name === 'check').length > 1, true);
+    });
+
+    await check(`${look}: the last row counts who passed all quizzes of a column`, async () => {
+      const p = await wide({ look, learners: LEARNERS, module: MODULE });
+      for (const [column, label, passed] of [
+        ['ls1', 'Lesson 1', 1],
+        ['ls2', 'Lesson 2', 1],
+        ['module-quiz', 'Module quiz', 1],
+      ] as const) {
+        assert.equal(shown(p, `glance-passed-${column}`), `${passed} of 4`);
+        assert.equal(said(p, `glance-passed-${column}`), `Passed, ${label}: ${passed} of 4`);
+      }
+    });
+  }
+
+  await check('a module without a quiz of its own has no such column', async () => {
+    const p = await wide({ learners: LEARNERS, module: { ...MODULE, levelquiz: null } });
+    assert.deepEqual(p.ids('glance-head-'), ['glance-head-ls1', 'glance-head-ls2']);
+  });
+
+  await check('learners who do not take the module have no row', async () => {
+    const p = await wide({ learners: people(6), module: moduleAnswer(MODULE.lessons, { learners: people(2) }) });
+    assert.deepEqual(p.ids('glance-row-'), ['glance-row-st1', 'glance-row-st2']);
+    assert.equal(shown(p, 'glance-passed-ls1').endsWith('of 2'), true);
+  });
+
+  for (const count of [10, 11, 200]) {
+    await check(`${count} learners: ten rows first, "Show all" above ten`, async () => {
+      const learners = people(count);
+      const p = await wide({ learners, module: moduleAnswer(MODULE.lessons, { learners }) });
+      assert.equal(p.ids('glance-row-').length, 10);
+      assert.equal(p.has('glance-show-all'), count > 10);
+      const words = p.texts();
+      assert.equal(words.includes(`10 of ${count} learners shown`), count > 10);
+      if (count === 10) return;
+      await p.press('glance-show-all');
+      assert.equal(p.ids('glance-row-').length, count);
+      assert.equal(p.has('glance-show-all'), false);
+      assert.ok(!p.texts().some(s => s.endsWith('learners shown')));
+    });
+  }
+
+  await check('a name opens the learner, a head the quiz page', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    await p.press('glance-name-st2');
+    await p.press('glance-head-ls2');
+    await p.press('glance-head-module-quiz');
+    assert.deepEqual(went, [
+      { pathname: '/teacher/learners/[studentid]', params: { studentid: 'st2' } },
+      '/teacher/scores/ls2',
+      '/teacher/scores/module/lv2',
+    ] as unknown as string[]);
+  });
+
+  await check('on the web it is a table with rows, headers and cells', async () => {
+    const p = await wide({ learners: LEARNERS, module: MODULE });
+    const count = (role: string) => p.all(n => n.role === role).length;
+    assert.equal(count('table'), 1);
+    assert.equal(count('row'), 6);
+    assert.equal(count('columnheader'), 4);
+    assert.equal(count('rowheader'), 5);
+    assert.equal(count('cell'), 15);
+  });
+
+  for (const language of ['en', 'km'] as const) {
+    for (const fontScale of [1, 2]) {
+      await check(`${language} at text size ${fontScale}: the two halves of a phone system have equal rows`, async () => {
+        const p = await wide({ language, fontScale, os: 'android', learners: LEARNERS, module: MODULE });
+        const heights = gridHeights(language === 'km' ? 22 : 18, fontScale);
+        const names = p.host('glance-names');
+        const nameRows = names.findAll(n => typeof n.type === 'string' && n.props.role === 'rowheader');
+        const heightOf = (n: any) => parseFloat(Object.assign({}, ...[n.props.style].flat(9).filter(Boolean)).height);
+        // Four learners and the last row, beside four rows of cells and theirs.
+        assert.deepEqual(nameRows.map(heightOf), [
+          heights.row, heights.row, heights.row, heights.row, heights.foot,
+        ]);
+        assert.deepEqual(
+          p.ids('glance-row-').map(id => parseFloat(style(p, id).height)),
+          [heights.row, heights.row, heights.row, heights.row],
+        );
+        const head = names.findAll(n => typeof n.type === 'string' && n.props.role === 'columnheader')[0];
+        assert.equal(heightOf(head), heights.head);
+      });
+    }
+  }
+
+  await check('the rows grow with the text size and hold two lines', () => {
+    assert.ok(gridHeights(22, 2).row >= 2 * 22 * 2);
+    assert.ok(gridHeights(22, 2).head >= 3 * 22 * 2);
+    assert.ok(gridHeights(22, 2).foot >= 2 * 22 * 2);
+    assert.equal(gridHeights(18, 1).row, 47);
+  });
+
+  const overviewWith = (awards: number, certificates = 0) => ({
+    newawards: Array.from({ length: awards }, (_, i) => ({
+      studentid: `st${(i % 3) + 1}`,
+      earnedat: `2026-12-${10 + i}T00:00:00.000Z`,
+      level: { levelid: `aw${i}`, levelname: i === 0 ? null : `Module ${i}`, levelorder: 1 },
+    })),
+    newcertificates: Array.from({ length: certificates }, (_, i) => ({
+      studentid: 'st2',
+      issuedat: ASOF,
+      scope: 'level' as const,
+      scopeid: `c${i}`,
+      name: 'Adding certificate',
+    })),
+  });
+
+  for (const count of [0, 1, 6]) {
+    await check(`${count} new awards: ${Math.min(count, 5)} rows, and no heading when there are none`, async () => {
+      const p = await wide({ overview: overviewWith(count) });
+      assert.equal(p.ids('glance-earned-').length, Math.min(count, 5));
+      assert.equal(p.has('glance-new-awards'), count > 0);
+      assert.equal(p.has('glance-new-certificates'), false);
+    });
+  }
+
+  await check('new awards are newest first; a missing module name says "Module"', async () => {
+    const p = await wide({ overview: overviewWith(2, 1) });
+    assert.deepEqual(p.ids('glance-earned-'), [
+      'glance-earned-st2-aw1',
+      'glance-earned-st1-aw0',
+      'glance-earned-st2-level-c0',
+    ]);
+    assert.equal(p.label('glance-earned-st1-aw0'), `Learner 1, ${texts('en')('awards.module')}`);
+    assert.equal(p.label('glance-earned-st2-level-c0'), 'Learner 2, Adding certificate');
+    await p.press('glance-earned-st2-aw1');
+    assert.deepEqual(went, [
+      { pathname: '/teacher/learners/[studentid]', params: { studentid: 'st2' } },
+    ] as unknown as string[]);
+  });
+
+  await check('from 1100 the lists stand beside the table, below it under that', async () => {
+    let p = await wide({ width: 1100 });
+    assert.equal(p.has('glance-side'), true);
+    assert.equal(p.has('glance-below'), false);
+    p = await wide({ width: 1099, overview: overviewWith(1) });
+    assert.equal(p.has('glance-below'), true);
+    assert.equal(p.has('teacher-look'), true);
+    assert.equal(p.has('teacher-recent'), true);
+    assert.equal(p.has('glance-new-awards'), true);
+  });
+
+  await check('a phone asks for no module and shows no table', async () => {
+    begin();
+    serveClass(MODULES);
+    serve(paths.overview(), ok(overviewFor(people(3))));
+    const p = await page();
+    assert.equal(p.has('teacher-glance'), false);
+    assert.equal(p.has('teacher-recent'), true);
+    assert.deepEqual(server.requests, [paths.classes, paths.overview()]);
+  });
+
+  await check('a module that cannot be had says so with Retry; the rest of the page stays', async () => {
+    const p = await wide();
+    serve(paths.module('lv1'), { status: 500, body: { error: true } });
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv1');
+    assert.equal(p.has('glance-unavailable'), true);
+    assert.equal(p.has('glance-table'), false);
+    assert.equal(p.has('teacher-recent'), true);
+    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(2) })));
+    await p.press('glance-retry');
+    assert.equal(p.ids('glance-row-').length, 2);
+  });
+
+  await check('another module chosen while the first still loads is the one shown', async () => {
+    begin();
+    shell.wide = true;
+    state.window = { width: 1280, height: 800, fontScale: 1 };
+    state.os = 'web';
+    serveClass(MODULES);
+    serve(paths.overview(), ok(overviewFor(people(3))));
+    server.hold = true;
+    const p = await page();
+    await act(async () => {
+      server.held.splice(0).forEach(go => go());
+    });
+    await settle();
+    await act(async () => {
+      server.held.splice(0).forEach(go => go());
+    });
+    await settle();
+    assert.equal(p.has('glance-loading'), true);
+    assert.ok(p.textsIn('glance-loading').includes(texts('en')('teacher.loading')));
+    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(1) })));
+    serve(paths.module('lv2'), ok(moduleAnswer([], { learners: people(2) })));
+    await p.press('glance-module');
+    await p.press('glance-module-dialog-option-lv1');
+    server.hold = false;
+    // The later request answers first, then the earlier one.
+    await act(async () => {
+      server.held.splice(0).reverse().forEach(go => go());
+    });
+    await settle();
+    assert.equal(p.ids('glance-row-').length, 1);
+    assert.equal(p.label('glance-module'), 'Module, Counting');
+  });
+
+  await check('one module is a plain heading, not a button', async () => {
+    begin();
+    shell.wide = true;
+    state.window = { width: 1280, height: 800, fontScale: 1 };
+    serveClass([MODULES[0]]);
+    serve(paths.overview(), ok({ ...overviewFor(people(1)), modules: [MODULES[0]] }));
+    serve(paths.module('lv1'), ok(moduleAnswer([], { learners: people(1) })));
+    const p = await page();
+    assert.equal(p.host('glance-module').props.role, 'heading');
+    assert.equal(p.textsIn('glance-module').join(), 'Counting');
+  });
+
+  await check('refreshing asks for the overview and the module; a failed module is noted', async () => {
+    const p = await wide();
+    server.requests.length = 0;
+    serve(paths.module('lv2'), { network: true });
+    await p.press('teacher-refresh');
+    assert.ok(server.requests.includes(paths.overview()));
+    assert.ok(server.requests.includes(paths.module('lv2')));
+    assert.equal(p.has('teacher-saved-note'), true);
+    assert.equal(p.has('glance-table'), true);
+  });
+
+  await check('Khmer: the table speaks Khmer', async () => {
+    const p = await wide({ language: 'km', learners: LEARNERS, module: MODULE });
+    const km = texts('km');
+    assert.equal(
+      said(p, cell('st4', 'ls1')),
+      km('teacher.grid.cell', {
+        name: 'Learner 4',
+        lesson: km('screen.level.lessonChip', { n: 1 }),
+        result: km('teacher.notTried'),
+      }),
+    );
+  });
+});

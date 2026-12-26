@@ -75,7 +75,7 @@ export const passedCount = (
 /** The columns beside the names share the width, none narrower than the least. */
 export function columnWidth(tableWidth: number, columns: number): number {
   if (columns < 1) return COLUMN_MIN;
-  return Math.max(COLUMN_MIN, Math.floor((tableWidth - NAME_WIDTH) / columns));
+  return Math.max(COLUMN_MIN, (tableWidth - NAME_WIDTH) / columns);
 }
 
 /**
