@@ -619,6 +619,52 @@ check('kids type: nothing under its caption size; the small print of these pages
   assert.deepEqual(sizes, [14, 12.5]);
 });
 
+for (const look of ['kids', 'corporate'] as const) {
+  const size = look === 'kids' ? 14 : 12.5;
+  const drawn = (props: Record<string, unknown>) => {
+    design(look);
+    state.language = 'en';
+    const r = render(h(P.PersonName, { testID: 'person', style: { fontSize: 14, lineHeight: 20 }, ...props }));
+    const texts = r.root
+      .findAll(n => n.type === RN.Text)
+      .map(n => ({
+        text: textsOf(n).join(''),
+        style: Object.assign({}, ...[n.props.style].flat(9).filter(Boolean)) as Record<string, any>,
+        lines: n.props.numberOfLines as number | undefined,
+      }));
+    return { r, texts };
+  };
+
+  check(`${look}: a name alone is the name; a shared one has the username after it, small`, () => {
+    assert.deepEqual(drawn({ name: 'Testa', username: null }).texts.map(t => t.text), ['Testa']);
+    const { texts } = drawn({ name: 'Testa', username: 'testa.k' });
+    assert.deepEqual(texts.map(t => t.text), ['Testa', 'testa.k']);
+    assert.equal(parseFloat(texts[1].style.fontSize), size);
+  });
+
+  check(`${look}: without a line limit the username stands beside the name or below it`, () => {
+    const { r, texts } = drawn({ name: 'Testa', username: 'testa.k' });
+    const box = hosts(r, p => p['data-testid'] === 'person')[0].props.style;
+    assert.equal(box.flexDirection, 'row');
+    assert.equal(box.flexWrap, 'wrap');
+    assert.ok(texts.every(t => t.lines === undefined));
+  });
+
+  check(`${look}: of two lines the username has the second; alone a name has both`, () => {
+    const two = drawn({ name: 'Testa', username: 'testa.k', numberOfLines: 2 });
+    assert.deepEqual(two.texts.map(t => t.lines), [1, 1]);
+    assert.notEqual(hosts(two.r, p => p['data-testid'] === 'person')[0].props.style.flexDirection, 'row');
+    assert.deepEqual(drawn({ name: 'Testa', username: null, numberOfLines: 2 }).texts.map(t => t.lines), [2]);
+  });
+
+  check(`${look}: a cut Khmer name keeps room for its lowest signs; a Latin one needs none`, () => {
+    const khmer = drawn({ name: 'ក្រវាន់', username: null, numberOfLines: 2 }).texts[0].style;
+    assert.ok(parseFloat(khmer.paddingBottom) > 0);
+    const latin = drawn({ name: 'Testa', username: null, numberOfLines: 2 }).texts[0].style;
+    assert.equal(latin.paddingBottom, undefined);
+  });
+}
+
 check('what follows a row\'s text moves below it rather than squeeze it', () => {
   const basisOf = (fontScale: number) => {
     state.window = { width: 390, height: 800, fontScale };

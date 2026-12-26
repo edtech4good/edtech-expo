@@ -26,6 +26,40 @@ export function shownName({ firstname, username }: Named): {
   return { name, username: name === username ? null : username };
 }
 
+/** What a list of learners calls one of them. */
+export interface ListName {
+  name: string;
+  /** Beside the name, only when the name alone does not tell who it is. */
+  username: string | null;
+}
+
+/** Two first names are the same whatever their end spaces, capitals and Unicode form. */
+const sameName = (firstname: string) => firstname.trim().normalize('NFC').toLowerCase();
+
+/**
+ * The names of a list of learners, by `studentid`: the first name alone (as
+ * shownName gives it), and the username too for those who share theirs with
+ * somebody else of the same list. Give it everybody the answer names, not only
+ * the rows that are drawn.
+ */
+export function listNames(
+  people: readonly (Named & Pick<TeacherPerson, 'studentid'>)[],
+): Map<string, ListName> {
+  const holders = new Map<string, Set<string>>();
+  for (const { studentid, firstname } of people) {
+    const key = sameName(firstname);
+    if (!key) continue;
+    holders.set(key, (holders.get(key) ?? new Set()).add(studentid));
+  }
+  return new Map(
+    people.map(person => {
+      const { name, username } = shownName(person);
+      const shared = (holders.get(sameName(person.firstname))?.size ?? 0) > 1;
+      return [person.studentid, { name, username: shared ? username : null }];
+    }),
+  );
+}
+
 // No \p{…} classes: the letter ranges are written out, so that every
 // JavaScript engine the app runs on reads them alike.
 const LATIN_LETTER = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u1E00-\u1EFF]/;
