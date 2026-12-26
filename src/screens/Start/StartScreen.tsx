@@ -10,11 +10,16 @@ import {
 } from '@/components';
 import { useDesign } from '@/services';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Text, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import { DECORATIVE_IMAGE } from '@/components/ui/a11yHidden';
 
-export default function StartScreen() {
+export default function StartScreen({
+  fontsLoaded = true,
+}: {
+  /** False while the app's fonts are still loading. */
+  fontsLoaded?: boolean;
+}) {
   const theme = useTheme();
   const { t } = useTranslation();
   const { isCorporate } = useDesign();
@@ -44,6 +49,12 @@ export default function StartScreen() {
     );
   }
 
+  // On a phone, a font named before it has loaded can leave the phone's own
+  // font kept under that name until the app is started again. So the words name
+  // none until the fonts are there.
+  const namesFont = fontsLoaded || Platform.OS === 'web';
+  const welcome = t('screen.login.welcomeMessage');
+
   return (
     <LayoutScrollView backgroundColor={theme.colors.surface}>
       <DefaultBackgroundImage />
@@ -61,9 +72,23 @@ export default function StartScreen() {
           <SizedBox.Large height />
           <SizedBox.Large height />
           <SizedBox.Large height />
-          <H2 fontWeight="semi" color={theme.colors.primary}>
-            {t('screen.login.welcomeMessage')}
-          </H2>
+          {namesFont ? (
+            <H2 fontWeight="semi" color={theme.colors.primary}>
+              {welcome}
+            </H2>
+          ) : (
+            <Text
+              style={{
+                color: theme.colors.primary,
+                fontSize: theme.fontSizes.h2,
+                lineHeight: theme.lineHeights.h2,
+                alignSelf: 'center',
+                textAlign: 'center',
+                textAlignVertical: 'center',
+              }}>
+              {welcome}
+            </Text>
+          )}
         </Column>
         <Image
           source={Images.CharacterGroup}
