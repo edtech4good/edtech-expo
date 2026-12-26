@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTeacherClass, useTeacherQuiz } from '@/services';
@@ -28,7 +28,8 @@ export default function QuizScoresScreen({ kind }: { kind: 'lesson' | 'module' }
         ? t('screen.level.lessonChip', { n: lesson.lessonorder })
         : t('teacher.nav.scores');
   const navigation = useNavigation();
-  useEffect(() => {
+  // Before the page is painted: no frame has one lesson under another's name.
+  useLayoutEffect(() => {
     navigation.setOptions({ title });
   }, [navigation, title]);
 

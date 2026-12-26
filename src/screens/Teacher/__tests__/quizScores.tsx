@@ -29,6 +29,7 @@ import {
   module_,
   answers,
 } from './support/scoresWorld';
+import React from 'react';
 
 const QuizScoresScreen = require('../QuizScoresScreen').default;
 const { missedQuestions, questionWords } = require('../scores/scoresLogic');
@@ -316,6 +317,31 @@ main(async () => {
     assert.equal(titles.at(-1), 'Lesson 8');
     assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
     assert.equal(p.ids('quiz-question-').length, 5);
+  });
+
+  await check('the header has the name of the lesson shown before anything is painted', async () => {
+    begin();
+    serveLesson();
+    serve(paths.lesson('ls8'), ok(quizAnswer([QUIZ], LEARNERS, { lesson: { lessonid: 'ls8', lessonname: 'Another', lessonorder: 8 } })));
+    // Beside the page: its layout effect runs after the page's, and before any
+    // effect that waits for the paint.
+    const atLayout: Array<string | undefined> = [];
+    const Probe = () => {
+      React.useLayoutEffect(() => {
+        atLayout.push(titles.at(-1));
+      });
+      return null;
+    };
+    const p = await open(() =>
+      h(React.Fragment, null, h(QuizScoresScreen, { kind: 'lesson' }), h(Probe)),
+    );
+    route.params = { lessonid: 'ls8' };
+    await p.rerender();
+    route.params = { lessonid: 'ls7' };
+    atLayout.length = 0;
+    await p.rerender();
+    assert.ok(p.texts().includes('Adding to ten'));
+    assert.equal(atLayout[0], 'Lesson 7');
   });
 
   await check('a lesson already kept, shown at once, also starts anew', async () => {
