@@ -36,6 +36,22 @@ export const world = {
   overview: {} as Record<string, unknown>,
   /** How many search inputs have been made. */
   inputs: 0,
+  /** Whether the page is the one looked at, and how often it was scrolled. */
+  shown: true,
+  scrolls: 0,
+};
+
+const focusListeners = new Set<() => void>();
+/** Leave the page for another, or come back to it. */
+export const look = {
+  away: () => act(() => {
+    world.shown = false;
+    focusListeners.forEach(listener => listener());
+  }),
+  back: () => act(() => {
+    world.shown = true;
+    focusListeners.forEach(listener => listener());
+  }),
 };
 
 export const t = (key: string, options?: Record<string, unknown>) =>
@@ -71,6 +87,21 @@ extra['react-i18next'] = { __esModule: true, useTranslation: () => ({ t }) };
 extra['expo-router'] = {
   __esModule: true,
   router: { navigate: (to: unknown) => world.went.push(to) },
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    React.useEffect(() => {
+      let leave: void | (() => void);
+      const change = () => {
+        leave?.();
+        leave = world.shown ? effect() : undefined;
+      };
+      change();
+      focusListeners.add(change);
+      return () => {
+        focusListeners.delete(change);
+        leave?.();
+      };
+    }, [effect]);
+  },
 };
 const store = () => ({
   setting: { language: state.language },
@@ -121,6 +152,8 @@ export function start(look: Look = 'kids', language: 'en' | 'km' = 'en') {
     classesLoaded: true,
     overview: answered(answers.overview()),
     inputs: 0,
+    shown: true,
+    scrolls: 0,
   });
 }
 
@@ -146,10 +179,13 @@ const nodeMock = {
   createNodeMock: (el: any) => {
     if (el.type === 'input') world.inputs += 1;
     const nothing = () => undefined;
+    const scrolled = () => {
+      world.scrolls += 1;
+    };
     return {
       focus: nothing,
-      scroll: nothing,
-      scrollTo: nothing,
+      scroll: scrolled,
+      scrollTo: scrolled,
       addEventListener: nothing,
       removeEventListener: nothing,
       contains: () => false,

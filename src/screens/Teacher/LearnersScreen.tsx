@@ -18,6 +18,7 @@ import LearnerRow from './learners/LearnerRow';
 import { openLearner } from './learners/openLearner';
 import { onShowEverybody } from './learners/showEverybody';
 import useDay from './learners/useDay';
+import useStartAtTop from './learners/useStartAtTop';
 import { searchLearners, sortLearners } from './logic/order';
 import {
   AsOfLine,
@@ -85,12 +86,19 @@ export default function LearnersScreen() {
     setQueryClass(current.standardid);
     if (queryClass !== undefined) setQuery('');
   }
-  useEffect(() => onShowEverybody(() => setQuery('')), []);
-
-  // Another class or another order starts at the top.
-  useEffect(() => {
-    list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [current?.standardid, sort]);
+  // Another class, another order and "See all" start at the top.
+  const startAtTop = useStartAtTop(() =>
+    list.current?.scrollToOffset({ offset: 0, animated: false }),
+  );
+  useEffect(() => startAtTop(), [current?.standardid, sort, startAtTop]);
+  useEffect(
+    () =>
+      onShowEverybody(() => {
+        setQuery('');
+        startAtTop();
+      }),
+    [startAtTop],
+  );
 
   const learners = data?.learners ?? NOBODY;
   const sorted = useMemo(() => sortLearners(learners, sort), [learners, sort]);

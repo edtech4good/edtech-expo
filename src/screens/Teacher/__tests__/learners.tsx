@@ -3,7 +3,7 @@
  * row says, the field staying the same one while the list changes, a new class,
  * a long list and the empty one, in both designs.
  */
-import { act, answered, assert, h, show, start, t, world } from './support/pageWorld';
+import { act, answered, assert, h, look as visit, show, start, t, world } from './support/pageWorld';
 import { check, done } from '../../../components/ui/__tests__/a11yHarness';
 import type { TeacherOverviewLearner } from '../../../models/Teacher';
 import { showEverybody } from '../learners/showEverybody';
@@ -154,6 +154,55 @@ check('asking for everybody clears the search', () => {
   page.type('anna');
   act(() => showEverybody());
   assert.equal(page.rows(PREFIX).length, 6);
+  page.close();
+});
+
+check('another order, another class and "See all" take a list that is shown to its top', () => {
+  start();
+  overview(CLASS);
+  const page = show(Screen);
+  const scrolledBy = (action: () => void) => {
+    const before = world.scrolls;
+    action();
+    return world.scrolls > before;
+  };
+  assert.ok(scrolledBy(() => page.press('teacher-sort-look')), 'order');
+  assert.ok(scrolledBy(() => {
+    world.classId = 's2';
+    page.update();
+  }), 'class');
+  assert.ok(scrolledBy(() => act(() => showEverybody())), 'See all');
+  assert.ok(!scrolledBy(() => page.type('an')), 'typing');
+  page.close();
+});
+
+check('a list that is not shown goes to its top when it is shown again', () => {
+  start();
+  overview(CLASS);
+  world.sort = 'look';
+  const page = show(Screen);
+  const visitAndCount = (whileAway: () => void) => {
+    visit.away();
+    const before = world.scrolls;
+    whileAway();
+    assert.equal(world.scrolls, before, 'nothing while it cannot be seen');
+    visit.back();
+    return world.scrolls - before;
+  };
+  // "See all" when the order is "Needs a look" already.
+  assert.equal(visitAndCount(() => act(() => showEverybody())), 1, 'See all');
+  assert.equal(visitAndCount(() => {
+    world.classId = 's2';
+    page.update();
+  }), 1, 'class');
+  assert.equal(visitAndCount(() => {
+    world.sort = 'name';
+    page.update();
+  }), 1, 'order');
+  // Back from a learner: where it was, with the words still there.
+  page.type('an');
+  assert.equal(visitAndCount(() => page.update()), 0, 'nothing changed');
+  assert.equal(page.hosts(p => p['data-testid'] === 'teacher-search')[0].props.value, 'an');
   page.close();
 });
 
