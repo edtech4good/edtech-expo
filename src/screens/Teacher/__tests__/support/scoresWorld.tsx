@@ -52,6 +52,8 @@ export const route = { params: {} as Record<string, string> };
 /** Where the router was told to go, and the titles the page set. */
 export const went: string[] = [];
 export const titles: string[] = [];
+/** The props of what was given the keyboard focus, in order. */
+export const focused: Array<Record<string, unknown>> = [];
 
 const languages = { en: texts('en'), km: texts('km') };
 const Module = require('node:module');
@@ -120,6 +122,7 @@ export function begin(look: Look = 'kids', language: 'en' | 'km' = 'en') {
   route.params = {};
   went.length = 0;
   titles.length = 0;
+  focused.length = 0;
 }
 
 const mounted: TestRenderer.ReactTestRenderer[] = [];
@@ -130,8 +133,8 @@ export async function open(element: () => React.ReactElement) {
   const tree = () => h(Provider as any, { store }, element());
   act(() => {
     r = TestRenderer.create(tree(), {
-      createNodeMock: () => ({
-        focus: () => undefined,
+      createNodeMock: element => ({
+        focus: () => focused.push(element.props as Record<string, unknown>),
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
         contains: () => false,

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { cardLabel } from '@/components/cardLabel';
 import AppButton from '@/components/ui/AppButton';
@@ -23,6 +23,7 @@ import {
   RESULT_KEYS,
   useSmallSize,
 } from '../parts';
+import { moveFocusTo } from '../parts/focus';
 import {
   filterResults,
   learnerResults,
@@ -103,6 +104,11 @@ function HardestQuestions({ quiz }: { quiz: TeacherQuizStanding }) {
   const small = useSmallSize();
   const [all, setAll] = useState(false);
   const missed = missedQuestions(quiz.questions);
+  // "Show all" goes away: the focus goes on to the first of the rows it brought.
+  const firstNew = useRef<View>(null);
+  useEffect(() => {
+    if (all) moveFocusTo(firstNew.current);
+  }, [all]);
   return (
     <View testID="quiz-questions" style={{ gap: 10 }}>
       <View>
@@ -119,18 +125,19 @@ function HardestQuestions({ quiz }: { quiz: TeacherQuizStanding }) {
         </PageCard>
       ) : (
         <ListCard>
-          {(all ? missed : missed.slice(0, QUESTIONS_AT_FIRST)).map(item => {
+          {(all ? missed : missed.slice(0, QUESTIONS_AT_FIRST)).map((item, index) => {
             const number = t('teacher.questions.number', { n: item.number });
             const right = t('teacher.questions.right', {
               right: item.right,
               tried: item.tried,
             });
             const words = questionWords(item.question, language);
-            return (
+            const spoken = cardLabel(number, words?.spoken, right);
+            const row = (
               <ListRow
                 key={item.question.questionid}
                 testID={`quiz-question-${item.number}`}
-                spoken={cardLabel(number, words?.spoken, right)}>
+                spoken={spoken}>
                 <View
                   style={{
                     flexDirection: 'row',
@@ -151,6 +158,19 @@ function HardestQuestions({ quiz }: { quiz: TeacherQuizStanding }) {
                   </Words>
                 )}
               </ListRow>
+            );
+            if (index !== QUESTIONS_AT_FIRST) return row;
+            // A row is no button: something around it takes the focus.
+            return (
+              <View
+                key={item.question.questionid}
+                ref={firstNew}
+                testID="quiz-questions-first-new"
+                {...(Platform.OS === 'web'
+                  ? { tabIndex: -1 as const, style: { outlineOffset: -2 } as object }
+                  : { accessible: true, accessibilityLabel: spoken })}>
+                {row}
+              </View>
             );
           })}
         </ListCard>

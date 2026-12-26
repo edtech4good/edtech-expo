@@ -12,6 +12,7 @@ import {
   main,
   ok,
   open,
+  focused,
   paths,
   person,
   people,
@@ -213,8 +214,14 @@ main(async () => {
     const p = await lessonPage();
     assert.equal(p.ids('quiz-question-').length, 5);
     assert.ok(p.textsIn('quiz-questions-all').includes('Show all 7'));
+    assert.equal(focused.length, 0);
     await p.press('quiz-questions-all');
     assert.equal(p.ids('quiz-question-').length, 7);
+    // The focus goes to the first row that was not there, which can take it.
+    assert.equal(focused.length, 1);
+    assert.equal(focused[0]['data-testid'], 'quiz-questions-first-new');
+    assert.equal(focused[0].tabIndex, -1);
+    assert.ok(p.textsIn('quiz-questions-first-new').includes('Question 6'));
     assert.equal(p.has('quiz-questions-all'), false);
   });
 
