@@ -192,6 +192,17 @@ main(async () => {
     assert.equal(p.ids('quiz-question-').length, 5);
   });
 
+  await check('a quiz that took the place of the chosen one starts at All', async () => {
+    begin();
+    serveLesson();
+    const p = await lessonPage();
+    await p.press('quiz-filter-passed');
+    serveLesson([standing({ lessonquizid: 'q9', tried: 4, passed: 3, results: RESULTS })]);
+    await p.press('teacher-refresh');
+    assert.equal(p.host('quiz-filter-all').props['aria-checked'], true);
+    assert.equal(p.ids('quiz-learner-').length, 6);
+  });
+
   await check('one quiz: no choice of quizzes', async () => {
     begin();
     serveLesson();
