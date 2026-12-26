@@ -303,6 +303,9 @@ main(async () => {
     ]);
     assert.equal(p.label('glance-earned-st1-aw0'), `Learner 1, ${texts('en')('awards.module')}`);
     assert.equal(p.label('glance-earned-st2-level-c0'), 'Learner 2, Adding certificate');
+    // Each list under its own heading.
+    assert.ok(p.textsIn('glance-new-awards').includes(texts('en')('teacher.newAwards')));
+    assert.ok(p.textsIn('glance-new-certificates').includes(texts('en')('teacher.newCertificates')));
     await p.press('glance-earned-st2-aw1');
     assert.deepEqual(went, [
       { pathname: '/teacher/learners/[studentid]', params: { studentid: 'st2' } },
