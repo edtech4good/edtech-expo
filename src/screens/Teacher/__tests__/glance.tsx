@@ -29,6 +29,7 @@ import {
   store,
   went,
   C1,
+  C2,
   h,
 } from './support/scoresWorld';
 import { RN, state } from '../../../components/ui/__tests__/a11yHarness';
@@ -365,9 +366,10 @@ main(async () => {
     }
   });
 
-  await check('after "Show all" the focus is on the first name it brought', async () => {
+  for (const os of ['web', 'android'] as const) {
+  await check(`${os}: after "Show all" the focus is on the first name it brought`, async () => {
     const learners = people(12);
-    await wide({ learners, module: moduleAnswer(MODULE.lessons, { learners }) });
+    await wide({ os, learners, module: moduleAnswer(MODULE.lessons, { learners }) });
     // Drawn again, with nodes that say when they get the focus.
     const focused: string[] = [];
     let r!: TestRenderer.ReactTestRenderer;
@@ -393,6 +395,7 @@ main(async () => {
     assert.deepEqual(focused, ['glance-name-st11']);
     act(() => r.unmount());
   });
+  }
 
   await check('"Show all" is a button of at least 48', async () => {
     const learners = people(12);
@@ -638,6 +641,59 @@ main(async () => {
       cells.NameCell.type = real.NameCell;
       cells.CellRow.type = real.CellRow;
     }
+  });
+
+  await check("an answer that differs only in a learner's name, a lesson's name or one result is drawn", async () => {
+    const renamed = { ...MODULE, learners: MODULE.learners.map((l, i) => (i ? l : { ...l, firstname: 'Renamed' })) };
+    const lessonRenamed = {
+      ...MODULE,
+      lessons: MODULE.lessons.map(l => (l.lessonid === 'ls1' ? { ...l, lessonname: 'Another name' } : l)),
+    };
+    const resultChanged = {
+      ...MODULE,
+      lessons: MODULE.lessons.map(l =>
+        l.lessonid !== 'ls1'
+          ? l
+          : {
+              ...l,
+              quizzes: l.quizzes.map(q => ({
+                ...q,
+                results: q.results.map(r => (r.studentid === 'st1' ? { ...r, best: 30, passed: false } : r)),
+              })),
+            },
+      ),
+    };
+    for (const [what, changed, id] of [
+      ["a learner's name", renamed, 'glance-name-st1'],
+      ["a lesson's name", lessonRenamed, 'glance-head-ls1'],
+      ['one result', resultChanged, cell('st1', 'ls1')],
+    ] as const) {
+      const p = await wide({ learners: LEARNERS, module: MODULE });
+      const before = [p.label(id), ...p.textsIn(id)].join('|');
+      serve(paths.module('lv2'), ok(changed));
+      await p.press('teacher-refresh');
+      assert.notEqual([p.label(id), ...p.textsIn(id)].join('|'), before, what);
+    }
+  });
+
+  await check('another class with the same module starts again at ten learners', async () => {
+    const learners = people(12);
+    const same = moduleAnswer(MODULE.lessons, { learners });
+    const p = await wide({ learners, module: same });
+    serve(paths.overview(C2), ok({ ...overviewFor(learners), ...{ modules: MODULES } }));
+    serve(paths.module('lv2', C2), ok(same));
+    const choose = async (id: string) => {
+      await p.press('class-choice');
+      await p.press(`class-choice-dialog-option-${id}`);
+    };
+    // Both classes' answers at hand, so that no grey rows stand in between.
+    await choose(C2);
+    await choose(C1);
+    await p.press('glance-show-all');
+    assert.equal(p.ids('glance-row-').length, 12);
+    await choose(C2);
+    assert.equal(p.label('glance-module'), 'Module, Adding');
+    assert.equal(p.ids('glance-row-').length, 10);
   });
 
   await check('a module that is gone has the overview asked for again, once', async () => {

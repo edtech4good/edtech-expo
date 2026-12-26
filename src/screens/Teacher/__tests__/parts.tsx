@@ -472,6 +472,33 @@ for (const look of ['kids', 'corporate'] as const) {
   });
 }
 
+check('the module as a heading: a heading with a button of 48, an arrow, Khmer type for a Khmer name', () => {
+  design('kids');
+  state.language = 'en';
+  const module = (levelid: string, levelname: string) => ({
+    levelid,
+    levelname,
+    levelorder: 1,
+    contentlanguage: 'en',
+    grade: { gradeid: '1', gradename: 'Grade 1' },
+    curriculum: { curriculumid: 'c', curriculumname: 'Numbers' },
+  });
+  const modules = [module('a', 'បូក'), module('b', 'Taking away')];
+  const r = render(
+    h(P.ModuleChoice, { variant: 'heading', modules, current: modules[0], onChoose: () => 0 }),
+  );
+  const button = () => hosts(r, p => p['data-testid'] === 'module-choice')[0];
+  const heading = byRole(r, 'heading')[0];
+  assert.ok(heading.findAll(n => n === button()).length, 'the button is in the heading');
+  assert.equal(button().props['aria-expanded'], false);
+  assert.equal(styleOf(button()).minHeight, '48px');
+  assert.equal(button().findAll(n => n.props.name === 'keyboard-arrow-down').length > 0, true);
+  const name = button().findAll(n => typeof n.type === 'string' && n.children[0] === 'បូក')[0];
+  assert.equal(styleOf(name).fontFamily, 'font-bold-display-km');
+  press(r, 'module-choice');
+  assert.equal(button().props['aria-expanded'], true);
+});
+
 // ---- the page ------------------------------------------------------------------
 
 const answer = (extraAnswer: object = {}) => ({
