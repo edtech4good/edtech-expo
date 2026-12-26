@@ -51,12 +51,6 @@ function TeacherShell() {
   // As in the learner's layout: every hook is above this branch, and a swap of
   // shells remounts the navigator (nested navigation state starts again).
   if (isTabs) {
-    // A detail page has no tab of its own; while it is open the tab it belongs
-    // to stays lit.
-    const lit = (below: string) =>
-      pathname.startsWith(below)
-        ? { tabBarInactiveTintColor: theme.colors.primary }
-        : {};
     const tab = (
       label: string,
       testID: string,
@@ -70,6 +64,25 @@ function TeacherShell() {
         <MaterialIcons name={icon} size={size} color={color} />
       ),
     });
+    // A detail page has no tab of its own; while it is open the tab it belongs
+    // to stays lit. The bar takes its tint colours from the focused screen, so
+    // the lit tab's own icon and label carry the colour.
+    const lit = (below: string, icon: keyof typeof MaterialIcons.glyphMap) =>
+      pathname.startsWith(below)
+        ? {
+            tabBarIcon: ({ size }: { size: number }) => (
+              <MaterialIcons
+                name={icon}
+                size={size}
+                color={theme.colors.primary}
+              />
+            ),
+            tabBarLabelStyle: [
+              tabScreenOptions.tabBarLabelStyle,
+              { color: theme.colors.primary },
+            ],
+          }
+        : {};
     // Pushed pages: no tab of their own (href: null).
     const detail = (title: string, headerLeft: () => JSX.Element) => ({
       ...phoneHeaderOptions,
@@ -87,12 +100,8 @@ function TeacherShell() {
         <Tabs.Screen
           name="learners/index"
           options={{
-            ...tab(
-              t('teacher.nav.learners'),
-              'tab-teacher-learners',
-              'people',
-            ),
-            ...lit('/teacher/learners/'),
+            ...tab(t('teacher.nav.learners'), 'tab-teacher-learners', 'people'),
+            ...lit('/teacher/learners/', 'people'),
           }}
         />
         <Tabs.Screen
@@ -103,7 +112,7 @@ function TeacherShell() {
               'tab-teacher-scores',
               'insert-chart-outlined',
             ),
-            ...lit('/teacher/scores/'),
+            ...lit('/teacher/scores/', 'insert-chart-outlined'),
           }}
         />
         <Tabs.Screen

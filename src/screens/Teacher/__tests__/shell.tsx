@@ -375,9 +375,14 @@ check('corporate phone: four tabs in order, the detail pages without one, a head
 check('corporate phone: the tab a detail page belongs to stays lit', () => {
   profile = TEACHER;
   state.isCorporate = true;
+  // What a tab item draws with: its icon, given the unlit colour, and its label style.
+  const primary = (s: any) =>
+    s.options.href !== null &&
+    s.options.tabBarIcon?.({ color: 'unlit', size: 1 }).props.color === THEME.colors.primary &&
+    Object.assign({}, ...[s.options.tabBarLabelStyle].flat()).color === THEME.colors.primary;
   const lit = (address: string) => {
     path = address;
-    return layout(TEACHER_LAYOUT, 'tabs').screens.filter(s => s.options.tabBarInactiveTintColor === THEME.colors.primary).map(s => s.name);
+    return layout(TEACHER_LAYOUT, 'tabs').screens.filter(primary).map(s => s.name);
   };
   for (const [address, route] of ADDRESSES) {
     const expected = route.startsWith('learners/[') ? ['learners/index'] : route.startsWith('scores/') && route !== 'scores/index' ? ['scores/index'] : [];
