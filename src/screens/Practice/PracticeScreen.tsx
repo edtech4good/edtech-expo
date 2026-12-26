@@ -8,10 +8,11 @@ import ProgressBar from '@/components/ui/ProgressBar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useNavigation } from 'expo-router';
 import { useTheme } from 'styled-components/native';
+import { useLearnerRoutes, withParams } from '@/screens/learnerRoutes';
 import { useAppDispatch, useAppSelector } from '@/redux';
 import {
   ActivityProgressActions,
-  getProfile,
+  getLearnerId,
   getSelectedLanguage,
   getSelectedLesson,
   getSelectedModule,
@@ -103,6 +104,7 @@ export default function PracticeScreen() {
   // corporate's, and larger again on a tablet.
   const kidsCounter = useTypeRole('eyebrow');
   const navigation = useNavigation();
+  const routes = useLearnerRoutes();
   const { width: windowWidth } = useWindowDimensions();
   const { isRail, isSidebar } = useNavShell();
 
@@ -111,7 +113,7 @@ export default function PracticeScreen() {
   const selectedLanguage = useAppSelector(getSelectedLanguage);
   const isKhmer = selectedLanguage === 'km';
   const selectedLesson = useAppSelector(getSelectedLesson);
-  const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  const userId = useAppSelector(getLearnerId);
   const { fetch, questions, saveResult, status } = usePractice(
     (selectedModule as LessonPractice)?.lessonpracticeid ?? '',
   );
@@ -274,11 +276,15 @@ export default function PracticeScreen() {
       const params = selectedLesson
         ? { lessonid: selectedLesson.lessonid }
         : undefined;
-      router.replace({
-        pathname: '/home/lessons',
-        params,
-      });
+      router.replace(withParams(routes.lessons, params));
     }
+  };
+
+  // Done: back to the lesson. Shown from elsewhere and opened by its address,
+  // there is nothing to go back to.
+  const leaveWhenDone = () => {
+    if (routes.leave && !navigation.canGoBack()) handleBackPress();
+    else router.back();
   };
 
   const handleSubmitPress = async (
@@ -297,7 +303,7 @@ export default function PracticeScreen() {
         } as PracticeResult;
         markPracticeStatus(practiceResult.result);
         const { synced } = await saveResult(practiceResult);
-        router.back();
+        leaveWhenDone();
         if (!synced)
           notifyResultQueued(
             t('screen.practice.resultQueuedTitle'),
@@ -351,7 +357,7 @@ export default function PracticeScreen() {
         } as PracticeResult;
         markPracticeStatus(practiceResult.result);
         const { synced } = await saveResult(practiceResult);
-        router.back();
+        leaveWhenDone();
         if (!synced)
           notifyResultQueued(
             t('screen.practice.resultQueuedTitle'),

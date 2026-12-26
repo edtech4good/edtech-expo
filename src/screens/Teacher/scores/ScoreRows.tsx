@@ -10,7 +10,7 @@ import useBarHeight from '@/components/ui/useBarHeight';
 import type { TeacherModuleAnswer, TeacherStanding } from '@/models';
 import { useDesign } from '@/services';
 
-import { ListCard, Spoken, useSmallSize } from '../parts';
+import { ListCard, useSmallSize } from '../parts';
 import { passedShare, standingText } from './scoresLogic';
 import useContentName from './useContentName';
 import Words from './Words';
@@ -37,8 +37,7 @@ function ScoreRow({
   lines: Line[];
   /** The learners who take the module. */
   total: number;
-  /** Without it (a lesson with no quiz) the row is not a button. */
-  onPress?: () => void;
+  onPress: () => void;
   testID: string;
 }) {
   const { t } = useTranslation();
@@ -101,14 +100,12 @@ function ScoreRow({
             {name.text}
           </Words>
         </View>
-        {!!onPress && (
-          <MaterialIcons
-            {...HIDE_FROM_SCREEN_READERS}
-            name="chevron-right"
-            size={24}
-            color={theme.colors.onBackground}
-          />
-        )}
+        <MaterialIcons
+          {...HIDE_FROM_SCREEN_READERS}
+          name="chevron-right"
+          size={24}
+          color={theme.colors.onBackground}
+        />
       </View>
       {lines.length === 0 && (
         <Words size={small} line={18} color="soft">
@@ -140,13 +137,6 @@ function ScoreRow({
     </>
   );
 
-  if (!onPress) {
-    return (
-      <Spoken testID={testID} sentence={spoken} style={layout}>
-        {content}
-      </Spoken>
-    );
-  }
   return (
     <Pressable
       testID={testID}
@@ -196,7 +186,7 @@ export default function ScoreRows({
           name: several ? contentName(quiz, 'lessonquizname') : undefined,
           standing: quiz,
         }))}
-        onPress={lesson.quizzes.length > 0 ? () => onLesson(lesson.lessonid) : undefined}
+        onPress={() => onLesson(lesson.lessonid)}
       />
     );
   });

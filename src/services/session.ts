@@ -24,6 +24,10 @@ export function routeForProfile(profile: Pick<Profile, 'schooluserrole'>) {
     : TEACHER_HOME_ROUTE;
 }
 
+export function isLearner(profile: Pick<Profile, 'schooluserrole'>) {
+  return routeForProfile(profile) === LEARNER_HOME_ROUTE;
+}
+
 /**
  * Where a freshly started app belongs, from what start-up restored. A token
  * with no profile cannot be placed (the role lives in the profile), so it

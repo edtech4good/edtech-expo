@@ -86,17 +86,19 @@ main(async () => {
       assert.ok(!p.texts().includes('Quiz c'));
     });
 
-    await check(`${look}: what each row opens; a lesson without a quiz is no button`, async () => {
+    await check(`${look}: what each row opens, a lesson without a quiz too`, async () => {
       begin(look);
       serveAll();
       const p = await page();
       await p.press('scores-lesson-ls2');
       await p.press('scores-module-quiz');
-      assert.deepEqual(went, ['/teacher/scores/ls2', '/teacher/scores/module/lv2']);
+      await p.press('scores-lesson-ls4');
+      assert.deepEqual(went, ['/teacher/scores/ls2', '/teacher/scores/module/lv2', '/teacher/scores/ls4']);
       assert.equal(p.host('scores-lesson-ls2').props.role, 'button');
-      assert.equal(p.all(x => x['data-testid'] === 'scores-lesson-ls4' && x.role === 'button').length, 0);
+      assert.equal(p.host('scores-lesson-ls4').props.role, 'button');
+      assert.equal(p.label('scores-lesson-ls4'), 'Lesson 4, Without a quiz, No quiz in this lesson');
       assert.ok(p.textsIn('scores-lesson-ls4').includes('No quiz in this lesson'));
-      assert.ok(p.textsIn('scores-lesson-ls4').includes('Lesson 4, Without a quiz, No quiz in this lesson'));
+      assert.ok(p.host('scores-lesson-ls4').findAll(n => n.props.name === 'chevron-right').length > 0);
     });
   }
 

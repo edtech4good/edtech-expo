@@ -21,10 +21,21 @@ import {
   sendPendingItem,
   shouldDropPoison,
 } from './pendingResultsQueue';
+import { isLearner } from './session';
 
 const SUBMIT_WAIT_MS = 10000;
 
 let flushChain: Promise<void> = Promise.resolve();
+
+/**
+ * Whether somebody who is not a learner is signed in. Nothing they do in a
+ * lesson, a practice or a quiz is recorded: nothing is queued for them and
+ * nothing is sent while they are signed in.
+ */
+export function staffSignedIn(): boolean {
+  const profile = getProfile(store.getState());
+  return !!profile && !isLearner(profile);
+}
 
 // A module quiz result leaving the queue (accepted, or dropped as rejected)
 // is when the server's own view of it becomes the truth again.
@@ -42,6 +53,9 @@ async function doFlush(api: Api): Promise<void> {
   try {
     const items = getPendingResults(store.getState());
     for (const snapshot of items) {
+      // An item without an owner is for the next learner, not for staff.
+      // Asked at every item: somebody else may have signed in meanwhile.
+      if (staffSignedIn()) return;
       const currentOwnerId = getProfile(store.getState())?.schooluserid ?? null;
       // A null ownerId is a legacy/dev item that predates ownership tracking;
       // treat it as belonging to whoever is currently logged in.
@@ -107,6 +121,9 @@ export async function submitResult(
     payload: PracticeResult | QuizResult | LevelQuizResult;
   },
 ): Promise<{ synced: boolean }> {
+  // As if it had been sent: there is nothing to wait for and nothing to say.
+  if (staffSignedIn()) return { synced: true };
+
   const item: PendingResultItem = {
     id: newItemId(),
     ...input,
@@ -149,6 +166,7 @@ export function queueLearningProgress(
   lessonLearningId: string,
   payload: VideoProgressPayload,
 ): void {
+  if (staffSignedIn()) return;
   const item = buildLearningProgressItem({
     id: newItemId(),
     lessonLearningId,

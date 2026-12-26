@@ -447,6 +447,7 @@ check('corporate phone: four tabs in order, the detail pages without one, a head
       ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
       ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
       ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+      ['preview', undefined, false, undefined],
       ['[...old]', undefined, undefined, undefined],
     ],
   );
@@ -496,6 +497,19 @@ check('corporate phone: the tab a detail page belongs to stays lit', () => {
     const expected = route.startsWith('learners/[') ? ['learners/index'] : route.startsWith('scores/') && route !== 'scores/index' ? ['scores/index'] : [];
     assert.deepEqual(lit(address), expected, address);
   }
+});
+
+check('the pages seen as a learner does start anew each time, and Scores is lit while they are open', () => {
+  profile = TEACHER;
+  for (const as of ['tabs', 'drawer'] as const) {
+    state.isCorporate = as === 'tabs';
+    path = '/teacher';
+    const options = layout(TEACHER_LAYOUT, as).screens.find(s => s.name === 'preview')!.options;
+    assert.deepEqual([options.unmountOnBlur, options.headerShown], [true, false], as);
+  }
+  state.isCorporate = true;
+  for (const address of ['/teacher/preview', '/teacher/preview/quiz', '/teacher/preview/result'])
+    assert.deepEqual(litTabs(TEACHER_LAYOUT, address), ['scores/index'], address);
 });
 
 check("corporate phone: a learner's My progress stays lit on an award's and a certificate's page", () => {
@@ -1095,6 +1109,7 @@ check('the drawer shells: which pages have a header, where the title stands, the
         ['learners/[studentid]', 'teacher.nav.learners', true, '/teacher/learners'],
         ['scores/[lessonid]', 'teacher.nav.scores', true, '/teacher/scores'],
         ['scores/module/[levelid]', 'screen.level.moduleQuiz.chip', true, '/teacher/scores'],
+        ['preview', undefined, false, undefined],
         ['[...old]', undefined, false, undefined],
       ],
     );

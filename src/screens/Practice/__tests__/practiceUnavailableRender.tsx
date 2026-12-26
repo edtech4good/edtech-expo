@@ -93,6 +93,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
+  getLearnerId: () => 'u1',
   getSelectedLanguage: () => world.language,
   getSelectedLesson: () => ({ lessonid: 'ls1' }),
   getSelectedModule: () => ({ lessonpracticeid: 'p1', lessonpracticename: PRACTICE_NAME }),
