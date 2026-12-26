@@ -173,8 +173,12 @@ function HardestQuestions({ missed }: { missed: TeacherQuestionStanding[] }) {
               testID: 'quiz-questions-first-new',
             };
             if (Platform.OS === 'web') {
+              // With what react-native's types do not know of a browser.
               return (
-                <View {...own} key={own.key} tabIndex={-1} style={{ outlineOffset: -2 } as object}>
+                <View
+                  {...own}
+                  key={own.key}
+                  {...({ tabIndex: -1, style: { outlineOffset: -2 } } as object)}>
                   {row}
                 </View>
               );
