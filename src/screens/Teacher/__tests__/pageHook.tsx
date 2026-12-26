@@ -165,6 +165,20 @@ main(async () => {
     assert.equal(app.listening(), 0);
   });
 
+  await check('a clock set back since the answer arrived: opening the page or coming back asks', async () => {
+    const page = await answered();
+    page.blur();
+    clock.skew = -3_600_000;
+    page.focus();
+    await settle();
+    assert.equal(server.requests.length, 1);
+    // The new answer has the new clock's time; set it back again.
+    server.requests = [];
+    clock.skew = -7_200_000;
+    await comeBack();
+    assert.equal(server.requests.length, 1);
+  });
+
   const HOUR = 3_600_000;
   const DAY = 24 * HOUR;
   const asof = Date.parse(ASOF);
