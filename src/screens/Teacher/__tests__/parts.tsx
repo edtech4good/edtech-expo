@@ -211,7 +211,7 @@ for (const look of ['kids', 'corporate'] as const) {
     r = render(h(ClassHarness));
     press(r, 'class-choice');
     // The row as it was written: nothing given for a key.
-    const row = given(r, p => p.testID === 'class-choice-dialog-option-s2' && !!p.onPress);
+    const row = given(r, p => p.testID === 'class-choice-dialog-option-s2' && p.accessibilityRole === 'radio');
     assert.equal(row.onKeyDown, undefined);
     state.os = 'web';
   });
