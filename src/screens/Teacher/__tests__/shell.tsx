@@ -12,7 +12,7 @@
  * Plain script run by `tsx`. Exits non-zero on the first failure.
  */
 import {
-  act, assert, check, done, extra, h, render, services, state, THEME, Pass, Box,
+  act, assert, check, done, extra, h, render, RN, services, state, THEME, Pass, Box,
 } from '../../../components/ui/__tests__/a11yHarness';
 import type { ReactTestInstance, ReactTestRenderer } from '../../../components/ui/__tests__/a11yHarness';
 import { TabRouter, CommonActions } from '@react-navigation/routers';
@@ -143,7 +143,7 @@ Object.assign(services, {
   }),
 });
 Object.assign(THEME, {
-  fontSizes: { ...THEME.fontSizes, h4: 20 },
+  fontSizes: { ...THEME.fontSizes, h4: 20, subtitle: 18 },
   breakpoints: { DEFAULT_MIN_WIDTH: 768 },
   layouts: { ...THEME.layouts, divider: 1, defaultRadius: 8, defaultComponentSize: 64, xlarge: 24 },
 });
@@ -270,6 +270,18 @@ check("the rail's profile button shows the initials the side menu shows, unspoke
     assert.equal(inRail.findAll(n => n.props.source !== undefined).length, 0, 'no picture');
     assert.deepEqual(texts(sidebar('index').root).filter(t => t === initials), initials ? [initials] : [], 'side menu');
   }
+});
+
+check('the initials circle: 40 across, round, the initials in white on blue', () => {
+  const InitialsCircle = require('../../../components/ui/InitialsCircle').default;
+  const r = render(h(InitialsCircle, { name: 'Dara Sok' }));
+  const styleOf = (type: unknown) => Object.assign({}, ...[r.root.findByType(type as any).props.style].flat());
+  const circle = styleOf(RN.View);
+  const text = styleOf(RN.Text);
+  assert.deepEqual([circle.width, circle.height, circle.borderRadius], [40, 40, (THEME as any).radii.pill]);
+  assert.equal(circle.backgroundColor, THEME.colors.primary);
+  assert.deepEqual([text.fontSize, text.color], [16, THEME.colors.onPrimary]);
+  assert.notEqual(THEME.colors.onPrimary, THEME.colors.primary);
 });
 
 check('the menu button is named after the four pages', () => {
@@ -412,18 +424,40 @@ check('corporate phone: four tabs in order, the detail pages without one, a head
   );
 });
 
-// What a tab item draws with: its icon, given the unlit colour, and its label style.
-const litIconAndLabel = (s: any) => ({
-  icon: s.options.tabBarIcon?.({ color: 'unlit', size: 1 }).props.color === THEME.colors.primary,
-  label: Object.assign({}, ...[s.options.tabBarLabelStyle].flat()).color === THEME.colors.primary,
-});
-/** The names of the tabs lit at `address`: icon and label, which must agree. */
-const litTabs = (file: string, address: string) => {
+/** What each tab item draws with: its icon, given an unlit colour, and its label style. */
+const tabLooks = (file: string, address: string) => {
   path = address;
-  const shown = layout(file, 'tabs').screens.filter(s => s.options.href !== null);
-  const icons = shown.filter(s => litIconAndLabel(s).icon).map(s => s.name);
-  assert.deepEqual(shown.filter(s => litIconAndLabel(s).label).map(s => s.name), icons, `label of the lit tab at ${address}`);
-  return icons;
+  const { navigator, screens } = layout(file, 'tabs');
+  return {
+    bar: navigator.props.screenOptions.tabBarLabelStyle,
+    tabs: screens
+      .filter(s => s.options.href !== null)
+      .map(s => {
+        const { name, size, color } = s.options.tabBarIcon({ color: 'unlit', size: 7 }).props;
+        const label = Object.assign({}, ...[s.options.tabBarLabelStyle ?? navigator.props.screenOptions.tabBarLabelStyle].flat());
+        return { tab: s.name as string, icon: { name, size, color }, label };
+      }),
+  };
+};
+/**
+ * The names of the tabs lit at `address`. A lit tab differs from the same tab
+ * unlit in the blue of its icon and label, and in nothing else.
+ */
+const litTabs = (file: string, address: string) => {
+  const unlit = tabLooks(file, file === TEACHER_LAYOUT ? '/teacher' : '/home');
+  for (const t of unlit.tabs) assert.deepEqual([t.icon.color, t.label], ['unlit', unlit.bar], `${t.tab} unlit`);
+  const now = tabLooks(file, address);
+  return now.tabs
+    .map((t, i) => {
+      const plain = unlit.tabs[i];
+      const lit = t.icon.color === THEME.colors.primary;
+      const expected = lit
+        ? { tab: plain.tab, icon: { ...plain.icon, color: THEME.colors.primary }, label: { ...plain.label, color: THEME.colors.primary } }
+        : plain;
+      assert.deepEqual(t, expected, `${t.tab} at ${address}`);
+      return lit ? t.tab : '';
+    })
+    .filter(Boolean);
 };
 
 check('corporate phone: the tab a detail page belongs to stays lit', () => {
@@ -736,13 +770,26 @@ check('the side menu gives its three kinds of one-line text room when they are K
   state.isCorporate = true;
   profile = { ...TEACHER, studentfirstname: KHMER_NAME, studentlastname: '' };
   state.language = 'km';
-  const khmer = roomOf(sidebar('index'));
-  assert.deepEqual(khmer[KHMER_NAME], [3, -3], 'a Khmer name');
-  // The test's translator answers with the key, so these labels are not Khmer text.
-  assert.equal(khmer['drawer.logout'], null);
-  profile = TEACHER;
-  assert.equal(roomOf(sidebar('index'))['Dara Sok'], null, 'a Latin name');
-  state.language = 'en';
+  const words = require('../../../locales/km.json');
+  const khmerOf = (key: string): string => key.split('.').reduce((o, k) => o[k], words);
+  const i18n = extra['react-i18next'] as { useTranslation: () => unknown };
+  const answersKeys = i18n.useTranslation;
+  i18n.useTranslation = () => ({ t: khmerOf });
+  try {
+    const khmer = roomOf(sidebar('index'));
+    assert.deepEqual(khmer[KHMER_NAME], [3, -3], 'a Khmer name');
+    for (const key of ['teacher.nav.cohort', 'teacher.nav.learners', 'teacher.nav.scores', 'drawer.logout']) {
+      // An entry: 16 on a line of 26.
+      assert.deepEqual(khmer[khmerOf(key)], [3, -3], key);
+    }
+    // 13 on a line of 21.
+    assert.deepEqual(khmer[khmerOf('drawer.profileAndSettings')], [2, -2], 'Profile and settings');
+    profile = TEACHER;
+    assert.equal(roomOf(sidebar('index'))['Dara Sok'], null, 'a Latin name');
+  } finally {
+    i18n.useTranslation = answersKeys;
+    state.language = 'en';
+  }
 });
 
 check("the lesson pages' header titles get room in Khmer only", () => {
