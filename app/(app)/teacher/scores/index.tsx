@@ -5,7 +5,7 @@ import TeacherPageBoundary from '@/screens/Teacher/TeacherPageBoundary';
 export default function TeacherScoresPage() {
   return (
     <OfflineBannerFrame>
-      <TeacherPageBoundary>
+      <TeacherPageBoundary section="scores">
         <ScoresScreen />
       </TeacherPageBoundary>
     </OfflineBannerFrame>

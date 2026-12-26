@@ -38,8 +38,18 @@ import {
   titleSet,
   went,
 } from './support/scoresWorld';
-import { extra as stand, real } from '../../../components/ui/__tests__/a11yHarness';
+import { extra as stand, real, services } from '../../../components/ui/__tests__/a11yHarness';
 import { disk, Focus, reboot, release, written } from './support/teacherWorld';
+
+/**
+ * The window, as useNavShell tells it. Set before the screens are loaded, which
+ * keep what they are given then.
+ */
+const nav = { wide: false, permanent: false };
+services.useNavShell = () => ({
+  usesTabletType: nav.wide,
+  hasPermanentNav: nav.permanent,
+});
 
 stand['@/screens'] = {
   __esModule: true,
@@ -220,13 +230,19 @@ const draw = (...pages: Array<[Page, boolean?]>) =>
     ),
   );
 
-function start(page?: Page) {
-  begin();
+function start(page?: Page, look: 'kids' | 'corporate' = 'kids') {
+  begin(look);
   looked = true;
   server.hold = false;
   serveAll();
   route.params = page?.params ?? {};
 }
+
+/** What a screen reader is told is a heading, outside the header bar. */
+const headings = (p: Awaited<ReturnType<typeof open>>) =>
+  p
+    .all(props => props.role === 'heading')
+    .flatMap(node => node.children.filter((c): c is string => typeof c === 'string'));
 
 /** A server that keeps sending this; past a dozen it stops, so a loop ends. */
 function badly(path: string, data: unknown) {
@@ -379,6 +395,44 @@ main(async () => {
       act(() => p.r.unmount());
     }
   });
+
+  for (const look of ['corporate', 'kids'] as const) {
+    for (const wide of [true, false]) {
+      // As useNavShell: only the corporate design has a rail or a side menu.
+      const permanent = wide && look === 'corporate';
+      const where = `${look}, ${wide ? 'a wide window' : 'a phone'}`;
+      await one(`${where}: the heading of a page that cannot be shown`, async () => {
+        Object.assign(nav, { wide, permanent });
+        try {
+          const headed: Array<[string, string]> = [
+            ['My class', look === 'corporate' ? 'My cohort' : 'My class'],
+            ['Learners', 'Learners'],
+            ['Scores', 'Scores'],
+          ];
+          for (const [name, heading] of headed) {
+            const page = byName(name);
+            start(page, look);
+            badly(page.path, page.bad());
+            const p = await draw([page]);
+            assert.ok(p.has(unavailable), name);
+            assert.deepEqual(headings(p), permanent ? [heading] : [], name);
+            act(() => p.r.unmount());
+          }
+          // A detail page has a header bar, which is outside.
+          for (const page of PAGES.filter(p => p.detail)) {
+            start(page, look);
+            badly(page.path, page.bad());
+            const p = await draw([page]);
+            assert.ok(p.has(unavailable), page.name);
+            assert.deepEqual(headings(p), [], page.name);
+            act(() => p.r.unmount());
+          }
+        } finally {
+          Object.assign(nav, { wide: false, permanent: false });
+        }
+      });
+    }
+  }
 
   await one('with a connection, a page that cannot be shown does not ask for one', async () => {
     for (const page of PAGES) {

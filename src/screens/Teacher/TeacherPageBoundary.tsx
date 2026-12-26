@@ -1,11 +1,16 @@
 import { useFocusEffect } from 'expo-router';
 import { Component, ReactNode, useCallback, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, View } from 'react-native';
+import { useTheme } from 'styled-components/native';
 
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { store } from '@/redux';
 import { TeacherPagesActions } from '@/redux/slices';
 import type { TeacherEntry } from '@/redux/slices/TeacherPagesSlice';
+import { useDesign } from '@/services';
 
+import { PageTitle, usePageFrame } from './parts/TeacherPage';
 import { useTeacherBack, type TeacherParent } from './TeacherBackButton';
 
 /**
@@ -17,7 +22,8 @@ import { useTeacherBack, type TeacherParent } from './TeacherBackButton';
  *
  * A page that was drawn from an answer read from the device is drawn again by
  * itself, once; it then asks as on a first visit. Otherwise it says it cannot
- * be shown, with Retry, and Back on a detail page (`parent`). It tries again
+ * be shown, with Retry, under the page's own heading where it has one
+ * (`section`), and with Back on a detail page (`parent`). It tries again
  * when it is looked at again. Should that message itself fail to draw, nothing
  * is drawn in the page's place: what is around it stays, and coming back to the
  * page tries again.
@@ -98,15 +104,47 @@ function Failed({ onRetry, onBack }: { onRetry: () => void; onBack?: () => void 
   );
 }
 
+/** A page of the menu: which one. */
+export type TeacherSection = 'class' | 'learners' | 'scores';
+
+/**
+ * The heading of a page of the menu, as the page itself has it: drawn where
+ * there is no header bar (PageTitle), in the page's own measures.
+ */
+function UnderHeading({ section, children }: { section: TeacherSection; children: ReactNode }) {
+  const { t } = useTranslation();
+  const { isCorporate } = useDesign();
+  const theme = useTheme();
+  const frame = usePageFrame();
+  const title = {
+    class: isCorporate ? 'teacher.nav.cohort' : 'teacher.nav.class',
+    learners: 'teacher.nav.learners',
+    scores: 'teacher.nav.scores',
+  }[section];
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      contentContainerStyle={frame.scroll}>
+      <View style={frame.content}>
+        <PageTitle title={t(title)} />
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
 function FailedDetail({ parent, onRetry }: { parent: TeacherParent; onRetry: () => void }) {
   const { back } = useTeacherBack(parent);
   return <Failed onRetry={onRetry} onBack={back} />;
 }
 
 export default function TeacherPageBoundary({
+  section,
   parent,
   children,
 }: {
+  /** A page of the menu, for its heading. */
+  section?: TeacherSection;
   /** A detail page: where its Back goes. */
   parent?: TeacherParent;
   children: ReactNode;
@@ -119,13 +157,11 @@ export default function TeacherPageBoundary({
   return (
     <Catch
       ref={page}
-      failed={retry =>
-        parent ? (
-          <FailedDetail parent={parent} onRetry={retry} />
-        ) : (
-          <Failed onRetry={retry} />
-        )
-      }>
+      failed={retry => {
+        if (parent) return <FailedDetail parent={parent} onRetry={retry} />;
+        const message = <Failed onRetry={retry} />;
+        return section ? <UnderHeading section={section}>{message}</UnderHeading> : message;
+      }}>
       {children}
     </Catch>
   );
