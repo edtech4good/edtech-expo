@@ -42,7 +42,7 @@ const PINNED = { position: 'sticky', left: 0, zIndex: 1 } as unknown as ViewStyl
  * put; on a phone's system, two halves whose rows have the same heights.
  */
 export default function ModuleGrid({
-  module,
+  module: answered,
   label,
   tableWidth,
   onLearner,
@@ -65,6 +65,10 @@ export default function ModuleGrid({
   const contentName = useContentName();
   const size = useTextSize(13);
   const [all, setAll] = useState(false);
+  // Every answer is new, if only by the server's time. One that says the same is
+  // taken for the one before, so that no row is drawn again.
+  const said = useMemo(() => JSON.stringify({ ...answered, asof: '' }), [answered]);
+  const module = useMemo(() => answered, [said]);
 
   const columns = useMemo(() => gridColumns(module), [module]);
   const heads: ColumnHead[] = useMemo(
