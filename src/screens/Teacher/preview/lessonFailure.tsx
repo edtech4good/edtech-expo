@@ -1,6 +1,9 @@
 import { Component, createContext, ReactNode, useCallback, useContext, useRef } from 'react';
 
-import { useAppDispatch } from '@/redux';
+import _ from 'lodash';
+import { useStore } from 'react-redux';
+
+import type { RootState } from '@/redux';
 import { LessonCacheActions } from '@/redux/slices';
 
 /*
@@ -17,16 +20,18 @@ export const LessonFailedProvider = Failed.Provider;
 
 /** For the layout: what the lesson's page tells, and what Retry does first. */
 export function useDropFailedLesson() {
-  const dispatch = useAppDispatch();
-  const lessonid = useRef<string>();
+  const store = useStore<RootState>();
+  const broken = useRef<{ id: string; copy: unknown }>();
   const failed = useCallback((id: string) => {
-    lessonid.current = id;
-  }, []);
+    broken.current = { id, copy: store.getState().lessonCache.byId[id] };
+  }, [store]);
   const beforeRetry = useCallback(() => {
-    if (lessonid.current)
-      dispatch(LessonCacheActions.removeCachedLesson(lessonid.current));
-    lessonid.current = undefined;
-  }, [dispatch]);
+    const was = broken.current;
+    broken.current = undefined;
+    // A right answer may have come since the page threw: that copy stays.
+    if (was && _.isEqual(store.getState().lessonCache.byId[was.id], was.copy))
+      store.dispatch(LessonCacheActions.removeCachedLesson(was.id));
+  }, [store]);
   return { failed, beforeRetry };
 }
 

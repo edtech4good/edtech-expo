@@ -69,6 +69,8 @@ export const around = {
 };
 /** The address the whole app reads, where a test sets it apart from the page's own. */
 export const whole = { params: undefined as undefined | Record<string, string> };
+/** A fault of one moment in drawing a page: it looks for the lesson's picture. */
+export const drawing = { fails: false };
 /** The space the phone keeps for its own bar at the top. */
 export const phone = { top: 0 };
 const navigation = {
@@ -181,7 +183,10 @@ extra['@/components/ui'] = {
 extra['@/utils'] = {
   __esModule: true,
   createTimeStamp: () => 1700000000000,
-  getRemoteResourceUrl: () => '',
+  getRemoteResourceUrl: () => {
+    if (drawing.fails) throw new Error('cannot be drawn just now');
+    return '';
+  },
   isOnlineOnly: () => true,
   KeyExtractorHelper: () => 'k',
 };
@@ -268,6 +273,7 @@ export function begin(who: keyof typeof ROLE, look: Look = 'corporate', id: stri
   Object.assign(nav, { went: [], canGoBack: true, params: {}, options: {}, notices: 0, offline: false });
   Object.assign(around, { history: 0, stacked: 0, did: [], page: undefined });
   phone.top = 0;
+  drawing.fails = false;
   whole.params = undefined;
   video.props = null;
   serveContent();

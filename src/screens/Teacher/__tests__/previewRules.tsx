@@ -10,6 +10,7 @@ import {
   around,
   assert,
   begin,
+  drawing,
   check,
   h,
   main,
@@ -18,6 +19,7 @@ import {
   open,
   phone,
   release,
+  row,
   serve,
   server,
   settle,
@@ -39,7 +41,7 @@ const LessonScreen = require('../../Lesson/LessonScreen').default;
 const LessonSelectionScreen = require('../../LessonSelection/LessonSelectionScreen').default;
 const ResultScreen = require('../../Result/ResultScreen').default;
 const PreviewStack = require('../preview/PreviewStack').default;
-const { PreviewLesson, PreviewResult, PreviewVideo } = require('../preview/PreviewPages');
+const { PreviewLesson, PreviewQuiz, PreviewResult, PreviewVideo } = require('../preview/PreviewPages');
 const PreviewLayout = require('../../../../app/(app)/teacher/preview/_layout').default;
 const HomeStack = require('../../../../app/(app)/(home)/home/_layout').default;
 const { TeacherPagesActions } = require('../../../redux/slices/TeacherPagesSlice');
@@ -124,7 +126,7 @@ main(async () => {
   );
 
   const BROKEN = { ...LESSON, lessonpractices: 5 };
-  const cached = () => (store.getState() as any).lessonCache.byId.ls1;
+  const cached = (id = 'ls1') => (store.getState() as any).lessonCache.byId[id];
   const lessonShown = (page: any) => has(page, 'activity-row-practice-p1');
   const retry = async (page: any) => {
     await act(async () => byTestId(page, 'teacher-unavailable-retry').props.onPress());
@@ -159,24 +161,6 @@ main(async () => {
     }),
   );
 
-  await check('a page over the lesson threw: Retry draws the lesson, whose kept copy stays', () =>
-    quietly(async () => {
-      broken.page = true;
-      const Both = () => h(React.Fragment, null, h(PreviewLesson), h(Page));
-      const copy = { ...LESSON, lessonname: 'The kept one' };
-      // Without a connection the copy is all there is.
-      const page = await withCopy(Both, copy);
-      assert.ok(has(page, 'teacher-unavailable-message'));
-      const kept = cached();
-      assert.ok(kept);
-      serve('lesson/ls1/learning', { network: true });
-      broken.page = false;
-      await retry(page);
-      assert.strictEqual(cached(), kept);
-      assert.ok(lessonShown(page));
-    }),
-  );
-
   await check('without a connection Retry asks for one, not the same message again', () =>
     quietly(async () => {
       begin('teacher');
@@ -192,6 +176,86 @@ main(async () => {
       assert.ok(has(page, 'content-unavailable-message'));
       assert.ok(JSON.stringify(page.r.toJSON()).includes('screen.offline.needsConnection'));
       assert.equal(cached(), undefined);
+    }),
+  );
+
+  await check('the right answer came while the message stood: Retry without a connection shows it', () =>
+    quietly(async () => {
+      server.hold = false;
+      // Drawn from the kept copy before the answer comes.
+      begin('teacher');
+      nav.params = { lessonid: 'ls1' };
+      around.page = PreviewLesson;
+      store.dispatch(slices.LessonCacheActions.cacheLesson(BROKEN as never));
+      server.hold = true;
+      const page = await open(() => h(PreviewLayout));
+      server.hold = false;
+      await release();
+      assert.ok(has(page, 'teacher-unavailable-message'));
+      const good = cached();
+      assert.deepEqual(good.lessonpractices, LESSON.lessonpractices);
+      serve('lesson/ls1/learning', { network: true });
+      await retry(page);
+      assert.ok(lessonShown(page));
+      assert.strictEqual(cached(), good);
+    }),
+  );
+
+  await check('the server sends the same broken lesson again: one Retry is enough after the right one', () =>
+    quietly(async () => {
+      begin('teacher');
+      nav.params = { lessonid: 'ls1' };
+      around.page = PreviewLesson;
+      store.dispatch(slices.LessonCacheActions.cacheLesson(BROKEN as never));
+      serve('lesson/ls1/learning', ok(JSON.parse(JSON.stringify(BROKEN))));
+      server.hold = true;
+      const page = await open(() => h(PreviewLayout));
+      server.hold = false;
+      await release();
+      serve('lesson/ls1/learning', ok(LESSON));
+      server.hold = true;
+      await retry(page);
+      server.hold = false;
+      await release();
+      assert.ok(lessonShown(page), 'one press is enough');
+    }),
+  );
+
+  await check('the quiz page threw after the lesson had once: Retry leaves the kept lessons alone', () =>
+    quietly(async () => {
+      let quizOpen = false;
+      const Either = () => h(quizOpen ? PreviewQuiz : PreviewLesson);
+      // The lesson's page fails for a moment on a good copy, so what the server
+      // sends again is what it failed on.
+      begin('teacher');
+      drawing.fails = true;
+      nav.params = { lessonid: 'ls1' };
+      around.page = Either;
+      store.dispatch(slices.LessonCacheActions.cacheLesson({ ...LESSON, lessonid: 'ls2' } as never));
+      store.dispatch(slices.LessonCacheActions.cacheLesson(LESSON as never));
+      const page = await open(() => h(PreviewLayout));
+      assert.ok(has(page, 'teacher-unavailable-message'), 'the lesson fails');
+      drawing.fails = false;
+      await retry(page);
+      assert.ok(lessonShown(page));
+      const [good, other] = [cached(), cached('ls2')];
+      assert.ok(good && other);
+
+      const bad = row('lessonquiz', 1) as any;
+      bad.question = { ...bad.question, questionobject: { ...bad.question.questionobject, questionoptions: 5 } };
+      serve('question/quiz/z1', ok([bad]));
+      quizOpen = true;
+      nav.params = { lessonid: 'ls1', lessonquizid: 'z1', name: 'Check' };
+      await page.rerender();
+      assert.ok(has(page, 'teacher-unavailable-message'), 'the quiz page fails');
+
+      serve('lesson/ls1/learning', { network: true });
+      quizOpen = false;
+      nav.params = { lessonid: 'ls1' };
+      await retry(page);
+      assert.strictEqual(cached(), good);
+      assert.strictEqual(cached('ls2'), other);
+      assert.ok(lessonShown(page));
     }),
   );
 
