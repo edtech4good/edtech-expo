@@ -3,7 +3,7 @@
  * needs a chosen video, practice or quiz and has none (opened by its address)
  * goes to the lesson's page.
  */
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useGlobalSearchParams, useLocalSearchParams } from 'expo-router';
 import { ReactNode, useEffect } from 'react';
 
 import OfflineBannerFrame from '@/components/ui/OfflineBannerFrame';
@@ -18,6 +18,7 @@ import PracticeScreen from '@/screens/Practice/PracticeScreen';
 import QuizScreen from '@/screens/Quiz/QuizScreen';
 import ResultScreen from '@/screens/Result/ResultScreen';
 
+import { NoteLessonFailure } from './lessonFailure';
 import PreviewStrip from './PreviewStrip';
 
 function Frame({ children, safeAreaTop }: { children: ReactNode; safeAreaTop?: boolean }) {
@@ -42,9 +43,12 @@ function ToLesson() {
 }
 
 export function PreviewLesson() {
+  const { lessonid } = useLocalSearchParams<{ lessonid?: string }>();
   return (
     <Frame>
-      <LessonSelectionScreen />
+      <NoteLessonFailure lessonid={lessonid}>
+        <LessonSelectionScreen />
+      </NoteLessonFailure>
     </Frame>
   );
 }
@@ -97,10 +101,14 @@ export function PreviewResult() {
   // Opened by its address (a reload) there is no result to show.
   const { maxScore } = useAppSelector(getResult);
   const { kind } = useLocalSearchParams<{ kind?: string }>();
+  // Leaving is the layout's, which reads the address for the whole app.
+  const whole = useGlobalSearchParams<{ kind?: string }>();
   const { leave } = useLearnerRoutes();
   if (!maxScore) {
-    // A module's quiz has no lesson to go to.
-    if (kind === 'level' && leave) return <Leave leave={leave} />;
+    // A module's quiz has no lesson to go to. Right after a reload the app's
+    // address is not yet this page's: leaving then would not know the module.
+    if (kind === 'level' && leave)
+      return whole.kind === kind ? <Leave leave={leave} /> : null;
     return <ToLesson />;
   }
   return (

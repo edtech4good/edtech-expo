@@ -18,7 +18,7 @@ import {
   THEME,
   Pass,
 } from '../../../../components/ui/__tests__/a11yHarness';
-import { api, act, disk, ok, serve, server, settle, store, stubs, mount } from './teacherWorld';
+import { api, act, disk, ok, release, serve, server, settle, store, stubs, mount } from './teacherWorld';
 import React from 'react';
 import { Provider } from 'react-redux';
 import TestRenderer from 'react-test-renderer';
@@ -26,7 +26,7 @@ import kidsTokens from '../../../../themes/tokens/kids';
 import corporateTokens from '../../../../themes/tokens/corporate';
 import { choiceQuestion } from '../../../../transforms/__tests__/contentFixtures';
 
-export { act, assert, h, serve, server, settle, store, state, mount, api, disk, ok };
+export { act, assert, h, release, serve, server, settle, store, state, mount, api, disk, ok };
 export * from './checks';
 
 // The screens log as they draw; the checks print their own lines.
@@ -67,6 +67,8 @@ export const around = {
   /** The page the preview's stack draws, when a test wants one. */
   page: undefined as undefined | React.ComponentType,
 };
+/** The address the whole app reads, where a test sets it apart from the page's own. */
+export const whole = { params: undefined as undefined | Record<string, string> };
 /** The space the phone keeps for its own bar at the top. */
 export const phone = { top: 0 };
 const navigation = {
@@ -104,7 +106,7 @@ extra['expo-router'] = {
   Redirect: (p: any) => h('redirect', { href: p.href }),
   useNavigation: () => navigation,
   useLocalSearchParams: () => nav.params,
-  useGlobalSearchParams: () => nav.params,
+  useGlobalSearchParams: () => whole.params ?? nav.params,
   Stack: Object.assign((p: any) => h('stack', p, p.children, around.page ? h(around.page) : null), {
     Screen: (p: any) => h('stack-screen', p),
   }),
@@ -266,6 +268,7 @@ export function begin(who: keyof typeof ROLE, look: Look = 'corporate', id: stri
   Object.assign(nav, { went: [], canGoBack: true, params: {}, options: {}, notices: 0, offline: false });
   Object.assign(around, { history: 0, stacked: 0, did: [], page: undefined });
   phone.top = 0;
+  whole.params = undefined;
   video.props = null;
   serveContent();
 }

@@ -48,6 +48,7 @@ const keptFromBefore = () =>
 interface CatchProps {
   /** Not drawn from the kept answers: nothing to forget, nothing to try again. */
   wholePage?: boolean;
+  beforeRetry?: () => void;
   children: ReactNode;
   failed: (retry: () => void) => ReactNode;
 }
@@ -93,6 +94,7 @@ class Catch extends Component<CatchProps, CatchState> {
   }
 
   retry = () => {
+    this.props.beforeRetry?.();
     if (!this.props.wholePage) forget();
     this.setState({ step: 'drawing' });
   };
@@ -172,6 +174,7 @@ export default function TeacherPageBoundary({
   section,
   parent,
   wholePage,
+  beforeRetry,
   children,
 }: {
   /** A page of the menu, for its heading. */
@@ -180,6 +183,8 @@ export default function TeacherPageBoundary({
   parent?: TeacherParent;
   /** Takes the header with it, and is not drawn from the teacher's answers. */
   wholePage?: boolean;
+  /** What Retry does before the page is drawn again. */
+  beforeRetry?: () => void;
   children: ReactNode;
 }) {
   const page = useRef<Catch>(null);
@@ -191,6 +196,7 @@ export default function TeacherPageBoundary({
     <Catch
       ref={page}
       wholePage={wholePage}
+      beforeRetry={beforeRetry}
       failed={retry => {
         const message = (
           <UnderHeading section={section}>

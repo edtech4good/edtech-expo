@@ -17,12 +17,15 @@ import {
   ok,
   open,
   phone,
+  release,
   serve,
+  server,
   settle,
   slices,
   state,
   store,
   video,
+  whole,
   LESSON,
 } from './support/previewWorld';
 import React from 'react';
@@ -120,6 +123,78 @@ main(async () => {
     }),
   );
 
+  const BROKEN = { ...LESSON, lessonpractices: 5 };
+  const cached = () => (store.getState() as any).lessonCache.byId.ls1;
+  const lessonShown = (page: any) => has(page, 'activity-row-practice-p1');
+  const retry = async (page: any) => {
+    await act(async () => byTestId(page, 'teacher-unavailable-retry').props.onPress());
+    await settle();
+  };
+  /** The preview's layout with `inside` as the stack's pages, over a kept copy of the lesson. */
+  const withCopy = async (inside: React.ComponentType, copy: unknown, sent: unknown = LESSON) => {
+    begin('teacher');
+    serve('lesson/ls1/learning', ok(sent));
+    nav.params = { lessonid: 'ls1' };
+    around.page = inside;
+    store.dispatch(slices.LessonCacheActions.removeCachedLesson('ls1'));
+    store.dispatch(slices.LessonCacheActions.cacheLesson(copy as never));
+    return open(() => h(PreviewLayout));
+  };
+
+  await check('a lesson\'s page that threw on a kept, broken copy: one press of Retry shows the lesson', () =>
+    quietly(async () => {
+      // What the server sends is what the device keeps.
+      const page = await withCopy(PreviewLesson, BROKEN, BROKEN);
+      assert.ok(has(page, 'teacher-unavailable-message'));
+      assert.equal(cached().lessonpractices, 5);
+      serve('lesson/ls1/learning', ok(LESSON));
+      // The server takes a while, so what is kept is drawn first.
+      server.hold = true;
+      await retry(page);
+      server.hold = false;
+      await release();
+      assert.ok(!has(page, 'teacher-unavailable-message'), 'one press is enough');
+      assert.ok(lessonShown(page));
+      assert.deepEqual(cached().lessonpractices, LESSON.lessonpractices);
+    }),
+  );
+
+  await check('a page over the lesson threw: Retry draws the lesson, whose kept copy stays', () =>
+    quietly(async () => {
+      broken.page = true;
+      const Both = () => h(React.Fragment, null, h(PreviewLesson), h(Page));
+      const copy = { ...LESSON, lessonname: 'The kept one' };
+      // Without a connection the copy is all there is.
+      const page = await withCopy(Both, copy);
+      assert.ok(has(page, 'teacher-unavailable-message'));
+      const kept = cached();
+      assert.ok(kept);
+      serve('lesson/ls1/learning', { network: true });
+      broken.page = false;
+      await retry(page);
+      assert.strictEqual(cached(), kept);
+      assert.ok(lessonShown(page));
+    }),
+  );
+
+  await check('without a connection Retry asks for one, not the same message again', () =>
+    quietly(async () => {
+      begin('teacher');
+      nav.params = { lessonid: 'ls1' };
+      around.page = PreviewLesson;
+      store.dispatch(slices.LessonCacheActions.removeCachedLesson('ls1'));
+      store.dispatch(slices.LessonCacheActions.cacheLesson(BROKEN as never));
+      serve('lesson/ls1/learning', { network: true });
+      const page = await open(() => h(PreviewLayout));
+      assert.ok(has(page, 'teacher-unavailable-message'));
+      await retry(page);
+      assert.ok(!has(page, 'teacher-unavailable-message'));
+      assert.ok(has(page, 'content-unavailable-message'));
+      assert.ok(JSON.stringify(page.r.toJSON()).includes('screen.offline.needsConnection'));
+      assert.equal(cached(), undefined);
+    }),
+  );
+
   await check('no lesson in the address: the preview leaves; a learner is sent home', async () => {
     begin('teacher');
     left.length = 0;
@@ -157,6 +232,20 @@ main(async () => {
     begin('teacher');
     nav.params = { kind: 'level', levelid: 'L1' };
     page = await open(inPreview(PreviewResult));
+    assert.deepEqual([left, redirects(page)], [['left'], []]);
+  });
+
+  await check('a module quiz\'s result loaded again leaves only once the app\'s address says so, once', async () => {
+    begin('teacher');
+    left.length = 0;
+    nav.params = { kind: 'level', levelid: 'L1' };
+    whole.params = {};
+    const page = await open(inPreview(PreviewResult));
+    assert.deepEqual([left, redirects(page)], [[], []]);
+    assert.equal(page.r.toJSON(), null);
+    whole.params = { kind: 'level', levelid: 'L1' };
+    await page.rerender();
+    await page.rerender();
     assert.deepEqual([left, redirects(page)], [['left'], []]);
   });
 
