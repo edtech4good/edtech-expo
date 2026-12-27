@@ -1,5 +1,6 @@
 import { store } from '@/redux';
 import { getProfile, getStudentAwards } from '@/redux/slices';
+import { staffSignedIn } from './pendingResults';
 import {
   checkAwardsAfterResult,
   fetchAwards,
@@ -32,5 +33,7 @@ export function fetchAndStoreAwards(api: Api): Promise<AwardsFetchOutcome> {
  * it earned can raise the sheet. Returns at once; never throws.
  */
 export function refreshAwardsAfterResult(api: Api, startMs: number): void {
+  // Staff have no awards, and a result of theirs goes nowhere.
+  if (staffSignedIn()) return;
   checkAwardsAfterResult(realEnv(api), startMs);
 }

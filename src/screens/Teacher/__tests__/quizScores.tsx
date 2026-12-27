@@ -207,19 +207,19 @@ main(async () => {
     serveLesson([standing({ tried: 4, results: RESULTS, questions: many })]);
     const p = await lessonPage();
     await p.press('quiz-questions-all');
-    // What a screen reader stops on: labelled and accessible, under nothing hidden.
+    // What a screen reader stops on: one button for each question, under nothing hidden.
     const met = p.r.root
-      .findAll(n => n.props.accessible === true && /^Question \d/.test(String(n.props.accessibilityLabel)))
+      .findAll(n => typeof n.type === 'string' && n.props.role === 'button' && /^Question \d/.test(String(n.props['aria-label'])))
       .filter(node => {
         for (let up = node.parent; up; up = up.parent) {
           if (up.props.accessibilityElementsHidden) return false;
         }
         return true;
       })
-      .map(node => String(node.props.accessibilityLabel).split(',')[0]);
+      .map(node => String(node.props['aria-label']).split(',')[0]);
     assert.deepEqual(met, many.map((_, i) => `Question ${i + 1}`));
     assert.equal(focused.length, 1);
-    assert.equal(focused[0]['data-testid'], 'quiz-questions-first-new');
+    assert.equal(focused[0]['data-testid'], 'quiz-question-6');
   });
 
   await check('exactly five questions: all shown, no "Show all"', async () => {
@@ -397,12 +397,12 @@ main(async () => {
     serveLesson();
     const p = await lessonPage();
     assert.deepEqual(p.ids('quiz-question-'), ['quiz-question-4', 'quiz-question-2']);
-    assert.ok(p.textsIn('quiz-question-4').includes('Question 4, Heading 4, 1 of 4 right'));
+    assert.equal(p.host('quiz-question-4').props['aria-label'], 'Question 4, Heading 4, 1 of 4 right');
     assert.ok(p.texts().includes('Heading 4?'));
     assert.ok(p.texts().includes("From each learner's latest try"));
     assert.equal(p.has('quiz-questions-all'), false);
-    // Not buttons.
-    assert.equal(p.all(x => String(x['data-testid']).startsWith('quiz-question-') && x.role === 'button').length, 0);
+    // Buttons, that open the question.
+    assert.equal(p.all(x => String(x['data-testid']).startsWith('quiz-question-') && x.role === 'button').length, 2);
   });
 
   await check('questions: five, then "Show all 7"', async () => {
@@ -417,9 +417,9 @@ main(async () => {
     assert.equal(p.ids('quiz-question-').length, 7);
     // The focus goes to the first row that was not there, which can take it.
     assert.equal(focused.length, 1);
-    assert.equal(focused[0]['data-testid'], 'quiz-questions-first-new');
-    assert.equal(focused[0].tabIndex, -1);
-    assert.ok(p.textsIn('quiz-questions-first-new').includes('Question 6'));
+    assert.equal(focused[0]['data-testid'], 'quiz-question-6');
+    assert.equal(focused[0].tabIndex, 0);
+    assert.ok(p.textsIn('quiz-question-6').includes('Question 6'));
     assert.equal(p.has('quiz-questions-all'), false);
   });
 
@@ -475,9 +475,9 @@ main(async () => {
       serveLesson([standing({ tried: 4, results: [result('a', 50)], questions: [blank] })]);
       const p = await lessonPage();
       assert.ok(p.texts().includes('2 + _____ = _____'), language);
-      const said = p.textsIn('quiz-question-3').find(t => t.includes('2 +'))!;
-      assert.ok(p.textsIn('quiz-question-3').some(t => t.includes(', 2 +, =, ')), said);
-      assert.ok(!p.textsIn('quiz-question-3').some(t => t.includes(', 2 + _')));
+      const said = String(p.host('quiz-question-3').props['aria-label']);
+      assert.ok(said.includes(', 2 +, =, '), said);
+      assert.ok(!said.includes(', 2 + _'), said);
     }
   });
 
@@ -629,6 +629,27 @@ main(async () => {
     const p = await lessonPage();
     assert.ok(p.texts().includes('No quiz in this lesson'));
     assert.equal(p.has('quiz-filter-all'), false);
+  });
+
+  await check('the preview button stands as far off without a quiz as with one', async () => {
+    /** The gap of the nearest box around the button that has one. */
+    const above = (p: Awaited<ReturnType<typeof lessonPage>>) => {
+      let at = p.r.root.findAll(n => n.props.testID === 'quiz-preview' && typeof n.props.onPress === 'function', { deep: false })[0].parent;
+      while (at) {
+        const style = Object.assign({}, ...[at.props.style].flat(9).filter(Boolean));
+        if (typeof at.type === 'string' && style.gap !== undefined) return parseFloat(String(style.gap));
+        at = at.parent;
+      }
+      return undefined;
+    };
+    for (const [wide, gap] of [[false, 14], [true, 18]] as const) {
+      for (const quizzes of [[], [standing()]]) {
+        begin();
+        shell.wide = wide;
+        serveLesson(quizzes);
+        assert.equal(above(await lessonPage()), gap, `${wide ? 'wide' : 'phone'}, ${quizzes.length} quizzes`);
+      }
+    }
   });
 
   await check('Khmer: the app\'s own words, and names and questions in their translation', async () => {

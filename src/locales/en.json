@@ -544,6 +544,12 @@
       "noQuiz": "No quiz in this module"
     },
     "loading": "Loading",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "preview": {
+      "openLesson": "See this lesson as learners do",
+      "openQuiz": "See this quiz as learners do",
+      "openQuestion": "Opens this question as learners see it",
+      "note": "This is what learners see. Nothing is saved."
+    }
   }
 }

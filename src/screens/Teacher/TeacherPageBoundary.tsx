@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { Component, ReactNode, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from 'styled-components/native';
 
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
@@ -27,6 +28,11 @@ import { useTeacherBack, type TeacherParent } from './TeacherBackButton';
  * when it is looked at again. The message has a boundary of its own: should it
  * fail too, nothing is drawn in the page's place, what is around it stays, and
  * coming back to the page tries again.
+ *
+ * Around the pages a teacher looks at as learners see them (`wholePage`): they
+ * are not drawn from the teacher's answers, so nothing is forgotten and the
+ * message comes at once, and they take their header with them, so it leaves the
+ * phone's own bar free.
  */
 
 const forget = () => {
@@ -40,6 +46,9 @@ const keptFromBefore = () =>
   );
 
 interface CatchProps {
+  /** Not drawn from the kept answers: nothing to forget, nothing to try again. */
+  wholePage?: boolean;
+  beforeRetry?: () => void;
   children: ReactNode;
   failed: (retry: () => void) => ReactNode;
 }
@@ -74,6 +83,10 @@ class Catch extends Component<CatchProps, CatchState> {
   }
 
   componentDidCatch() {
+    if (this.props.wholePage) {
+      this.setState({ step: 'failed' });
+      return;
+    }
     // Once only: forgetting leaves nothing that was read from the device.
     const again = keptFromBefore();
     forget();
@@ -81,12 +94,15 @@ class Catch extends Component<CatchProps, CatchState> {
   }
 
   retry = () => {
-    forget();
+    this.props.beforeRetry?.();
+    if (!this.props.wholePage) forget();
     this.setState({ step: 'drawing' });
   };
 
   /** Retry, for a page that failed. */
   lookedAtAgain() {
+    // Such a page starts anew each time it is opened.
+    if (this.props.wholePage) return;
     if (this.state.step === 'failed') this.retry();
   }
 
@@ -143,15 +159,32 @@ function FailedDetail({ parent, onRetry }: { parent: TeacherParent; onRetry: () 
   return <Failed onRetry={onRetry} onBack={back} />;
 }
 
+/** Below the phone's own bar, where no header is left to keep it free. */
+function BelowPhoneBar({ children }: { children: ReactNode }) {
+  const { top } = useSafeAreaInsets();
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, paddingTop: top, backgroundColor: theme.colors.background }}>
+      {children}
+    </View>
+  );
+}
+
 export default function TeacherPageBoundary({
   section,
   parent,
+  wholePage,
+  beforeRetry,
   children,
 }: {
   /** A page of the menu, for its heading. */
   section?: TeacherSection;
   /** A detail page: where its Back goes. */
   parent?: TeacherParent;
+  /** Takes the header with it, and is not drawn from the teacher's answers. */
+  wholePage?: boolean;
+  /** What Retry does before the page is drawn again. */
+  beforeRetry?: () => void;
   children: ReactNode;
 }) {
   const page = useRef<Catch>(null);
@@ -162,15 +195,20 @@ export default function TeacherPageBoundary({
   return (
     <Catch
       ref={page}
-      failed={retry => (
-        <UnderHeading section={section}>
-          {parent ? (
-            <FailedDetail parent={parent} onRetry={retry} />
-          ) : (
-            <Failed onRetry={retry} />
-          )}
-        </UnderHeading>
-      )}>
+      wholePage={wholePage}
+      beforeRetry={beforeRetry}
+      failed={retry => {
+        const message = (
+          <UnderHeading section={section}>
+            {parent ? (
+              <FailedDetail parent={parent} onRetry={retry} />
+            ) : (
+              <Failed onRetry={retry} />
+            )}
+          </UnderHeading>
+        );
+        return wholePage ? <BelowPhoneBar>{message}</BelowPhoneBar> : message;
+      }}>
       {children}
     </Catch>
   );

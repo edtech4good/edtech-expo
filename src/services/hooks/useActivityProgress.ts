@@ -6,7 +6,7 @@ import {
   ActivityProgressActions,
   getActivityProgressByUser,
   getPendingResults,
-  getProfile,
+  getLearnerId,
 } from '@/redux/slices';
 import type { PendingResultItem } from '@/redux/slices';
 import { ActivityStatus, VideoProgressPayload } from '@/models';
@@ -23,7 +23,7 @@ import { ActivityStatus, VideoProgressPayload } from '@/models';
 export default function useActivityProgress(lessonId: string) {
   const api = useApi();
   const dispatch = useAppDispatch();
-  const userId = useAppSelector(getProfile)?.schooluserid ?? null;
+  const userId = useAppSelector(getLearnerId);
   const byUser = useAppSelector(getActivityProgressByUser);
   const entries = (userId && byUser[userId]) || {};
   const pendingResults = useAppSelector(getPendingResults);

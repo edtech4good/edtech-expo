@@ -147,6 +147,7 @@ extra['@/redux/slices'] = {
   __esModule: true,
   ActivityProgressActions: require('../../../redux/slices/ActivityProgressSlice').ActivityProgressActions,
   getProfile: () => ({ schooluserid: 'u1' }),
+  getLearnerId: () => 'u1',
   getSelectedLanguage: () => world.language,
   // A stale selection from an earlier lesson quiz: the module quiz must not use it.
   getSelectedLesson: () => ({ lessonid: 'old-lesson' }),

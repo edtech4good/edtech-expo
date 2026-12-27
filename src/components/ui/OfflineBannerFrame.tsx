@@ -39,9 +39,16 @@ import OfflineBanner, { BANNER_HEIGHT } from './OfflineBanner';
 export default function OfflineBannerFrame({
   children,
   safeAreaTop = false,
+  below,
 }: {
   children: ReactNode;
   safeAreaTop?: boolean;
+  /**
+   * A part that stays under the banner; its measured height counts with the
+   * banner's. Given the space it still has to clear at the top (the banner
+   * clears it while it shows).
+   */
+  below?: (topInset: number) => ReactNode;
 }) {
   const { isOffline } = useConnectivity();
   const insets = useSafeAreaInsets();
@@ -49,7 +56,9 @@ export default function OfflineBannerFrame({
   const [measuredHeight, setMeasuredHeight] = useState(
     () => BANNER_HEIGHT + topInset,
   );
-  const bannerHeight = isOffline ? measuredHeight : 0;
+  const [belowHeight, setBelowHeight] = useState(0);
+  const bannerHeight =
+    (isOffline ? measuredHeight : 0) + (below ? belowHeight : 0);
 
   return (
     <View style={{ flex: 1 }}>
@@ -58,6 +67,14 @@ export default function OfflineBannerFrame({
         topInset={topInset}
         onHeightChange={setMeasuredHeight}
       />
+      {below && (
+        <View
+          onLayout={event =>
+            setBelowHeight(Math.round(event.nativeEvent.layout.height))
+          }>
+          {below(isOffline ? 0 : topInset)}
+        </View>
+      )}
       <OfflineBannerHeightContext.Provider value={bannerHeight}>
         {/* The screen's content gets its own box, a sibling of the banner, so a
             picture the screen draws (the scenery, a loading state's) fills this

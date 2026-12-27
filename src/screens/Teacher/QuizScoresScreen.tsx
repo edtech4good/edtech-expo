@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useTeacherClass, useTeacherQuiz } from '@/services';
 
 import { TeacherPage, usePageFrame } from './parts';
+import { lessonPreview, moduleQuizPreview, questionPreview } from './preview/addresses';
 import NoClasses from './scores/NoClasses';
 import QuizView from './scores/QuizView';
 import { QuizSkeleton } from './scores/Skeletons';
@@ -50,6 +51,22 @@ export default function QuizScoresScreen({ kind }: { kind: 'lesson' | 'module' }
           answer={data}
           wide={wide}
           onLearner={studentid => router.navigate(`/teacher/learners/${studentid}`)}
+          onPreview={() => {
+            if (data.lesson) router.navigate(lessonPreview(data.lesson.lessonid));
+            else router.navigate(moduleQuizPreview(data.level.levelid));
+          }}
+          onQuestion={(quiz, questionid, quizName) => {
+            if (data.lesson && quiz.lessonquizid)
+              router.navigate(
+                questionPreview({
+                  lessonid: data.lesson.lessonid,
+                  lessonquizid: quiz.lessonquizid,
+                  name: quizName,
+                  start: questionid,
+                }),
+              );
+            else router.navigate(moduleQuizPreview(data.level.levelid, questionid));
+          }}
         />
       )}
     </TeacherPage>

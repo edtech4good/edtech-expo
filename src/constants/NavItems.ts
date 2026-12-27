@@ -76,6 +76,8 @@ const ACTIVE_NAV_ROUTE_ALIAS: Record<string, string> = {
   'learners/[studentid]': 'learners/index',
   'scores/[lessonid]': 'scores/index',
   'scores/module/[levelid]': 'scores/index',
+  // A lesson seen as learners see it is opened from Scores.
+  preview: 'scores/index',
 };
 
 /** The navigator route name whose nav item should show as active. */
@@ -90,7 +92,10 @@ export function activeNavRouteName(routeName: string | undefined) {
  * An `exact` item covers its own route only.
  */
 export function isNavItemCurrent(item: NavItem, pathname: string): boolean {
-  const current = activeNavRouteName(pathname.replace(/^\/+|\/+$/g, '')) ?? '';
+  const path = pathname
+    .replace(/^\/+|\/+$/g, '')
+    .replace(/^teacher\/preview(?=\/|$)/, 'teacher/scores');
+  const current = activeNavRouteName(path) ?? '';
   const own = item.route.replace(/^\//, '');
   const section = own.startsWith('home/') ? 'home' : own;
   if (item.exact) return current === section;

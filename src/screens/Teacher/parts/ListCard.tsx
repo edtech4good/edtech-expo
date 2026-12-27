@@ -1,5 +1,5 @@
 import { MaterialIcons } from '@expo/vector-icons';
-import { Children, isValidElement, ReactNode } from 'react';
+import { Children, isValidElement, ReactNode, Ref } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
@@ -71,6 +71,10 @@ export interface ListRowProps {
   spoken: string;
   /** Without it the row is not a control. */
   onPress?: () => void;
+  /** What a screen reader adds about pressing the row. */
+  hint?: string;
+  /** The pressable row itself, to give it the focus. */
+  rowRef?: Ref<View>;
   /** An avatar, a picture or a number, before the text. */
   leading?: ReactNode;
   /** After the text: a percent, a tag. Where the text would be squeezed, it
@@ -89,6 +93,8 @@ const TEXT_MIN = 90;
 export function ListRow({
   spoken,
   onPress,
+  hint,
+  rowRef,
   leading,
   trailing,
   arrow = !!onPress,
@@ -148,7 +154,9 @@ export function ListRow({
   }
   return (
     <Pressable
+      ref={rowRef}
       testID={testID}
+      accessibilityHint={hint}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       onPress={onPress}

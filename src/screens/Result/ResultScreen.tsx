@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next';
 import { Image, useWindowDimensions } from 'react-native';
 import { useTheme } from 'styled-components/native';
 
+import { useLearnerRoutes, withParams } from '@/screens/learnerRoutes';
+
 import CorporateResult from './CorporateResult';
 import { resultMetaLine } from './resultMeta';
 import { resultBand } from './resultBand';
@@ -29,6 +31,7 @@ export default function ResultScreen() {
   const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const navigation = useNavigation();
+  const routes = useLearnerRoutes();
   const { course, unit, lesson } = useSelection();
   // A module quiz's result is told apart by the route (see QuizScreen): it
   // belongs to a level, not to the lesson that may still be selected.
@@ -49,19 +52,22 @@ export default function ResultScreen() {
 
   const handleFinishPress = () => {
     if (navigation.canGoBack()) router.back();
+    else if (isLevelQuiz && routes.leave) routes.leave();
     else if (isLevelQuiz)
       router.replace({
-        pathname: '/home/levels',
+        pathname: routes.levels,
         params:
           typeof params.levelid === 'string' && params.levelid
             ? { levelid: params.levelid }
             : undefined,
       });
     else
-      router.replace({
-        pathname: '/home/lessons',
-        params: lesson ? { lessonid: lesson.lessonid } : undefined,
-      });
+      router.replace(
+        withParams(
+          routes.lessons,
+          lesson ? { lessonid: lesson.lessonid } : undefined,
+        ),
+      );
   };
 
   const metaLine = resultMetaLine(

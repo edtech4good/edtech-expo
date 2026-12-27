@@ -40,6 +40,7 @@ import UnsupportedItemNotice from './components/UnsupportedItemNotice';
 import ContentUnavailable from '@/components/ui/ContentUnavailable';
 import { isLearningItemSupported } from '@/constants/LearningItems';
 import { StatusBar } from 'expo-status-bar';
+import { useLearnerRoutes, withParams } from '@/screens/learnerRoutes';
 import {
   BAR_HEIGHT_ESTIMATE,
   fullScreenVideoBox,
@@ -59,6 +60,7 @@ import { planUnmountSave } from './unmountSave';
 
 export default function LessonScreen() {
   const navigation = useNavigation();
+  const routes = useLearnerRoutes();
   const video = React.useRef<Video>(null);
   const { width, height } = useWindowDimensions();
   const headerHeight = useHeaderHeight();
@@ -376,7 +378,10 @@ export default function LessonScreen() {
   };
 
   const handleClose = () => {
-    router.back();
+    // Shown from elsewhere and opened by its address: the lesson's page.
+    if (routes.leave && !navigation.canGoBack())
+      router.replace(withParams(routes.lessons));
+    else router.back();
   };
 
   const browserFullScreenElement = () =>
