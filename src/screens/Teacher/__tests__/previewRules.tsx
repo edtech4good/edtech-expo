@@ -221,43 +221,48 @@ main(async () => {
     }),
   );
 
-  await check('the quiz page threw after the lesson had once: Retry leaves the kept lessons alone', () =>
-    quietly(async () => {
-      let quizOpen = false;
-      const Either = () => h(quizOpen ? PreviewQuiz : PreviewLesson);
-      // The lesson's page fails for a moment on a good copy, so what the server
-      // sends again is what it failed on.
-      begin('teacher');
-      drawing.fails = true;
-      nav.params = { lessonid: 'ls1' };
-      around.page = Either;
-      store.dispatch(slices.LessonCacheActions.cacheLesson({ ...LESSON, lessonid: 'ls2' } as never));
-      store.dispatch(slices.LessonCacheActions.cacheLesson(LESSON as never));
-      const page = await open(() => h(PreviewLayout));
-      assert.ok(has(page, 'teacher-unavailable-message'), 'the lesson fails');
-      drawing.fails = false;
-      await retry(page);
-      assert.ok(lessonShown(page));
-      const [good, other] = [cached(), cached('ls2')];
-      assert.ok(good && other);
+  for (const before of [true, false]) {
+    await check(`the quiz page threw${before ? ' after the lesson had once' : ''}: Retry leaves the kept lessons alone`, () =>
+      quietly(async () => {
+        let quizOpen = false;
+        const Either = () => h(quizOpen ? PreviewQuiz : PreviewLesson);
+        // In one run the lesson's page first fails for a moment on a good copy,
+        // so what the server sends again is what it failed on. In the other it
+        // never fails: nothing is noted, and nothing may be dropped.
+        begin('teacher');
+        drawing.fails = before;
+        nav.params = { lessonid: 'ls1' };
+        around.page = Either;
+        store.dispatch(slices.LessonCacheActions.cacheLesson({ ...LESSON, lessonid: 'ls2' } as never));
+        store.dispatch(slices.LessonCacheActions.cacheLesson(LESSON as never));
+        const page = await open(() => h(PreviewLayout));
+        if (before) {
+          assert.ok(has(page, 'teacher-unavailable-message'), 'the lesson fails');
+          drawing.fails = false;
+          await retry(page);
+        }
+        assert.ok(lessonShown(page));
+        const [good, other] = [cached(), cached('ls2')];
+        assert.ok(good && other);
 
-      const bad = row('lessonquiz', 1) as any;
-      bad.question = { ...bad.question, questionobject: { ...bad.question.questionobject, questionoptions: 5 } };
-      serve('question/quiz/z1', ok([bad]));
-      quizOpen = true;
-      nav.params = { lessonid: 'ls1', lessonquizid: 'z1', name: 'Check' };
-      await page.rerender();
-      assert.ok(has(page, 'teacher-unavailable-message'), 'the quiz page fails');
+        const bad = row('lessonquiz', 1) as any;
+        bad.question = { ...bad.question, questionobject: { ...bad.question.questionobject, questionoptions: 5 } };
+        serve('question/quiz/z1', ok([bad]));
+        quizOpen = true;
+        nav.params = { lessonid: 'ls1', lessonquizid: 'z1', name: 'Check' };
+        await page.rerender();
+        assert.ok(has(page, 'teacher-unavailable-message'), 'the quiz page fails');
 
-      serve('lesson/ls1/learning', { network: true });
-      quizOpen = false;
-      nav.params = { lessonid: 'ls1' };
-      await retry(page);
-      assert.strictEqual(cached(), good);
-      assert.strictEqual(cached('ls2'), other);
-      assert.ok(lessonShown(page));
-    }),
-  );
+        serve('lesson/ls1/learning', { network: true });
+        quizOpen = false;
+        nav.params = { lessonid: 'ls1' };
+        await retry(page);
+        assert.strictEqual(cached(), good);
+        assert.strictEqual(cached('ls2'), other);
+        assert.ok(lessonShown(page));
+      }),
+    );
+  }
 
   await check('no lesson in the address: the preview leaves; a learner is sent home', async () => {
     begin('teacher');
